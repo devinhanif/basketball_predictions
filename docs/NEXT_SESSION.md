@@ -1,3 +1,23 @@
+# UPDATE 2026-11-30 15:55 CST: UI pass, alt lines, Play 20 nights, cal pairing (read this first)
+
+**Built today, none merged to main:**
+| Branch | Tip | State |
+|---|---|---|
+| agent/app-ui-pass (off stage) | fd4779e6 | 10 review items, player card x 4 scripts, two looks, range panel (bands from prop_grids q-grid), info icons, Worth a look (20+ min, toggle). check.sh --fast exit 0 (main session). |
+| agent/app-alt-lines (off ui-pass) | 4c8540a0 | line picker from rung_cal within the DK fit range (pts >= 5.5 etc.), slip N+ alt legs, if-he-plays convention. exit 0. |
+| agent/app-play-nights (off alt-lines) | 7e26b35c | slip HOP, seeded frames matching round(20 x joint), reduced-motion grid. exit 0. |
+| agent/steward-cal-pairing (off main) | 6d944ee9 | 4a: line_cal/rung_cal/book_main_line pair through the newest covering pretip run (11-30 slate coverage 224 -> 300). Adversary WOUNDED no blocker, approved after fixes (applied, agent/adversary-cal-pairing eb744248). |
+| agent/adversary-app-stack | running at handoff | whole app stack review (gating, locks, number truth, GET-only, a11y). |
+
+**To do, in order:**
+1. **Replay oracle for 4a, OUTSIDE game windows** (after the last 11-30 game final, or 12-01 before 08:00). Devin's go 11-30 15:3x. Log the HOLDOUT_ACCESS_LOG row FIRST (draft in docs/reviews/cal_pairing_2026-11-30.md on the branch), then from ~/Downloads/nba-wt-cal-pairing with data/ moved aside and symlinked (ls -la): `uv run python -m nba.daily.replay_season --season 2025 --source <copy of nba.duckdb> --db ~/Downloads/nba-scratch-1130/oracle_cal.duckdb --out-dir ~/Downloads/nba-scratch-1130/oracle_cal --max-dates 20 --no-lock`, then `uv run python -m nba.daily.canonical_dump --db data/rehearsal/oracle_a.duckdb --db ~/Downloads/nba-scratch-1130/oracle_cal.duckdb`. Expect 89889f6d. Result row after. IDENTICAL -> merge 4a (outside game window), DECISIONS row; then GAME_SCRIPTS_FORWARD freezes with the new pins (Devin: fix first).
+2. Read the app-stack adversary report; fix round; merge the app stack to main only after it (Devin's go; app/ only, no oracle needed).
+3. Show Devin the stack on his phone (stage link) before merge.
+4. Queued, not started: per-run evaluated-player record (4a review M1, live path); line_cal NULL/label far outside fit band (m4); "Wizards still win 3 in 10" phone test idea; A/A check on the forward scorecard (steward); CLV-vs-results on thin Kalshi props (new rule if Devin wants).
+5. Loose ends: two p_play fields differ for some players (Smart 0.883 internal vs 0.987 displayed; contract allows it); Mac sleep killed 11-29 (fix later per Devin; keep lid open + caffeinate on game nights).
+
+Study library: data/library/ (git-ignored; repo is public). UX rules U1-U11 in docs/UX_PLAYBOOK.md; notes in docs/research/ (Wilke, Kay, Hullman, Hill, Kohavi, Miller & Davidow). Scan-first per source.
+
 # UPDATE 2026-11-24 22:45 CST: app colour navigation is on `stage` (read this first for app work)
 
 - **What exists:** branch `agent/app-colour-nav` = `stage` = d7db1e62 (pushed; worktree ~/Downloads/nba-wt-colour-nav) = main + the combo screen branch + the live card branch + three rounds: colour as navigation (blue team picks, amber props, pink slip check, purple explore, neutral home), light and dark themes, doors land on content (Learn and Explore folded into one no-prices view; setting "Market side: hidden / shown"), switches in the profile menu, terminal look with self-hosted fonts. Decisions: DECISIONS rows 2026-11-24 18:05 and 19:50. Agent report: docs/reviews/app_colour_nav_2026-11-24.md on the branch (its checks table and "could not verify" list are stale; round 2's hand-back did not reach the main session).
