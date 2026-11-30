@@ -14,7 +14,8 @@
 2. Read the app-stack adversary report; fix round; merge the app stack to main only after it (Devin's go; app/ only, no oracle needed).
 3. Show Devin the stack on his phone (stage link) before merge.
 4. Queued, not started: per-run evaluated-player record (4a review M1, live path); line_cal NULL/label far outside fit band (m4); "Wizards still win 3 in 10" phone test idea; A/A check on the forward scorecard (steward); CLV-vs-results on thin Kalshi props (new rule if Devin wants).
-5. Loose ends: two p_play fields differ for some players (Smart 0.883 internal vs 0.987 displayed; contract allows it); Mac sleep killed 11-29 (fix later per Devin; keep lid open + caffeinate on game nights).
+5. **LINE_CAL_LIVE look** (frozen bb064e7e, rule sha 8e492f33...): counts-only status 11-30 = 180 of 200 games, 5,949 legs (window from 10-30). D lands ~12-01/12-02; run the morning after D, from a worktree of bb064e7e, after a HOLDOUT_ACCESS_LOG row and a check that the daily ingest was green for the 3 days before the run (11-29 failed). Devin: wait, do not run early (11-30). If TRANSPORTS: build the Pinnacle line_cal wiring (rule section 9), review, oracle, Devin's go. If not: Pinnacle stays off.
+6. Loose ends: two p_play fields differ for some players (Smart 0.883 internal vs 0.987 displayed; contract allows it); Mac sleep killed 11-29 (fix later per Devin; keep lid open + caffeinate on game nights).
 
 Study library: data/library/ (git-ignored; repo is public). UX rules U1-U11 in docs/UX_PLAYBOOK.md; notes in docs/research/ (Wilke, Kay, Hullman, Hill, Kohavi, Miller & Davidow). Scan-first per source.
 
