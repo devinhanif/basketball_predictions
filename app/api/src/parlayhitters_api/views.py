@@ -200,7 +200,7 @@ def _key_props(g: Json, n: int = 3) -> list[dict[str, Any]]:
                 "model_p_source": v.model_p_source,
                 "model_source": v.model_source,
                 "model_label": v.model_label,
-                # The stored stamp ("... made <UTC instant>"): the web's info icon reads when the forecast was made from it.
+                # The stored stamp: the info icon reads the made-at time from it.
                 "forecast_stamp": v.forecast_stamp,
             }
         )
