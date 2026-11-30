@@ -64,3 +64,24 @@ Screenshots: 80 screens (390 and 1440, light and dark, Simple and Analyst) audit
 - The game page (`#/game/...`) keeps its older player rows (expander with a new "Open card" link); not restyled.
 - The brief's "scoring swings about 7 points ... our guess of his average is much tighter than any single night" is not claimed: the
   second half is not measured here, so the line says the average is one number and a night can land anywhere in the bands.
+
+## Round 2 (main-session review fix, then Devin's answers)
+
+Range-panel bug fixed. The bands, the dotplot shape and the sd had been taken from the combo file's calibrated `surv`, which is checked only
+inside `cal_k` and flat outside it (Anthony Davis points read 14-33 and "about 11"). Now: bands are the model's own stored percentiles
+(q25/q75 and q10/q90 from the latest prop_grids row's q_grid; AD points 18-28 and 15-34), the sd is that row's `std` (about 7, new
+`forecast_sd` field in the API), the 20 dots are evenly spaced quantiles of the same q_grid, and the filled count is round(20 x the chance
+shown); if the raw count past the line is more than one dot away, no dotplot and the labelled bands stand alone. On the 11-30 export that
+is 33 of 329 posted props (296 plotted). Nothing in the range panel files reads `surv` (a test scans for it); the real-export test (run with
+`PH_API=http://127.0.0.1:8041`) pins AD points to 18-28, 15-34, sd 7.
+
+One line everywhere: the player card, its script bars and Worth a look read the book's posted line (the line the Props rows show). A prop
+is shown with bars only if the line is a half line, its rung is inside `cal_k`, and the combo grid's chance there matches the page's whole
+percent. Otherwise: outside `cal_k` or a whole-number line shows "No checked chance at this line" with the labelled bands only; a
+disagreeing chance shows the page's own chance with no bars. Never a fall back to the combo main line. Finding: the combo grid is calibrated
+only at its main line, so off the main line it disagrees with the page's calibrated chance by more than 2 points on 110 of 333 posted props
+(Trae Young points at 16.5: page 44%, grid 49%); those show no script bars rather than two answers.
+
+Worth a look: default pool is players averaging over 20 minutes (the "min lately, last 15 games" figure), with a visible "Show all movers"
+toggle. Game page: restyled to the same single row and player-card link as Props (the expanders, "Typical pts" rows and per-prop result
+code are gone, so the game page can no longer show a per-prop result at all).

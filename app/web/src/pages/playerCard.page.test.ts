@@ -3,6 +3,7 @@ import { render } from "preact-render-to-string";
 import { beforeEach, describe, expect, it } from "vitest";
 import night from "../../../fixtures/combo/combo_2024-11-12.json";
 import { EARLY_ANALYST, EARLY_SIMPLE } from "../Early";
+import { evaluateGameLegs } from "../combo/engine";
 import { resetPrefsCache, setPref } from "../prefs";
 import type { ComboPayload } from "../combo/types";
 import type { GameDetail, PropView } from "../types";
@@ -14,14 +15,17 @@ if (G === undefined) throw new Error("fixture has no game");
 const star = G.players.find((p) => p.stats.pts?.main_line != null && p.stats.reb?.main_line != null);
 if (star === undefined) throw new Error("fixture has no player with lines");
 
-const prop = (line: number): PropView =>
+// The page shows the engine's chance at the book's line (a synthetic line equal to the fixture's main line here), so the row and the card agree.
+const chanceAt = (stat: "pts" | "reb", line: number): number =>
+  evaluateGameLegs([{ kind: "player", game_id: G.game_id, player_id: star.player_id, stat, line, side: "over" }], G, P.shared).p_joint;
+const prop = (line: number, p: number): PropView =>
   ({
     line,
     line_source: "posted",
     q: [10, 12, 14, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 34, 37],
     taus: [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95],
-    model_p_over: 0.5,
-    model_p_under: 0.5,
+    model_p_over: p,
+    model_p_under: 1 - p,
     extrapolated: false,
     model_p_source: "line_cal",
     forecast_stamp: "synthetic fixture stamp; made 2024-11-12T20:00:00Z",
@@ -41,7 +45,7 @@ const gd = {
   win_probability: {},
   clock_utc: "2024-11-12T00:00:00Z",
   final: false,
-  players: [{ player_id: star.player_id, name: star.name, side: "home", props: { pts: prop(star.stats.pts?.main_line ?? 20.5), reb: prop(star.stats.reb?.main_line ?? 5.5) } }],
+  players: [{ player_id: star.player_id, name: star.name, side: "home", props: { pts: prop(star.stats.pts?.main_line ?? 20.5, chanceAt("pts", star.stats.pts?.main_line ?? 20.5)), reb: prop(star.stats.reb?.main_line ?? 5.5, chanceAt("reb", star.stats.reb?.main_line ?? 5.5)) } }],
   notes: [],
 } as unknown as GameDetail;
 

@@ -10,7 +10,7 @@ import { rawDotplot } from "./combo/dots";
 import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText } from "./info";
 import { useMode } from "./prefs";
 import { playerHref } from "./router";
-import { STAT_LABEL, STAT_SHORT, type KeyProp } from "./types";
+import { STAT_LABEL, STAT_SHORT, STATS, type KeyProp, type PlayerView } from "./types";
 
 /** Most interesting first: a chance furthest from 50% leads; rows without a line follow, biggest forecast first. */
 export function byInterest(rows: readonly KeyProp[]): KeyProp[] {
@@ -76,4 +76,37 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
       </span>
     </li>
   );
+}
+
+/** A game page player as the same row the Props screen shows: his points prop (else his first stat), from the game's own forecast. */
+export function keyPropOf(pv: PlayerView, abbr: string): KeyProp | null {
+  const stat = pv.props.pts !== undefined ? "pts" : STATS.find((x) => pv.props[x] !== undefined);
+  const pr = stat === undefined ? undefined : pv.props[stat];
+  if (stat === undefined || pr === undefined) return null;
+  const at = (t: number): number => pr.q[pr.taus.findIndex((x) => Math.abs(x - t) < 1e-9)] ?? Number.NaN;
+  return {
+    player_id: pv.player_id,
+    name: pv.name,
+    team: abbr,
+    stat,
+    line: pr.line,
+    over_price: pr.over_price,
+    under_price: pr.under_price,
+    forecast_mean: pr.forecast_mean,
+    forecast_sd: pr.forecast_sd ?? null,
+    q: pr.q,
+    q10: at(0.1),
+    q25: at(0.25),
+    q50: at(0.5),
+    q75: at(0.75),
+    q90: at(0.9),
+    model_p_over: pr.model_p_over,
+    model_p_source: pr.model_p_source,
+    market_p_over: pr.market_p_over,
+    line_source: pr.line_source,
+    extrapolated: pr.extrapolated,
+    model_source: pr.model_source,
+    model_label: pr.model_label,
+    forecast_stamp: pr.forecast_stamp,
+  };
 }

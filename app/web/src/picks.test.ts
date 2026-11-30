@@ -126,7 +126,7 @@ describe("headshots", () => {
   });
   it("only public pages ask for the remote photo; private desk pages stay initials-only", () => {
     expect(readFileSync(join(SRC, "Avatar.tsx"), "utf8")).toContain("props.remote === true");
-    for (const f of ["TodaysPicks.tsx", "LiveParts.tsx", "Explore.tsx", "pages/Game.tsx", "pages/Leg.tsx"]) {
+    for (const f of ["TodaysPicks.tsx", "LiveParts.tsx", "Explore.tsx", "PropLine.tsx", "pages/Leg.tsx"]) {
       expect(readFileSync(join(SRC, f), "utf8")).toMatch(/<Avatar [^\n]* remote \/>/);
     }
     for (const f of ["pages/History.tsx", "pages/Hedge.tsx", "pages/Signals.tsx", "pages/Admin.tsx"]) {

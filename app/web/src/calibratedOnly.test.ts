@@ -122,12 +122,11 @@ describe("the locked test window (LINE_CAL_LIVE, until about Dec 1)", () => {
     expect(text).toContain("LOCK_NOTE");
     expect(text).toContain("isLockedNight");
   });
-  it("the game page hides the per-prop result on locked nights and says where to see it", () => {
+  it("the game page shows no per-prop result at all (it lists the same forecast rows as Props), so a locked night cannot leak one", () => {
     expect(RESULT_HIDDEN).toBe("Result hidden while the model's number for this night is a locked test (about Dec 1). See it in Replay.");
     const game = readFileSync(join(SRC, "pages/Game.tsx"), "utf8");
-    expect(game).toContain("isLockedNight(g.date)");
-    expect(game).toMatch(/actual=\{props\.locked \? undefined/);
-    expect(game).toContain("RESULT_HIDDEN");
+    expect(game).not.toMatch(/res\??\.actual|\.actual\b|DistBar/);
+    expect(game).toContain("PropLineRow");
   });
   it("replay shows no typical night or range on locked nights", () => {
     const text = readFileSync(join(SRC, "pages/Record.tsx"), "utf8");

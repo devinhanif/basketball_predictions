@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, warmGames, type ComboResultState } from "../api";
 import { Avatar } from "../Avatar";
 import { Briefing } from "../Briefing";
@@ -22,7 +22,7 @@ import { VerdictStrip } from "../VerdictStrip";
 import { TodaysPicks } from "../TodaysPicks";
 import { pickHero } from "../discover";
 import { Court, DeskTiles, Discipline, Hero, Insight, Radar, useRadar } from "./DiscoverParts";
-import { topMovers } from "../combo/playerCard";
+import { topMoversAt, type BookLines } from "../combo/playerCard";
 import { scriptSampleRange } from "../combo/script";
 import { SectionHead } from "../ui";
 import { instantMs } from "../time";
@@ -234,28 +234,64 @@ function Night(props: { date: string; nights: string[]; onStale: (s: boolean) =>
   );
 }
 
-/** The biggest script movers of the night: up to three, no prices; a tap opens that player's card. Hidden (with no apology) when the night has no combo file. */
+/** Players averaging over this many minutes in their last games are the default pool for "Worth a look" (Devin, 2026-11-30). */
+export const MOVER_MIN_MINUTES = 20;
+
+/**
+ * The biggest script movers of the night: up to three, no prices, a tap opens that player's card. Each is read at the BOOK's line (the
+ * line the Props rows show), only where the combo grid's chance there matches the page's. By default only players averaging over 20
+ * minutes (the "min lately, last 15 games" figure) are considered; "Show all movers" lifts that. Hidden quietly with no combo file.
+ */
 function WorthALook({ combo, slate }: { combo: LoadState<ComboResultState>; slate: LoadState<Slate> }) {
   const analyst = useMode() === "analyst";
+  const [all, setAll] = useState(false);
   const env = combo.status === "ready" && combo.data.kind === "ok" ? combo.data.data : null;
-  const movers = useMemo(() => (env ? topMovers(env.combo.games, env.combo.shared, env.clock_utc, 3) : []), [env]);
-  if (env === null || movers.length === 0) return null;
+  const ids = slate.status === "ready" ? slate.data.games.map((g) => g.game_id) : [];
+  const [details] = useLoad(async () => ({ data: await Promise.all(ids.map(async (id) => (await api.game(id)).data)), fromCache: false }), [ids.join(",")]);
+  const byGame = useMemo(() => new Map((details.status === "ready" ? details.data : []).map((d) => [d.game_id, d])), [details]);
+  const movers = useMemo(() => {
+    if (env === null || byGame.size === 0) return [];
+    const pv = (g: string, p: number) => byGame.get(g)?.players.find((x) => x.player_id === p);
+    return topMoversAt(
+      env.combo.games,
+      env.combo.shared,
+      env.clock_utc,
+      3,
+      (g, p) => {
+        const out: BookLines = {};
+        for (const st of ["pts", "reb", "ast", "fg3m"] as const) {
+          const x = pv(g, p)?.props[st];
+          if (x !== undefined && x.line_source === "posted") out[st] = { line: x.line, shownP: x.model_p_over };
+        }
+        return out;
+      },
+      (g, p) => all || (pv(g, p)?.role?.steadiness.avg_minutes ?? 0) > MOVER_MIN_MINUTES,
+    );
+  }, [env, byGame, all]);
+  if (env === null || (movers.length === 0 && !all && byGame.size === 0)) return null;
   const sample = scriptSampleRange(env.combo.shared, "blowout");
   const abbr = (id: number, fallback: string): string => (slate.status === "ready" ? ([...slate.data.games.flatMap((g) => [g.home, g.away])].find((t) => t.id === id)?.abbr ?? fallback) : fallback);
   return (
     <section class="worth" aria-labelledby="worth-h">
-      <SectionHead id="worth-h" title="Worth a look" sub="If a game goes a certain way, these chances move the most." />
-      <ul class="plain worth-list">
-        {movers.map((m) => (
-          <li key={m.player.player_id}>
-            <a class="worth-item" href={playerHref(m.game.game_id, m.player.player_id, { stat: m.stat, side: m.side, script: m.script })}>
-              <Avatar name={m.player.name} team={abbr(m.player.team, "")} playerId={m.player.player_id} size="md" remote />
-              <span class="worth-text">{moverText(m)}</span>
-              <span class="worth-change num">{analyst ? changePct(m.change) : ""}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <SectionHead id="worth-h" title="Worth a look" sub={all ? "If a game goes a certain way, these chances move the most." : `Players averaging over ${MOVER_MIN_MINUTES.toString()} minutes. If a game goes a certain way, these chances move the most.`} />
+      {movers.length === 0 ? (
+        <p class="small muted">No mover clears the bar tonight.</p>
+      ) : (
+        <ul class="plain worth-list">
+          {movers.map((m) => (
+            <li key={m.player.player_id}>
+              <a class="worth-item" href={playerHref(m.game.game_id, m.player.player_id, { stat: m.stat, side: m.side, script: m.script })}>
+                <Avatar name={m.player.name} team={abbr(m.player.team, "")} playerId={m.player.player_id} size="md" remote />
+                <span class="worth-text">{moverText(m)}</span>
+                <span class="worth-change num">{analyst ? changePct(m.change) : ""}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" class="btn small worth-toggle" aria-pressed={all} onClick={() => { setAll(!all); }}>
+        {all ? `Only players over ${MOVER_MIN_MINUTES.toString()} min` : "Show all movers"}
+      </button>
       <EarlyNote
         analyst={analyst}
         rests={sample ? `each shift fitted on ${sample[0].toLocaleString("en-US")}\u2013${sample[1].toLocaleString("en-US")} player-games` : null}

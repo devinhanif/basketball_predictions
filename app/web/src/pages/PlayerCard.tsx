@@ -9,14 +9,14 @@ import { ChanceTap, InfoTap, type PanelChip } from "../Chance";
 import { TeamTag, View } from "../components";
 import { EarlyNote } from "../Early";
 import { lineText, longDate, pct, pctBounded, tipTime } from "../format";
-import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText, type InfoFields } from "../info";
+import { bandLines, madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText, type InfoFields } from "../info";
 import { useMode } from "../prefs";
 import { gameHref, legHref, playerHref } from "../router";
 import { StateBlock } from "../ui";
 import { useLoad } from "../useLoad";
 import { closedSentence } from "../combo/Bits";
 import { scriptPrior } from "../combo/engine";
-import { playerCard, type CardProp, type Side } from "../combo/playerCard";
+import { playerCard, type BookLines, type CardProp, type Side, type Skipped } from "../combo/playerCard";
 import { bandsFromQ, rawDotplot } from "../combo/dots";
 import { SeasonTab } from "../combo/SeasonDots";
 import { ScriptBars } from "../combo/ScriptBars";
@@ -98,21 +98,58 @@ function PropBlock(props: {
   );
 }
 
-function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side }) {
-  const { stat, gp, side } = props;
+/**
+ * A prop with no script view. `why` says what stopped it: no combo file, or the book's line is outside the checked rung range or not a
+ * half line (then NO chance is shown, only the labelled bands), or the combo grid's number at this line does not match the page's (then
+ * the page's own chance is shown, as on the Props row, without script bars). Never a fall back to another line.
+ */
+function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipped["why"] | "no_combo" }) {
+  const { stat, gp, side, why } = props;
+  const reference = gp.line_source === "reference";
+  const noChance = reference || why === "outside_cal_k" || why === "not_half_line";
   const p = side === "over" ? gp.model_p_over : gp.model_p_under;
-  const what = `${STAT_LABEL[stat]} ${side} ${lineText(gp.line)}`;
+  const what = reference ? STAT_LABEL[stat] : `${STAT_LABEL[stat]} ${side} ${lineText(gp.line)}`;
+  const b = bandsFromQ(gp.taus.length === 19 ? gp.q : null);
+  const bands = bandLines({ unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp.forecast_mean, sd: gp.forecast_sd ?? null });
+  const plot = noChance ? null : rawDotplot(gp.q, gp.line, gp.model_p_over);
+  const dots = plot !== null && side === "over" ? { plot, side } : null;
   return (
     <section class="panel pc-prop" aria-label={what}>
       <div class="pc-prop-head">
         <h2 class="pc-prop-title">{what}</h2>
-        <span class="pc-now">
-          <ChanceTap text={pctBounded(p, gp.extrapolated)} what={`Chance of the ${side} for ${what}`} range={usually(gp, stat)} sure={sureWords(gp.model_p_source, gp.extrapolated)} />
-          <InfoTap what={what} fields={infoFor(gp, null, null, statusOfSource(gp.model_p_source))} />
-          {gp.model_p_source === "model" ? <span class="cal-tag model">model only</span> : null}
-        </span>
+        {noChance ? null : (
+          <span class="pc-now">
+            <ChanceTap
+              text={pctBounded(p, gp.extrapolated)}
+              what={`Chance of the ${side} for ${what}`}
+              range={usually(gp, stat)}
+              sure={sureWords(gp.model_p_source, gp.extrapolated)}
+              dots={dots}
+              detail={{ unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp.forecast_mean, sd: gp.forecast_sd ?? null }}
+            />
+            <InfoTap what={what} fields={infoFor(gp, null, null, statusOfSource(gp.model_p_source))} />
+            {gp.model_p_source === "model" ? <span class="cal-tag model">model only</span> : null}
+          </span>
+        )}
       </div>
-      <p class="pc-sub small muted">tonight's chance. No script view for this line.</p>
+      <p class="pc-sub small muted">
+        {reference
+          ? "No posted line tonight."
+          : noChance
+            ? "No checked chance at this line."
+            : why === "no_combo"
+              ? "tonight's chance. No script view: there is no combo file for this night."
+              : "tonight's chance. No script view at this line: the script numbers are checked only at the combo file's main line."}
+      </p>
+      {noChance ? (
+        <ul class="plain pc-bands">
+          {bands.map((l) => (
+            <li key={l.label}>
+              <span class="pop-k">{l.label}</span> {l.value}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
@@ -133,7 +170,16 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
   const [tab, setTab] = useState<"tonight" | "season">("tonight");
   const pv: PlayerView | undefined = gd.players.find((p) => p.player_id === playerId);
   const team = pv ? (pv.side === "home" ? gd.home : gd.away) : null;
-  const card = useMemo(() => (combo ? playerCard(combo.game, combo.shared, playerId) : null), [combo, playerId]);
+  // One line everywhere: each stat is read at the BOOK's posted line (the line the Props row shows), never the combo's own main line.
+  const book = useMemo(() => {
+    const out: BookLines = {};
+    for (const st of STATS) {
+      const gp = pv?.props[st];
+      if (gp !== undefined && gp.line_source === "posted") out[st] = { line: gp.line, shownP: gp.model_p_over };
+    }
+    return out;
+  }, [pv]);
+  const card = useMemo(() => (combo ? playerCard(combo.game, combo.shared, playerId, book) : null), [combo, playerId, book]);
   const name = pv?.name ?? card?.player.name ?? "Player";
   const tipped = combo ? hasTipped(combo.game, combo.clock) : false;
   const covered = new Set<string>((card?.props ?? []).map((p) => p.stat));
@@ -204,7 +250,7 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
         if (cp && combo && !tipped) {
           return <PropBlock key={stat} stat={stat} prop={cp} side={side} game={combo.game} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} playerId={playerId} minutes={minutesText} pPlay={pPlay} />;
         }
-        if (!cp && gp && !(combo && tipped)) return <FallbackBlock key={stat} stat={stat} gp={gp} side={side} />;
+        if (!cp && gp && !(combo && tipped)) return <FallbackBlock key={stat} stat={stat} gp={gp} side={side} why={combo === null ? "no_combo" : (card?.skipped.find((k) => k.stat === stat)?.why ?? "no_grid")} />;
         return null;
       })}
       {tab === "tonight" && pv && !card?.props.length && !STATS.some((s) => pv.props[s]) ? (
