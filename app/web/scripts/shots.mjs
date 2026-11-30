@@ -96,6 +96,7 @@ if (artifact) await send("Page.addScriptToEvaluateOnNewDocument", { source: fake
 
 const KEY = `document.dispatchEvent(new KeyboardEvent('keydown', {key:'k', ctrlKey:true, bubbles:true}))`;
 const FIRSTPICK = `await new Promise(r=>setTimeout(r,300)); document.querySelector('.pick-row')?.click()`;
+const ALT_GAME = process.env.ALT_GAME ?? "0022600315", ALT_PLAYER = process.env.ALT_PLAYER ?? "201142", ALT_STEPS = process.env.ALT_STEPS ?? "6", ALT_LINE_RE = process.env.ALT_LINE_RE ?? "alt line";
 const SCREENS = artifact
   ? [
       ["today", "#discover", ""],
@@ -124,6 +125,11 @@ const SCREENS = artifact
       ["props", "#/props", ""],
       ["player", `#/player/${GAME}/${kp.player_id}`, ""],
       ["playertrae", `#/player/${GAME}/1629027`, ""],
+      ["altcard", `#/player/${ALT_GAME}/${ALT_PLAYER}`, ""],
+      ["altcard15", `#/player/${ALT_GAME}/${ALT_PLAYER}`, `for (let i = 0; i < ${ALT_STEPS}; i++) { document.querySelector('.ap-step')?.click(); await new Promise(r=>setTimeout(r,60)); }`],
+      ["altcardno", `#/player/${ALT_GAME}/${ALT_PLAYER}`, `const b=[...document.querySelectorAll('.ap-step')][1]; b?.click(); await new Promise(r=>setTimeout(r,100)); b?.click()`],
+      ["altprops", "#/props", ""],
+      ["altslip", "#/slip", `[...document.querySelectorAll('[role=tab]')].find(t=>/build/i.test(t.textContent))?.click(); await new Promise(r=>setTimeout(r,600)); const set=(sel,val)=>{const e=document.querySelector(sel); e.value=val; e.dispatchEvent(new Event('change',{bubbles:true}));}; const gs=[...document.querySelectorAll('.cb-controls select')]; const gsel=gs[0]; gsel.value='${ALT_GAME}'; gsel.dispatchEvent(new Event('change',{bubbles:true})); await new Promise(r=>setTimeout(r,800)); const ps=[...document.querySelectorAll('.cb-controls select')]; ps[1].value='${ALT_PLAYER}'; ps[1].dispatchEvent(new Event('change',{bubbles:true})); await new Promise(r=>setTimeout(r,500)); const ls=[...document.querySelectorAll('.cb-controls select')]; const opt=[...ls[4].options].find(o=>/${ALT_LINE_RE}/.test(o.textContent)); if(opt){ls[4].value=opt.value; ls[4].dispatchEvent(new Event('change',{bubbles:true}));} await new Promise(r=>setTimeout(r,300)); [...document.querySelectorAll('button')].find(b=>/add leg/i.test(b.textContent))?.click(); await new Promise(r=>setTimeout(r,300)); ls[3].value='over'; const p2=[...document.querySelectorAll('.cb-controls select')][1]; const o2=[...p2.options].find(o=>o.value!=='${ALT_PLAYER}'); if(o2){p2.value=o2.value; p2.dispatchEvent(new Event('change',{bubbles:true}));} await new Promise(r=>setTimeout(r,400)); const l2=[...document.querySelectorAll('.cb-controls select')][4]; const q=[...l2.options].find(o=>/alt line/.test(o.textContent)); if(q){l2.value=q.value; l2.dispatchEvent(new Event('change',{bubbles:true}));} await new Promise(r=>setTimeout(r,300)); [...document.querySelectorAll('button')].find(b=>/add leg/i.test(b.textContent))?.click()`],
       ["playerpop", `#/player/${GAME}/${kp.player_id}`, `document.querySelector('.pc-now .pop-btn-chance')?.click()`],
       ["playerseason", `#/player/${GAME}/${kp.player_id}`, `[...document.querySelectorAll('.pc-tabs .seg-btn')][1]?.click(); await new Promise(r=>setTimeout(r,800))`],
       ["rowpop", "#/props", `document.querySelector('.pl .pop-btn-chance')?.click()`],
@@ -199,7 +205,7 @@ for (const [, w, h] of sizes) {
       await shoot(name, w, h, theme, "simple", hash, action, process.env.VIEWPORT !== "1");
     }
     // Analyst on the screens whose depth changes
-    for (const [name, hash, action] of (process.env.NO_ANALYST ? [] : SCREENS.filter((s) => ["today", "teams", "props", "player", "playertrae", "playerpop", "playerseason", "slip", "combo", "game", "leg"].includes(s[0])))) {
+    for (const [name, hash, action] of (process.env.NO_ANALYST ? [] : SCREENS.filter((s) => ["today", "teams", "props", "player", "playertrae", "playerpop", "playerseason", "slip", "combo", "game", "leg", "altcard", "altcard15", "altcardno", "altprops", "altslip"].includes(s[0])))) {
       await shoot(name, w, h, theme, "analyst", hash, action, true);
     }
   }

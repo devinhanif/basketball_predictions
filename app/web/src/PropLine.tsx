@@ -2,6 +2,7 @@
 //   with a line:     "Points over 22.5 · 49%"   (the 49% is a button: tap for the usual range; the thin "i" says which model, when and how sure)
 //   without a line:  "31 pts · half his nights 26–37"
 // The whole row opens the player card (a stretched link; the buttons sit above it). Sorted by distance from 50%, most interesting first.
+import { previewText } from "./altLines";
 import { Avatar } from "./Avatar";
 import { ChanceTap, InfoTap } from "./Chance";
 import { CalTag } from "./components";
@@ -28,6 +29,19 @@ export function propLineText(p: KeyProp): string {
 function dotsFor(p: KeyProp): { plot: NonNullable<ReturnType<typeof rawDotplot>>; side: "over" } | null {
   const plot = rawDotplot(p.q, p.line, p.model_p_over);
   return plot === null ? null : { plot, side: "over" };
+}
+
+/** "Alt lines 15+ 81% · 17+ 72%": only on a row whose export carries checked chances below the book's line; nothing otherwise. */
+function AltHint(props: { p: KeyProp }) {
+  const text = previewText(props.p);
+  if (text === null) return null;
+  return (
+    <span class="pl-alt small" title="Other checked lines for this player: open the card to pick one">
+      <span class="muted">alt lines </span>
+      <span class="num">{text}</span>
+      <span class="muted" aria-hidden="true"> {"\u203a"}</span>
+    </span>
+  );
 }
 
 export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; size?: "sm" | "md"; market?: boolean }) {
@@ -71,6 +85,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
               {props.market && p.market_p_over !== null ? <span class="muted small"> book {pct(p.market_p_over)}</span> : null}
             </>
           )}
+          {reference ? null : <AltHint p={p} />}
           {analyst && !reference ? <span class="pl-q muted small"> q25 {num(p.q25, 0)} · q50 {num(p.q50, 0)} · q75 {num(p.q75, 0)}</span> : null}
         </span>
       </span>
@@ -108,5 +123,6 @@ export function keyPropOf(pv: PlayerView, abbr: string): KeyProp | null {
     model_source: pr.model_source,
     model_label: pr.model_label,
     forecast_stamp: pr.forecast_stamp,
+    rung_cal: pr.rung_cal ?? null,
   };
 }

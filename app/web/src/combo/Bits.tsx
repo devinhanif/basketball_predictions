@@ -1,6 +1,7 @@
 // Shared pieces of the combo screens: leg wording, the result block, the closed-game sentence. No prices anywhere.
 import { Avatar } from "../Avatar";
 import type { ComponentChildren } from "preact";
+import { nPlus } from "../altLines";
 import { pct } from "../format";
 import { useMode } from "../prefs";
 import { ESTIMATE_LABEL, playerOf } from "./engine";
@@ -39,6 +40,7 @@ export const matchup = (ctx: Ctx, g: ComboGame): string => `${teamName(ctx, g.aw
 export function legWords(leg: Leg, g: ComboGame): string {
   if (leg.kind !== "player") return leg.kind === "total" ? `total ${leg.side} ${leg.line.toString()}` : "margin leg";
   const name = playerOf(g, leg.player_id).name;
+  if (leg.p_checked !== undefined) return `${name} ${nPlus(leg.line).toString()}+ ${STAT_NAME[leg.stat] ?? leg.stat} (alt line, over ${leg.line.toString()})`;
   return `${name} ${leg.side} ${leg.line.toString()} ${STAT_NAME[leg.stat] ?? leg.stat}`;
 }
 

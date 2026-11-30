@@ -32,6 +32,7 @@ nba.export files            app/api (FastAPI, GET only)                    app/w
 - **Player card.** `#/player/<game>/<player>`: `pages/PlayerCard.tsx` with the numbers from `combo/playerCard.ts`, which calls the same
   engine function the combo screen's scripts view calls (a test pins them equal). The range popover is a 20-dot dotplot
   (`combo/dots.ts`), drawn only when its over count equals round(20 x the chance shown).
+- **Alt lines (2026-11-30).** `web/src/altLines.ts` is the one place that says which lines have a checked chance: the prop's own calibrated number at the book's line, and the export's `rung_cal` elsewhere; any other line has none (never a raw model number). The card's `AltPicker`, the props-list hint and the slip's "N+" legs all read it; an alt slip leg carries `p_checked` and the engine builds its latent bound from it (`combo/engine.ts`). No script bars at alt lines.
 - **Lenses.** Learn (default), Explore, Market, a per-device preference (`prefs.ts`, `Lens.tsx`). Signals, Hedge Finder and
   Model History are Market-only (`MARKET_ONLY` in `Shell.tsx`; `MarketOnly` placeholder in `App.tsx`).
 - **Privacy.** `/api/desk` returns the private desk only when `PH_PRIVATE=1` and the request is direct and local

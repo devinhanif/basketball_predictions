@@ -207,6 +207,8 @@ def _key_props(g: Json, n: int = 3) -> list[dict[str, Any]]:
                 "model_label": v.model_label,
                 # The stored stamp: the info icon reads the made-at time from it.
                 "forecast_stamp": v.forecast_stamp,
+                # Checked chances below the book's line (rung_cal contract); null if none.
+                "rung_cal": v.rung_cal.model_dump() if v.rung_cal else None,
             }
         )
     return out

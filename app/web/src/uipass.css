@@ -884,3 +884,60 @@ a.pop-chip:hover {
 .season-cap {
   margin: 4px 0 0;
 }
+
+/* ---- Alt lines: the line picker on a player card's prop, the alt hint on a props row, the once-per-card label ---- */
+.ap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.ap-step {
+  appearance: none;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--line, var(--ink));
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.ap-step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ap-step:focus-visible,
+.ap-back:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ap-val {
+  flex: 1 1 8rem;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.ap-sub {
+  display: inline-block;
+  margin-left: 0.4em;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.ap-back {
+  flex-basis: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.pl-alt {
+  flex-basis: 100%;
+  font-size: var(--fs-xs);
+}
+.pc-altnote {
+  margin: 0;
+}

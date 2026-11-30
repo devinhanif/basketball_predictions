@@ -1,10 +1,13 @@
 // Framing 4, build your own: any calibrated lines, any games that have not tipped; live chance, unrelated chance, lift.
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { ALT_LABEL, NO_CHECKED, nPlus, rungMap } from "../altLines";
+import { api } from "../api";
+import type { GameDetail, Stat } from "../types";
 import { Card } from "../ui";
 import { CLOSED_SENTENCE, Face, Faces, HowToRead, teamName, OUT_OF_RANGE_NOTE, ResultBlock, legKey, legWords, matchup, pc, type Ctx } from "./Bits";
 import { evaluateCombo, intervalProb, lineToBounds, statEntries } from "./engine";
-import { OTHER_LINES_SENTENCE, SCRIPT_TITLE, STAT_NAME, hasTipped, offerableLines, postedLineCount, scriptGeneric } from "./script";
-import { SCRIPTS, type ComboGame, type PlayerLeg, type ScriptName } from "./types";
+import { SCRIPT_TITLE, STAT_NAME, hasTipped, offerableLines, postedLineCount, scriptGeneric } from "./script";
+import { SCRIPTS, type ComboGame, type PlayerLeg, type ScriptName, type StatGrid } from "./types";
 
 const MAX_LEGS = 8;
 
@@ -17,24 +20,66 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
   );
   const game = open.find((g) => g.game_id === gid);
   const [pid, setPid] = useState<number | null>(null);
-  const withLines = (game?.players ?? []).filter((p) => statEntries(p).some(([, g]) => offerableLines(g).length > 0));
+  // The game page's forecast carries the checked chances below the book's line (rung_cal); without it only the posted lines are offered.
+  const [detail, setDetail] = useState<{ gid: string; g: GameDetail } | null>(null);
+  const gameId = game?.game_id;
+  useEffect(() => {
+    if (gameId === undefined) return;
+    let live = true;
+    api.game(gameId).then(
+      (r) => {
+        if (live) setDetail({ gid: gameId, g: r.data });
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [gameId]);
+  /** The checked chances of one player-stat below the book's line, only when the page's line is the combo file's main line. */
+  const rungOf = (playerId: number, st: string, grid: StatGrid): Map<number, number> => {
+    if (detail === null || detail.gid !== gameId || grid.main_line === null) return new Map<number, number>();
+    const pr = detail.g.players.find((x) => x.player_id === playerId)?.props[st as Stat];
+    // the checked chances are anchored to the book's main line (rung_cal.main_line); they apply here only when it is the combo file's main line
+    return pr?.rung_cal && Math.abs(pr.rung_cal.main_line - grid.main_line) < 1e-9 ? rungMap(pr) : new Map<number, number>();
+  };
+  const offered = (playerId: number, st: string, grid: StatGrid): boolean => offerableLines(grid).length > 0 || [...rungOf(playerId, st, grid).keys()].some((l) => l !== grid.main_line);
+  const withLines = (game?.players ?? []).filter((p) => statEntries(p).some(([st, g]) => offered(p.player_id, st, g)));
   const player = withLines.find((p) => p.player_id === pid) ?? withLines[0];
-  const stats = player === undefined ? [] : statEntries(player).filter(([, g]) => offerableLines(g).length > 0);
+  const stats = player === undefined ? [] : statEntries(player).filter(([st, g]) => offered(player.player_id, st, g));
   const [stat, setStat] = useState("pts");
   const entry = stats.find((s) => s[0] === stat) ?? stats[0];
-  const lines = useMemo(() => (entry === undefined ? [] : offerableLines(entry[1])), [entry]);
+  const rung = useMemo(() => (entry === undefined || player === undefined ? new Map<number, number>() : rungOf(player.player_id, entry[0], entry[1])), [entry, player, detail, gameId]);
+  const posted = useMemo(() => (entry === undefined ? [] : offerableLines(entry[1])), [entry]);
+  // Every line the picker offers: the posted line (the combo grid), checked lines below it (rung_cal), and two above it that say "no checked chance".
+  const options = useMemo(() => {
+    const main = entry?.[1].main_line ?? null;
+    const out: { line: number; kind: "posted" | "alt" | "none" }[] = posted.map((l) => ({ line: l, kind: "posted" as const }));
+    if (main !== null) {
+      for (const l of rung.keys()) if (Math.abs(l - main) > 1e-9) out.push({ line: l, kind: "alt" });
+      if (rung.size > 0) for (const d of [1, 2]) out.push({ line: Math.max(main, ...rung.keys()) + d, kind: "none" });
+    }
+    return out.sort((a, b) => a.line - b.line);
+  }, [entry, posted, rung]);
+  const lines = options.map((o) => o.line);
   const [lineSel, setLineSel] = useState<number | null>(null);
-  const line = lineSel !== null && lines.includes(lineSel) ? lineSel : (entry?.[1].main_line != null && lines.includes(entry[1].main_line) ? entry[1].main_line : lines[Math.floor(lines.length / 2)]);
+  const line = lineSel !== null && lines.includes(lineSel) ? lineSel : (entry?.[1].main_line != null && lines.includes(entry[1].main_line) ? entry[1].main_line : posted[0] ?? lines[Math.floor(lines.length / 2)]);
+  const kind = options.find((o) => o.line === line)?.kind;
   const [side, setSide] = useState<"over" | "under">("over");
   const [legs, setLegs] = useState<PlayerLeg[]>([]);
-  const [script, setScript] = useState<ScriptName | "">("");
+  const [scriptSel, setScript] = useState<ScriptName | "">("");
+  // The script model is checked at the book's line only: with an alt-line leg on the slip there is no script (no conditional ladder is invented).
+  const script: ScriptName | "" = legs.some((l) => l.p_checked !== undefined) ? "" : scriptSel;
 
   const gamesById = useMemo(() => Object.fromEntries(open.map((g) => [g.game_id, g])), [open]);
   const preview = useMemo(() => {
     if (game === undefined || player === undefined || entry === undefined || line === undefined) return null;
+    if (kind === "alt") return rung.get(line) ?? null;
+    if (kind === "none") return null;
     const [lo, hi] = lineToBounds(line, side);
     return intervalProb(entry[1], lo, hi);
-  }, [game, player, entry, line, side]);
+  }, [game, player, entry, line, side, kind, rung]);
+  const hasAlt = legs.some((l) => l.p_checked !== undefined);
   const result = useMemo(() => {
     if (legs.length === 0) return null;
     try {
@@ -52,9 +97,22 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
       </section>
     );
   }
+  // A leg with no checked chance cannot be added, and the button says why.
+  const blocked: string | null =
+    kind === "none"
+      ? `${NO_CHECKED}: lines above the book's line are not checked, so this leg cannot be added.`
+      : kind === "alt" && side === "under"
+        ? "Alt lines are added as \"N+\" (over) legs only: pick over."
+        : kind === "alt" && legs.some((l) => l.game_id === game?.game_id && l.player_id === player?.player_id && l.stat === entry?.[0])
+          ? "This player's stat is already on the slip, and an alt-line leg cannot share it with another leg."
+          : kind === "posted" && legs.some((l) => l.p_checked !== undefined && l.game_id === game?.game_id && l.player_id === player?.player_id && l.stat === entry?.[0])
+            ? "This player's stat is already on the slip as an alt-line leg."
+            : null;
   const add = (): void => {
-    if (game === undefined || player === undefined || entry === undefined || line === undefined || legs.length >= MAX_LEGS) return;
-    const leg: PlayerLeg = { kind: "player", game_id: game.game_id, player_id: player.player_id, stat: entry[0], line, side };
+    if (game === undefined || player === undefined || entry === undefined || line === undefined || legs.length >= MAX_LEGS || blocked !== null) return;
+    const p = kind === "alt" ? rung.get(line) : undefined;
+    if (kind === "alt" && p === undefined) return;
+    const leg: PlayerLeg = { kind: "player", game_id: game.game_id, player_id: player.player_id, stat: entry[0], line, side, ...(p === undefined ? {} : { p_checked: p }) };
     if (legs.some((l) => legKey(l) === legKey(leg))) return;
     setLegs([...legs, leg]);
   };
@@ -111,12 +169,13 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
               {lines.map((l) => (
                 <option key={l} value={l.toString()}>
                   {l.toString()}
-                  {entry?.[1].main_line === l ? " (posted)" : ""}
+                  {options.find((o) => o.line === l)?.kind === "posted" ? " (posted)" : options.find((o) => o.line === l)?.kind === "alt" ? ` (${nPlus(l).toString()}+, alt line)` : " (no checked chance)"}
                 </option>
               ))}
             </select>
           </label>
         </div>
+        {rung.size > 0 ? <p class="small muted">{ALT_LABEL}</p> : null}
         {withLines.length === 0 ? (
           <p class="small" role="note">
             <strong>No posted lines for this game.</strong> The file holds no posted line for any player in it, so there is nothing to build from here. Try another game.
@@ -125,12 +184,18 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
         <p class="small">
           {preview !== null && line !== undefined ? (
             <>
-              This leg alone: <b class="num">{pc(preview)}</b> (calibrated).{" "}
+              This leg alone: <b class="num">{pc(preview)}</b> ({kind === "alt" ? "calibrated using the book's main line" : "calibrated"}).{" "}
             </>
           ) : null}
-          <button type="button" class="btn small" onClick={add} disabled={legs.length >= MAX_LEGS || line === undefined}>
+          <button type="button" class="btn small" onClick={add} disabled={legs.length >= MAX_LEGS || line === undefined || blocked !== null} aria-describedby={blocked === null ? undefined : "cb-blocked"}>
             Add leg
           </button>
+          {blocked === null ? null : (
+            <span id="cb-blocked" class="muted" role="note">
+              {" "}
+              {blocked}
+            </span>
+          )}
           {legs.length >= MAX_LEGS ? <span class="muted"> Eight legs is the most.</span> : null}
         </p>
       </section>
@@ -159,7 +224,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
         )}
         <label class="field">
           <span>If the game goes like this (optional)</span>
-          <select value={script} onChange={(e) => { setScript(e.currentTarget.value as ScriptName | ""); }}>
+          <select value={script} disabled={hasAlt} onChange={(e) => { setScript(e.currentTarget.value as ScriptName | ""); }}>
             <option value="">No script (chances as they stand)</option>
             {SCRIPTS.map((s) => (
               <option key={s} value={s}>
@@ -168,6 +233,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
             ))}
           </select>
         </label>
+        {hasAlt ? <p class="small muted">Game scripts are checked at the book's line only, so they are off while an alt-line leg is on the slip.</p> : null}
         {script !== "" ? <p class="small muted">Exploratory: the script's effect is an estimate. It is applied to every game in the combo, each using its own expected total where the script is about total points.</p> : null}
       </section>
 
@@ -179,7 +245,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
       <HowToRead ctx={ctx}>
         <p >
           Pick calibrated lines from any game that has not tipped. Legs in one game are tied together by the model; legs in different games are treated as
-          independent. Only each player's posted line is offered, over or under. {OTHER_LINES_SENTENCE} {OUT_OF_RANGE_NOTE}
+          independent. Each player's posted line is offered, over or under. Where a checked chance exists below it, those lines are offered as "N+" legs (over only); lines above the posted line have no checked chance yet. {OUT_OF_RANGE_NOTE}
           {closed > 0 ? ` ${closed.toString()} game${closed === 1 ? " has" : "s have"} tipped and ${closed === 1 ? "is" : "are"} not offered.` : ""}
         </p>
       </HowToRead>

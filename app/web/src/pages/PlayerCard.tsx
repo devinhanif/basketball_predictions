@@ -2,7 +2,10 @@
 // game goes four ways (blowout, close, shootout, grind). The script numbers are the combo screen's own (combo/playerCard.ts calls the
 // same engine function the scripts view calls). Display locks kept: no prices, no season counts beside a model chance (SEPARATE_HISTORY),
 // nothing after tip. Season counts are never drawn on the card (the combo History tab keeps them). A line the combo file does not carry shows its chance from the game page's forecast, with no script bars.
+import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
+import { ALT_LABEL, ALT_WHY, altReading, NO_CHECKED, NO_SCRIPT_AT_ALT, rungMap } from "../altLines";
+import { AltPicker } from "../AltPicker";
 import { api } from "../api";
 import { Avatar } from "../Avatar";
 import { ChanceTap, InfoTap, type PanelChip } from "../Chance";
@@ -13,6 +16,7 @@ import { bandLines, madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuall
 import { useMode } from "../prefs";
 import { gameHref, legHref, playerHref } from "../router";
 import { StateBlock } from "../ui";
+import { instantMs } from "../time";
 import { useLoad } from "../useLoad";
 import { closedSentence } from "../combo/Bits";
 import { scriptPrior } from "../combo/engine";
@@ -26,6 +30,7 @@ import { SCRIPTS } from "../combo/types";
 import { STAT_LABEL, STAT_SHORT, type GameDetail, type PlayerView, type PropView, type Stat } from "../types";
 
 const STATS: readonly Stat[] = ["pts", "reb", "ast", "fg3m"];
+const NONE = { stat: "pts", line: 0, line_source: "reference", model_p_over: 0, model_p_source: "model" } as const;
 
 /** The usual range from the game page's stored quantiles (taus 0.25 and 0.75), or null. */
 function usually(p: PropView | undefined, stat: Stat): string | null {
@@ -51,6 +56,7 @@ function PropBlock(props: {
   playerId: number;
   minutes: string | null;
   pPlay: number | null;
+  picker?: ComponentChildren;
 }) {
   const { stat, prop, side, game, shared, gp, analyst } = props;
   // The shape and the bands are the model's own stored quantiles (the game page's forecast), never the combo file's calibrated grid, which
@@ -86,6 +92,7 @@ function PropBlock(props: {
           <InfoTap what={what} fields={infoFor(gp, game.made_at, null, "calibrated")} />
         </span>
       </div>
+      {props.picker}
       <p class="pc-sub small muted">tonight's chance</p>
       <ScriptBars
         now={now}
@@ -103,7 +110,7 @@ function PropBlock(props: {
  * half line (then NO chance is shown, only the labelled bands), or the combo grid's number at this line does not match the page's (then
  * the page's own chance is shown, as on the Props row, without script bars). Never a fall back to another line.
  */
-function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipped["why"] | "no_combo" }) {
+function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipped["why"] | "no_combo"; picker?: ComponentChildren }) {
   const { stat, gp, side, why } = props;
   const reference = gp.line_source === "reference";
   const noChance = reference || why === "outside_cal_k" || why === "not_half_line";
@@ -132,6 +139,7 @@ function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipp
           </span>
         )}
       </div>
+      {props.picker}
       <p class="pc-sub small muted">
         {reference
           ? "No posted line tonight."
@@ -152,6 +160,83 @@ function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipp
       ) : null}
     </section>
   );
+}
+
+/** What a prop shows at a picked line: the checked chance (or none), the bands, and the dotplot only when its filled dots equal round(20 x the chance shown). */
+export function altView(gp: PropView, stat: Stat, line: number, side: Side) {
+  const r = altReading(gp, line);
+  const what = `${STAT_LABEL[stat]} ${side} ${lineText(line)}`;
+  const q = gp.taus.length === 19 ? gp.q : null;
+  const b = bandsFromQ(q);
+  const detail = { unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp.forecast_mean, sd: gp.forecast_sd ?? null };
+  const over = r.over;
+  const chance = over === null ? null : side === "over" ? over : 1 - over;
+  const plot = over === null ? null : rawDotplot(q, line, over);
+  const dots = plot !== null && over !== null && (side === "over" || Math.round(20 * (1 - over)) === 20 - plot.over) ? { plot, side } : null;
+  return { r, what, b, detail, chance, dots };
+}
+
+/**
+ * A prop read at a line other than the book's. The chance is the export's checked chance at that line (rung_cal) or nothing: a line
+ * without one says so and shows only the labelled bands, never a model-only number. No script bars here: the script model is checked
+ * at the book's line only, and a conditional ladder is not invented for other lines. The dots follow the chance on screen (U9).
+ */
+export function AltBlock(props: { stat: Stat; gp: PropView; line: number; side: Side; analyst: boolean; picker: ComponentChildren }) {
+  const { stat, gp, line, side, analyst } = props;
+  const { r, what, detail, chance, dots } = altView(gp, stat, line, side);
+  return (
+    <section class="panel pc-prop pc-alt" aria-label={what}>
+      <div class="pc-prop-head">
+        <h2 class="pc-prop-title">{what}</h2>
+        {chance === null ? null : (
+          <span class="pc-now">
+            <ChanceTap
+              text={pct(chance)}
+              what={`Chance of the ${side} for ${what}`}
+              range={usually(gp, stat)}
+              sure="Calibrated using the book's main line: adjusted from how past chances like this came in, not checked at this line itself."
+              dots={dots}
+              analyst={analyst}
+              modelLine={gp.model_label || null}
+              madeAt={madeAtOf(gp.forecast_stamp)}
+              detail={detail}
+            />
+            <InfoTap what={what} fields={infoFor(gp, null, "calibrated using the book's main line (T494)", "calibrated")} />
+          </span>
+        )}
+      </div>
+      {props.picker}
+      {chance === null ? (
+        <>
+          <p class="pc-sub small" role="status">
+            <b>{NO_CHECKED}.</b> {r.why === null ? "" : ALT_WHY[r.why]}
+          </p>
+          <ul class="plain pc-bands">
+            {bandLines(detail).map((l) => (
+              <li key={l.label}>
+                <span class="pop-k">{l.label}</span> {l.value}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p class="pc-sub small muted">{NO_SCRIPT_AT_ALT}</p>
+      )}
+    </section>
+  );
+}
+
+/** One prop with its own line picker; the line it reads is local to the prop and starts at the book's line (the page's behaviour before). */
+function PropSlot(props: { gp: PropView | undefined; side: Side; analyst: boolean; open: boolean; base: (picker: ComponentChildren) => ComponentChildren }) {
+  const { gp, side, analyst, open } = props;
+  const [picked, setPicked] = useState<number | null>(null);
+  const line = picked ?? gp?.line ?? 0;
+  const picker =
+    gp !== undefined && open && gp.line_source === "posted" ? <AltPicker p={gp} line={line} onLine={setPicked} analyst={analyst} side={side} /> : undefined;
+  if (gp !== undefined && picker !== undefined && picked !== null && Math.abs(picked - gp.line) > 1e-9) {
+    return <AltBlock stat={gp.stat} gp={gp} line={picked} side={side} analyst={analyst} picker={picker} />;
+  }
+  return <>{props.base(picker)}</>;
 }
 
 function SeasonPanel(props: { gameId: string; playerId: number; name: string }) {
@@ -234,6 +319,7 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
           ))}
         </div>
       ) : null}
+      {tab === "tonight" && !tipped && pv && STATS.some((s) => rungMap(pv.props[s] ?? NONE).size > 0) ? <p class="small muted pc-altnote">{ALT_LABEL}</p> : null}
       {tab === "tonight" && tipped && combo ? <p class="panel small" role="status">{closedSentence(`${gd.away.abbr} at ${gd.home.abbr}`)}</p> : null}
       {tab === "tonight" && combo === null ? <p class="panel small" role="status">There is no combo file for this night, so there is no script view. Each line shows its chance from the game page.</p> : null}
       {tab === "tonight" && showScripts ? (
@@ -247,10 +333,15 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
       {(tab === "tonight" ? rows : []).map((stat) => {
         const cp = card?.props.find((p) => p.stat === stat);
         const gp = pv?.props[stat];
+        const open = combo ? !tipped : Date.now() < instantMs(gd.tip_utc);
         if (cp && combo && !tipped) {
-          return <PropBlock key={stat} stat={stat} prop={cp} side={side} game={combo.game} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} playerId={playerId} minutes={minutesText} pPlay={pPlay} />;
+          const g = combo.game;
+          return <PropSlot key={stat} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <PropBlock stat={stat} prop={cp} side={side} game={g} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} playerId={playerId} minutes={minutesText} pPlay={pPlay} picker={picker} />} />;
         }
-        if (!cp && gp && !(combo && tipped)) return <FallbackBlock key={stat} stat={stat} gp={gp} side={side} why={combo === null ? "no_combo" : (card?.skipped.find((k) => k.stat === stat)?.why ?? "no_grid")} />;
+        if (!cp && gp && !(combo && tipped)) {
+          const why = combo === null ? "no_combo" : (card?.skipped.find((k) => k.stat === stat)?.why ?? "no_grid");
+          return <PropSlot key={stat} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <FallbackBlock stat={stat} gp={gp} side={side} why={why} picker={picker} />} />;
+        }
         return null;
       })}
       {tab === "tonight" && pv && !card?.props.length && !STATS.some((s) => pv.props[s]) ? (

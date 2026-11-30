@@ -82,6 +82,12 @@ export interface PlayerLeg {
   side: "over" | "under";
   /** Search candidates carry their marginal here (as in the reference). */
   p?: number;
+  /**
+   * An ALT LINE leg ("N+" away from the posted line): its marginal is the export's checked chance at that line (rung_cal), not the combo
+   * grid's survival (which is calibrated only at the main line). Over legs only, one leg per player-stat; the engine then builds the leg's
+   * latent bound from this chance exactly as it does from the grid's.
+   */
+  p_checked?: number;
 }
 export interface TeamMarginLeg {
   kind: "team_margin";

@@ -58,6 +58,8 @@ export interface KeyProp {
   model_label: string;
   /** The stored forecast stamp, which carries "made <UTC instant>" (absent in older servers). */
   forecast_stamp?: string;
+  /** The checked chances at lines below the book's line (docs/contracts/rung_cal_export_v1.md); null or absent when the export holds none. */
+  rung_cal?: RungCal | null;
 }
 
 export interface GameSummary {

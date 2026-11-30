@@ -158,6 +158,8 @@ function normIntervalLatent(mu: number, sd: number, lo: number, hi: number): [nu
 function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
   const acc = new Map<string, [number, number]>();
   const ents = new Map<string, Entity>();
+  const checked = new Map<string, number>();
+  const seen = new Map<string, number>();
   const g = game.game;
   for (const leg of legs) {
     let e: Entity;
@@ -168,6 +170,10 @@ function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
       const [lo, hi] = lineToBounds(leg.line, leg.side);
       loF = lo;
       hiF = hi;
+      if (leg.p_checked !== undefined) {
+        if (leg.side !== "over" || !(leg.p_checked > 0 && leg.p_checked < 1)) throw new Error("an alt-line leg is an over leg with a chance strictly between 0 and 1");
+        checked.set(entKey(e), leg.p_checked);
+      }
     } else if (leg.kind === "team_margin") {
       e = { kind: "margin", player_id: 0, stat: "" };
       let gt = leg.gt;
@@ -193,6 +199,7 @@ function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
     }
     const key = entKey(e);
     ents.set(key, e);
+    seen.set(key, (seen.get(key) ?? 0) + 1);
     const cur = acc.get(key);
     if (cur === undefined) acc.set(key, [loF, hiF]);
     else {
@@ -207,7 +214,14 @@ function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
     let a: number;
     let b: number;
     let p: number;
-    if (e.kind === "player") {
+    const pc = checked.get(entKey(e));
+    if (pc !== undefined) {
+      if ((seen.get(entKey(e)) ?? 0) > 1) throw new Error("an alt-line leg cannot share a player-stat with another leg");
+      // the over leg's latent bound from the checked chance: a = Phi^-1(1 - p), b = +inf (the same form the grid's survival gives)
+      p = pc;
+      a = normPpf(1 - pc);
+      b = INF;
+    } else if (e.kind === "player") {
       const grid = gridOf(game, e.player_id, e.stat);
       p = intervalProb(grid, loF, hiF);
       a = loF <= 0 ? -INF : normPpf(1 - survAt(grid, Math.trunc(loF)));
@@ -236,7 +250,7 @@ function corrLookup(table: readonly CorrRow[], rel: string, a: string, b: string
 
 const teamOf = (game: ComboGame, pid: number): number => playerOf(game, pid).team;
 
-function pairRho(e1: Entity, e2: Entity, game: ComboGame, table: readonly CorrRow[]): number {
+export function pairRho(e1: Entity, e2: Entity, game: ComboGame, table: readonly CorrRow[]): number {
   if (e1.kind === "player" && e2.kind === "player") {
     if (e1.player_id === e2.player_id) return corrLookup(table, "same_player", e1.stat, e2.stat);
     const same = teamOf(game, e1.player_id) === teamOf(game, e2.player_id);
@@ -613,7 +627,7 @@ export function pairReason(e1: { player_id: number; stat: string }, e2: { player
 
 /** True when a player leg lies above the tested range: calibrated P > 0.75, or at the posted main line with raw P >= 0.80. */
 export function legAboveTestedRange(leg: Leg, game: ComboGame): boolean {
-  if (leg.kind !== "player") return false;
+  if (leg.kind !== "player" || leg.p_checked !== undefined) return false;
   const grid = gridOf(game, leg.player_id, leg.stat);
   const [lo, hi] = lineToBounds(leg.line, leg.side);
   if (intervalProb(grid, lo, hi) > TESTED_P_MAX) return true;
