@@ -100,6 +100,14 @@ export function tipTime(utc: string, zone: string = ET_ZONE): string {
   return labelled(utc, zone, { hour: "numeric", minute: "2-digit" });
 }
 
+/** "12:38 PM CT" when the instant is on the same calendar day as `now` in that zone, else "Nov 29, 12:38 PM CT". */
+export function stampShort(utc: string, zone: string = ET_ZONE, now: Date = new Date()): string {
+  const d = parseInstant(utc);
+  if (d === null) return UNKNOWN_TIME;
+  const day = (x: Date): string => fmt(zone, { year: "numeric", month: "numeric", day: "numeric" }).format(x);
+  return day(d) === day(now) ? tipTime(utc, zone) : stamp(utc, zone);
+}
+
 /** "Nov 8, 6:45 PM ET". */
 export function stamp(utc: string, zone: string = ET_ZONE): string {
   return labelled(utc, zone, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

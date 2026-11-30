@@ -332,5 +332,5 @@ export function historyText(h: Hist, script: ScriptName, line: number): { text: 
 /** The text of a Model row, for the lock test: names, the leg, chances and the signed change. Never a count. */
 export function modelRowText(r: Pick<ScriptRow, "player" | "stat" | "side" | "line" | "p_now" | "p_script" | "change">): string {
   const d = r.change * 100;
-  return `${r.player.name} ${r.side} ${r.line.toString()} ${STAT_NAME[r.stat] ?? r.stat} ${(r.p_script * 100).toFixed(1)}% ${d >= 0 ? "+" : "-"}${Math.abs(d).toFixed(1)} pts was ${(r.p_now * 100).toFixed(1)}%`;
+  return `${r.player.name} ${r.side} ${r.line.toString()} ${STAT_NAME[r.stat] ?? r.stat} ${(r.p_script * 100).toFixed(1)}% ${d >= 0 ? "+" : "-"}${Math.abs(d).toFixed(1)}% was ${(r.p_now * 100).toFixed(1)}%`;
 }

@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const auditSrc = readFileSync(join(root, "scripts", "audit-dom.js"), "utf8");
 
 // ---- data for seeded picks: cards of a played night, from the baked file ----
-const baked = JSON.parse(readFileSync(join(root, "artifact-data", "baked.json"), "utf8"));
+const baked = artifact ? JSON.parse(readFileSync(join(root, "artifact-data", "baked.json"), "utf8")) : null;
 // The regular build reads its nights from the API it is pointed at (the fixtures are not the baked export); the artifact
 // reads the baked file. A night without a swipe deck simply seeds no picks.
 let NIGHT, cards, results, slate;

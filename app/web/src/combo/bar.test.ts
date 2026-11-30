@@ -22,12 +22,12 @@ describe("the square bar", () => {
     const a = barLabel(0.525, 0.587, "it happens");
     expect(a.text).toContain("52.5 percent");
     expect(a.text).toContain("58.7 percent");
-    expect(a.text).toContain("up 6.2 points");
+    expect(a.text).toContain("up 6.2 percentage points");
     expect(a.clamped).toBe(false);
     const b = barLabel(0.72, 0.65, "it happens");
     expect(b.clamped).toBe(true);
     expect(b.text).toContain("drawn at the edge");
-    expect(b.text).toContain("down 7.0 points");
+    expect(b.text).toContain("down 7.0 percentage points");
   });
   it("has square ends, no gradients, no rings and no glow in its CSS, and is never colour alone (the change is printed)", () => {
     const css = read("combo.css");
@@ -36,7 +36,7 @@ describe("the square bar", () => {
     expect(section).not.toMatch(/border-radius|gradient|box-shadow|outline|filter|blur/);
     const row = read("ComboScriptModel.tsx");
     expect(row).toContain("cb-delta");
-    expect(row).toMatch(/sign\b/);
+    expect(row).toMatch(/changePct/);
   });
 });
 
@@ -62,22 +62,18 @@ describe("terminal counts and photos", () => {
     expect(read("ComboTarget.tsx")).toContain("<Faces");
     expect(read("combo.css")).not.toMatch(/url\(/);
   });
-  it("a row whose photo cannot load shows initials: the plain Avatar (initials on the team colour) is always underneath a transparent remote one", () => {
-    const face = Face({ name: "Damian Lillard", team: "POR", playerId: 203081, size: "lg" }) as unknown as VNode<{ children: VNode[] }>;
-    const [under, over] = face.props.children as VNode<{ children: VNode<AvatarProps> }>[];
-    const u = under?.props.children as VNode<AvatarProps>;
-    const o = over?.props.children as VNode<AvatarProps>;
-    expect(u.type).toBe(Avatar);
-    expect(u.props.remote).toBeUndefined(); // no remote source: the Avatar renders initials on the team colour
-    expect(u.props.team).toBe("POR");
+  it("a row whose photo cannot load shows initials: the Avatar always draws the initials under the remote photo", () => {
+    const face = Face({ name: "Damian Lillard", team: "POR", playerId: 203081, size: "lg" }) as unknown as VNode<{ children: VNode<AvatarProps> }>;
+    const o = face.props.children;
     expect(o.type).toBe(Avatar);
-    expect(o.props.remote).toBe(true); // the photo on top, which falls back to the same initials when it fails to load
+    expect(o.props.remote).toBe(true); // the Avatar draws its own initials under the photo and falls back to them when it fails
+    expect(o.props.team).toBe("POR");
     // the Avatar's own rule: without a remote source it is initials
     const av = readFileSync(join(import.meta.dirname, "../Avatar.tsx"), "utf8");
     expect(av).toMatch(/props\.remote === true/);
     expect(av).toContain("avatar initials");
     // the photo layer is transparent while it loads, so the initials show through
-    expect(read("combo.css")).toMatch(/\.cb-face-over \.avatar\.headshot \{\s*background: transparent/);
+    expect(readFileSync(join(import.meta.dirname, "../desk.css"), "utf8")).toMatch(/\.avatar-stack > img\.avatar\.headshot \{\s*background: transparent/);
   });
   it("Analyst is a terminal (monospace, square corners, no glow) and Simple keeps larger type and photos", () => {
     const css = read("combo.css");

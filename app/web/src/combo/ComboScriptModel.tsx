@@ -5,6 +5,7 @@ import type { ComponentChildren } from "preact";
 import { Badge, Card } from "../ui";
 import { Bar } from "./Bar";
 import { Face, HowToRead, OUT_OF_RANGE_NOTE, pc, teamName, type Ctx } from "./Bits";
+import { changePct, changeInHundred } from "../format";
 import { statEntries } from "./engine";
 import { STAT_NAME, lineMove, scriptSentence, scriptView, scriptWords, type ScriptRow, SCRIPT_TITLE } from "./script";
 import type { ComboGame, ScriptName } from "./types";
@@ -15,8 +16,6 @@ function Row(props: { ctx: Ctx; row: ScriptRow; kind: "more" | "less"; analyst: 
   const { row, ctx, analyst } = props;
   const grid = statEntries(row.player).find((e) => e[0] === row.stat)?.[1];
   const move = grid ? lineMove(grid) : null;
-  const d = row.change * 100;
-  const sign = d >= 0 ? "+" : "−";
   return (
     <li class="cb-row">
       <Face name={row.player.name} team={teamName(ctx, row.player.team)} playerId={row.player.player_id} size={analyst ? "sm" : "lg"} />
@@ -32,8 +31,7 @@ function Row(props: { ctx: Ctx; row: ScriptRow; kind: "more" | "less"; analyst: 
       <div class="cb-end num">
         <b class="cb-end-main">{pc(row.p_script)}</b>
         <span class={`cb-delta ${props.kind}`}>
-          {sign}
-          {Math.abs(d).toFixed(1)} pts
+          {analyst ? changePct(row.change) : changeInHundred(row.change)}
         </span>
         <span class="muted small">was {pc(row.p_now)}</span>
       </div>

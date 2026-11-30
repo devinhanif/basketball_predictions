@@ -129,14 +129,14 @@ describe("the data line", () => {
     const r = metaText({ mode: "fixture_replay", mode_note: "x", data_as_of: "2026-10-17T10:00:00Z", data_version: "v" }, false, now);
     expect(r.kind).toBe("replay");
     expect(r.text).toContain("replay of real 2024-25 games");
-    expect(r.text).toContain("2 h ago");
+    expect(r.text).toContain("not advice");
   });
   it("gives the as-of time in Central with its age", () => {
     const r = metaText({ mode: "export", mode_note: "Nightly export.", data_as_of: "2026-10-17T11:30:00Z", data_version: "v" }, false, now);
-    expect(r.text).toBe("Data as of Oct 17, 6:30 AM CT, 30 min ago. Nightly export.");
+    expect(r.text).toBe("6:30 AM CT · stored before tip · not advice");
   });
   it("says the artifact does not update, and flags an unreadable answer", () => {
-    expect(metaText({ mode: "export", mode_note: "n", data_as_of: "2026-10-17T11:30:00Z" }, true, now).text).toMatch(/^A saved snapshot/);
+    expect(metaText({ mode: "export", mode_note: "n", data_as_of: "2026-10-17T11:30:00Z" }, true, now).text).toMatch(/^Saved snapshot/);
     expect(metaText(null, false, now).kind).toBe("problem");
     expect(metaText({ data_as_of: 5 }, false, now).kind).toBe("problem");
   });

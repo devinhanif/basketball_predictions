@@ -158,19 +158,13 @@ export function Faces(props: { legs: readonly Leg[]; game: ComboGame; ctx: Ctx }
 }
 
 /**
- * A player's photo with the initials always underneath: the app's Avatar twice, the plain one (initials on the team colour) below and the
- * remote-headshot one on top with a transparent background. While the picture loads, or when it cannot (offline, an unknown id, the fixture,
- * the single-file artifact where no remote source exists) the initials show; a failed picture becomes the same initials. Sized by combo CSS.
+ * A player's photo; the app's Avatar already draws the initials under a remote photo (until it has loaded, and when it cannot), so
+ * this is the Avatar in a box the combo CSS sizes.
  */
 export function Face(props: { name: string; team: string; playerId: number; size: "sm" | "lg" }) {
   return (
     <span class="cb-av cb-face">
-      <span class="cb-face-under" aria-hidden="true">
-        <Avatar name={props.name} team={props.team} playerId={props.playerId} size={props.size} />
-      </span>
-      <span class="cb-face-over">
-        <Avatar name={props.name} team={props.team} playerId={props.playerId} size={props.size} remote />
-      </span>
+      <Avatar name={props.name} team={props.team} playerId={props.playerId} size={props.size} remote />
     </span>
   );
 }

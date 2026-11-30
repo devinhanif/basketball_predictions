@@ -9,7 +9,7 @@ export function barLabel(now: number, script: number, scriptName: string): { tex
   const clamped = now < BAR_MIN || now > BAR_MAX || script < BAR_MIN || script > BAR_MAX;
   const d = (script - now) * 100;
   const dir = d > 0 ? "up" : d < 0 ? "down" : "unchanged";
-  const move = d === 0 ? "unchanged" : `${dir} ${Math.abs(d).toFixed(1)} points`;
+  const move = d === 0 ? "unchanged" : `${dir} ${Math.abs(d).toFixed(1)} percentage points`;
   return {
     text:
       `Chance as it stands ${(now * 100).toFixed(1)} percent; if ${scriptName}, ${(script * 100).toFixed(1)} percent, ${move}. ` +

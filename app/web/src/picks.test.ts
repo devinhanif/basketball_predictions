@@ -112,9 +112,11 @@ describe("headshots", () => {
     expect(headshotUrl(1.5)).toBeNull();
     expect(headshotUrl(Number.NaN)).toBeNull();
   });
-  it("the avatar loads lazily, sends no referrer, sets its size, falls back to initials, and names the player", () => {
+  it("the avatar never leaves an empty box (initials under the photo), sends no referrer, sets its size, falls back to initials, and names the player", () => {
     const text = readFileSync(join(SRC, "Avatar.tsx"), "utf8");
-    expect(text).toContain('loading="lazy"');
+    expect(text).not.toContain('loading="lazy"');
+    expect(text).toContain("avatar-stack");
+    expect(text).toContain("onLoad");
     expect(text).toContain('referrerpolicy="no-referrer"');
     expect(text).toContain("width={px}");
     expect(text).toContain("height={px}");

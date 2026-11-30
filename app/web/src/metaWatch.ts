@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api } from "./api";
 import { IS_ARTIFACT } from "./env";
 import { failureOf, reasonOf } from "./errors";
-import { CT_ZONE, ageNote, agoText, stamp } from "./time";
+import { CT_ZONE, ageNote, stamp, stampShort } from "./time";
 
 export const POLL_MS = 5 * 60_000;
 /** A tab-focus check is skipped when the last one was this recent. */
@@ -32,16 +32,16 @@ export function metaText(m: MetaLike | null, artifact: boolean, now: Date = new 
   if (m === null || typeof m !== "object" || typeof m.data_as_of !== "string" || typeof m.mode_note !== "string") {
     return { kind: "problem", text: "The data server answered in a form this page does not read, so what you see may be old. Nothing here is advice." };
   }
-  const ago = agoText(m.data_as_of, now);
-  const when = `${stamp(m.data_as_of, CT_ZONE)}${ago ? `, ${ago}` : ""}`;
+  // One short line on every screen: when the data was stored, that it was stored before tip, and that it is not advice.
+  const when = stampShort(m.data_as_of, CT_ZONE, now);
   if (m.mode === "fixture_replay") {
-    return { kind: "replay", text: `A replay of real 2024-25 games, not tonight's slate (fixtures built ${when}). Nothing here is advice.` };
+    return { kind: "replay", text: `A replay of real 2024-25 games, not tonight's slate · stored ${when} · not advice` };
   }
   const old = ageNote(m.data_as_of, now);
-  const head = artifact ? "A saved snapshot of the nightly export; it does not update. " : "";
+  const head = artifact ? "Saved snapshot, does not update · " : "";
   return {
     kind: artifact ? "snapshot" : "export",
-    text: `${head}Data as of ${when}. ${old ?? ""} ${m.mode_note}`.replace(/\s{2,}/g, " ").trim(),
+    text: `${head}${when} · stored before tip · ${old ? `${old.replace(/^This data is /, "").replace(/\.$/, "")} · ` : ""}not advice`,
   };
 }
 

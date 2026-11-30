@@ -139,3 +139,20 @@ export function dollars(x: number | null | undefined, opts: { signed?: boolean }
   if (x < 0) return `${MINUS}${body}`;
   return opts.signed ? `+${body}` : body;
 }
+
+/**
+ * A change between two chances, written as a signed percent of the whole ("+6.3%", "−2.0%"). Never "pts": that word is a
+ * points prop on this app, and a gap between two chances is not basketball points. `d` is a fraction (0.063 = 6.3%).
+ */
+export function changePct(d: number, digits = 1): string {
+  const body = Math.abs(d * 100).toFixed(digits);
+  if (Number(body) === 0) return `${body}%`;
+  return `${d < 0 ? MINUS : "+"}${body}%`;
+}
+
+/** The same change in plain words for Simple: "6 in 100 more often", "2 in 100 less often", "about the same". */
+export function changeInHundred(d: number): string {
+  const n = Math.round(Math.abs(d) * 100);
+  if (n === 0) return "about the same";
+  return `${n.toString()} in 100 ${d > 0 ? "more" : "less"} often`;
+}

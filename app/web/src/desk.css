@@ -1198,3 +1198,38 @@ table.radar {
     min-width: 0;
   }
 }
+
+/* a remote photo sits on its initials: the initials show until the photo has loaded (never an empty box) */
+.avatar-stack {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+.avatar-stack.sm {
+  width: 28px;
+  height: 28px;
+}
+.avatar-stack.md {
+  width: 40px;
+  height: 40px;
+}
+.avatar-stack.lg {
+  width: 72px;
+  height: 72px;
+}
+.avatar-stack > .avatar {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.avatar-stack > img.avatar.headshot {
+  background: transparent;
+}
+.avatar-stack.loaded > img.avatar.headshot {
+  background: var(--surface-3);
+}
+.avatar-stack.loaded > .avatar.initials {
+  visibility: hidden;
+}
