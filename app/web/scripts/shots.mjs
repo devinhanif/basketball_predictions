@@ -89,6 +89,9 @@ const ev = async (js) => {
   return r.result?.result?.value ?? r.result?.exceptionDetails?.exception?.description;
 };
 await send("Page.enable");
+// Headless Chrome announces itself as HeadlessChrome, which the NBA image host refuses (ERR_HTTP2_PROTOCOL_ERROR); a normal browser name gets 200.
+await send("Network.enable");
+await send("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36" });
 if (artifact) await send("Page.addScriptToEvaluateOnNewDocument", { source: fakeClaude });
 
 const KEY = `document.dispatchEvent(new KeyboardEvent('keydown', {key:'k', ctrlKey:true, bubbles:true}))`;
@@ -119,6 +122,10 @@ const SCREENS = artifact
       ["menu", "#/", `document.querySelector('.avatar-btn, .side-me').click()`],
       ["tour", "#/", `document.querySelector('.avatar-btn, .side-me').click(); await new Promise(r=>setTimeout(r,300)); [...document.querySelectorAll('.pop-link')].find(b=>/tour/i.test(b.textContent)).click()`],
       ["props", "#/props", ""],
+      ["player", `#/player/${GAME}/${kp.player_id}`, ""],
+      ["playerpop", `#/player/${GAME}/${kp.player_id}`, `document.querySelector('.pc-now .pop-btn-chance')?.click()`],
+      ["rowpop", "#/props", `document.querySelector('.pl .pop-btn-chance')?.click()`],
+      ["rowinfo", "#/props", `document.querySelector('.pl .pop-btn-info')?.click()`],
       ["combo", "#/combo", ""],
       ["bet", "#/bet", ""],
       ["betcompare", "#/bet/compare", ""],
@@ -173,6 +180,7 @@ async function shoot(name, w, h, theme, mode, hash, action, full) {
   await sleep(250);
   await send("Page.reload");
   await idle();
+  if (name === "today") await sleep(2400); // the briefing types itself out
   if (action) { await ev(`(async()=>{ ${action} })()`); await idle(); }
   const a = await ev(`(${auditSrc})()`);
   audit.push({ name: `${name}-${w}-${theme}-${mode}`, ...a });
@@ -189,7 +197,7 @@ for (const [, w, h] of sizes) {
       await shoot(name, w, h, theme, "simple", hash, action, process.env.VIEWPORT !== "1");
     }
     // Analyst on the screens whose depth changes
-    for (const [name, hash, action] of (process.env.NO_ANALYST ? [] : SCREENS.filter((s) => ["today", "game", "leg", "signals", "history"].includes(s[0])))) {
+    for (const [name, hash, action] of (process.env.NO_ANALYST ? [] : SCREENS.filter((s) => ["today", "teams", "props", "player", "playerpop", "slip", "combo", "game", "leg"].includes(s[0])))) {
       await shoot(name, w, h, theme, "analyst", hash, action, true);
     }
   }

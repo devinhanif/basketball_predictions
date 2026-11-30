@@ -39,7 +39,6 @@ th,
 .jt,
 .jt-word,
 .job-title,
-.dataline,
 .game-state,
 .wb-end,
 .wp-ends,
@@ -139,8 +138,9 @@ html[data-mode="analyst"] .early-tag {
   padding-block: 6px;
 }
 .kbanner.dataline .kbanner-text {
+  font-family: var(--font);
   font-size: var(--fs-xs);
-  letter-spacing: 0.02em;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -174,9 +174,10 @@ h1.briefing {
   display: grid;
   gap: 10px;
 }
-.worth-list,
-.cgames,
-.pl-list {
+ul.worth-list,
+ul.cgames,
+ul.pl-list,
+ul.mb-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -294,7 +295,7 @@ h1.briefing {
 }
 
 /* ---- 7. one prop row ---- */
-.pl-list {
+ul.pl-list {
   gap: 0;
   margin-top: 8px;
 }
@@ -344,6 +345,9 @@ h1.briefing {
   font-size: var(--fs-md);
   font-weight: 600;
 }
+.pl-say .cal-tag {
+  white-space: nowrap;
+}
 .pl-q {
   font-family: var(--mono);
   flex-basis: 100%;
@@ -378,14 +382,9 @@ h1.briefing {
   font-weight: 700;
   color: var(--ink);
 }
-.pop-btn-chance > * {
-  border-bottom: 1px dashed var(--job-ink);
-}
 .pop-btn-chance {
-  background-image: linear-gradient(var(--job-ink), var(--job-ink));
-  background-repeat: no-repeat;
-  background-size: calc(100% - 12px) 1px;
-  background-position: 6px calc(100% - 12px);
+  text-decoration: underline dotted var(--job-ink) 2px;
+  text-underline-offset: 6px;
 }
 .pop-btn-info {
   color: var(--muted);
@@ -492,19 +491,24 @@ h1.briefing {
 .pc-links {
   gap: 16px;
 }
-.mb-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
+ul.mb-list {
   gap: 10px;
+}
+ul.worth-list li,
+ul.cgames li,
+ul.pl-list li,
+ul.mb-list li {
+  margin: 0;
 }
 .mb-row {
   display: grid;
-  grid-template-columns: 5.4rem minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: baseline;
   padding: 2px 0;
+}
+.mb-row > .mb {
+  grid-column: 1 / -1;
 }
 .mb-row.on .mb-name {
   color: var(--job-ink);
@@ -549,11 +553,14 @@ h1.briefing {
 }
 .mb-end {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: baseline;
+  gap: 8px;
   line-height: 1.2;
-  min-width: 6.5rem;
   text-align: right;
+  justify-self: end;
+}
+.mb-delta {
+  font-family: var(--font);
 }
 .mb-end b {
   font-size: var(--fs-lg);
@@ -621,12 +628,6 @@ html[data-mode="simple"] .mb-end b {
   }
 }
 @media (max-width: 599px) {
-  .mb-row {
-    grid-template-columns: 4.6rem minmax(0, 1fr) auto;
-  }
-  .mb-end {
-    min-width: 5.2rem;
-  }
   .pc-now .pop-btn-chance {
     font-size: 1.45rem;
   }
@@ -638,10 +639,20 @@ html[data-mode="simple"] .mb-end b {
   align-items: center;
   gap: 12px;
 }
-.dotplot {
+.dotplot-wrap {
   flex: 1;
   min-width: 0;
   display: block;
+}
+.dotplot {
+  display: block;
+  width: 100%;
+}
+.dot-axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: var(--fs-xs);
 }
 .dotplot .dot {
   fill: none;
@@ -656,11 +667,6 @@ html[data-mode="simple"] .mb-end b {
   stroke: var(--ink);
   stroke-width: 1.4;
   stroke-dasharray: 3 2;
-}
-.dotplot .dot-tick {
-  fill: var(--muted);
-  font-family: var(--mono);
-  font-size: 7px;
 }
 .pop-big {
   flex: none;

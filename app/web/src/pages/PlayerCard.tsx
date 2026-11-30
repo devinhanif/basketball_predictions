@@ -129,18 +129,18 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
           <h1 class="pc-name">{name}</h1>
           <p class="pc-meta">
             {team ? <TeamTag abbr={team.abbr} /> : null}
-            <span class="muted"> {gd.away.abbr} at {gd.home.abbr} · {tipTime(gd.tip_utc)} · {longDate(gd.date)}</span>
+            <span class="muted"> {team?.abbr === gd.home.abbr ? `vs ${gd.away.abbr}` : `at ${gd.home.abbr}`} · {tipTime(gd.tip_utc)} · {longDate(gd.date).replace(/, \d{4}$/, "")}</span>
           </p>
-          <p class="pc-play num">
+          <p class="pc-play">
             {pPlay !== null ? (
               <>
-                <b>{pct(pPlay)}</b> chance to play
+                <b class="num">{pct(pPlay)}</b> chance to play
               </>
             ) : (
               <>Chance to play: not recorded</>
             )}
             {card?.player.starter ? <span class="muted"> · expected starter</span> : null}
-            <span class="muted small"> · we do not forecast minutes yet</span>
+            <span class="muted small"> · minutes are not forecast yet</span>
           </p>
         </div>
       </header>

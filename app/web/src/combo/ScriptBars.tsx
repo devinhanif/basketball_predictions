@@ -46,11 +46,11 @@ export function ScriptBars(props: { now: number; byScript: Record<ScriptName, Sc
         return (
           <li key={s} class={`mb-row${props.highlight === s ? " on" : ""}`}>
             <span class="mb-name">{SCRIPT_NAME[s]}</span>
-            <MiniBar now={props.now} script={c.p} label={`If the game goes ${SCRIPT_NAME[s].toLowerCase()}: ${pct(c.p)}, ${dir} than tonight's ${pct(props.now)}`} />
             <span class="mb-end num">
               <b>{pct(c.p)}</b>
               <span class={`mb-delta ${c.change > 0 ? "up" : c.change < 0 ? "down" : ""}`}>{props.analyst ? changePct(c.change) : changeInHundred(c.change)}</span>
             </span>
+            <MiniBar now={props.now} script={c.p} label={`If the game goes ${SCRIPT_NAME[s].toLowerCase()}: ${pct(c.p)}, ${dir} than tonight's ${pct(props.now)}`} />
             {props.analyst && props.rule ? <span class="mb-rule small muted">{props.rule(s)}</span> : null}
           </li>
         );

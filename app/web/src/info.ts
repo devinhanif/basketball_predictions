@@ -38,7 +38,7 @@ export function statusOfSource(s: PSource | null | undefined): InfoFields["statu
 /** The four lines of the "i": model, made, rests on, status. */
 export function infoLines(f: InfoFields): { label: string; value: string }[] {
   return [
-    { label: "Model", value: f.model ?? NOT_RECORDED },
+    { label: "Model", value: f.model === null ? NOT_RECORDED : f.model.replace(/^Model:\s*/, "") },
     { label: "Made", value: f.madeAt === null ? NOT_RECORDED : stamp(f.madeAt, CT_ZONE) },
     { label: "Rests on", value: f.rests ?? NOT_RECORDED },
     { label: "Status", value: statusWords(f.status) },

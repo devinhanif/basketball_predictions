@@ -9,7 +9,7 @@ describe("the i: only what the export carries, else 'not recorded'", () => {
   });
   it("present fields are shown: made-at in Central, status in the two plain phrases", () => {
     const lines = infoLines({ model: "Model: AVG", madeAt: "2026-11-30T18:20:07Z", rests: "5,669 lines", status: "calibrated" });
-    expect(lines[0]?.value).toBe("Model: AVG");
+    expect(lines[0]?.value).toBe("AVG");
     expect(lines[1]?.value).toBe("Nov 30, 12:20 PM CT");
     expect(lines[2]?.value).toBe("5,669 lines");
     expect(lines[3]?.value).toBe("calibrated (checked against results)");

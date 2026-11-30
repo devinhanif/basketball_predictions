@@ -1,39 +1,47 @@
-// The drawing of a Dotplot: dots stacked on whole-number columns, the posted line as a vertical mark, dots past it filled in the
-// section colour and the rest outlined. A real <svg role="img"> with the caption as its label. No axis ticks beyond a few numbers.
+// The drawing of a Dotplot: twenty dots stacked on columns, the posted line as a vertical mark, dots past it filled in the section colour
+// and the rest outlined. A wide stat (points) is binned into at most MAX_COLS columns so the dots stay big enough to count; a bin never
+// changes which side of the line a dot is on (each dot keeps its own value). A real <svg role="img"> labelled with the caption.
 import { dotCaption, type Dotplot } from "./dots";
 
-const DX = 12;
-const DY = 11;
-const R = 4.4;
-const PAD = 8;
+const DX = 15;
+const DY = 13;
+const R = 5.4;
+const PAD = 6;
+const MAX_COLS = 15;
 
 export function DotPlot(props: { plot: Dotplot; side: "over" | "under" }) {
   const { plot } = props;
-  const lo = plot.columns[0]?.value ?? 0;
-  const hi = plot.columns[plot.columns.length - 1]?.value ?? 0;
-  const lo2 = Math.min(lo, Math.floor(plot.line));
-  const hi2 = Math.max(hi, Math.ceil(plot.line));
-  const cols = hi2 - lo2 + 1;
+  const lo = Math.min(plot.dots[0] ?? 0, Math.floor(plot.line));
+  const hi = Math.max(plot.dots[plot.dots.length - 1] ?? 0, Math.ceil(plot.line));
+  const bin = Math.max(1, Math.ceil((hi - lo + 1) / MAX_COLS));
+  const cols = Math.ceil((hi - lo + 1) / bin);
+  const stacks: number[] = Array.from({ length: cols }, () => 0);
+  const placed = plot.dots.map((d) => {
+    const c = Math.floor((d - lo) / bin);
+    const row = stacks[c] ?? 0;
+    stacks[c] = row + 1;
+    return { c, row, over: d > plot.line };
+  });
+  const tall = Math.max(...stacks);
   const w = cols * DX + PAD * 2;
-  const h = plot.maxStack * DY + 22;
-  const x = (v: number): number => PAD + (v - lo2) * DX + DX / 2;
+  const h = tall * DY + 6;
+  const lineX = PAD + ((Math.floor(plot.line) + 1 - lo) / bin) * DX;
   const caption = dotCaption(plot, props.side);
-  const lineX = PAD + (plot.line - lo2 + 0.5) * DX + DX / 2 - DX / 2;
-  const ticks = [lo2, Math.round((lo2 + hi2) / 2), hi2];
+  const ticks = [lo, Math.round((lo + hi) / 2), hi];
   return (
-    <svg class="dotplot" viewBox={`0 0 ${w.toString()} ${h.toString()}`} width="100%" role="img" aria-label={caption} preserveAspectRatio="xMidYMid meet" style={{ maxHeight: `${(h * 1.6).toFixed(0)}px` }}>
-      {plot.columns.map((c) =>
-        Array.from({ length: c.n }, (_, i) => {
-          const filled = props.side === "over" ? c.over : !c.over;
-          return <circle key={`${c.value.toString()}-${i.toString()}`} cx={x(c.value)} cy={h - 18 - i * DY - R} r={R} class={filled ? "dot on" : "dot"} />;
-        }),
-      )}
-      <line class="dot-line" x1={lineX} x2={lineX} y1={2} y2={h - 14} />
-      {ticks.map((t) => (
-        <text key={t} class="dot-tick" x={x(t)} y={h - 3} text-anchor="middle">
-          {t}
-        </text>
-      ))}
-    </svg>
+    <span class="dotplot-wrap">
+      <svg class="dotplot" viewBox={`0 0 ${w.toString()} ${h.toString()}`} width="100%" role="img" aria-label={caption} preserveAspectRatio="xMidYMax meet">
+        {placed.map((d, i) => {
+          const filled = props.side === "over" ? d.over : !d.over;
+          return <circle key={i} cx={PAD + d.c * DX + DX / 2} cy={h - 3 - d.row * DY - R} r={R} class={filled ? "dot on" : "dot"} />;
+        })}
+        <line class="dot-line" x1={lineX} x2={lineX} y1={1} y2={h} />
+      </svg>
+      <span class="dot-axis num" aria-hidden="true">
+        {ticks.map((t) => (
+          <span key={t}>{t}</span>
+        ))}
+      </span>
+    </span>
   );
 }
