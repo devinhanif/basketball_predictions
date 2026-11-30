@@ -63,3 +63,10 @@ export function sureWords(source: PSource | null | undefined, extrapolated: bool
   if (source === "model") return "The model's own number, not checked against results. A rougher guess.";
   return `How sure: ${NOT_RECORDED}.`;
 }
+
+/** "5,575 games" from a stamp that says "n_train 5575" (the export's own training count), or null. */
+export function trainedOn(stampText: string | null | undefined): string | null {
+  if (typeof stampText !== "string") return null;
+  const m = /n_train (\d+)/.exec(stampText);
+  return m?.[1] === undefined ? null : `${Number(m[1]).toLocaleString("en-US")} training games`;
+}

@@ -800,3 +800,17 @@ html[data-mode="simple"] .mb-end b {
   overflow-wrap: normal;
   word-break: normal;
 }
+.pc-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+.game {
+  position: relative;
+}
+.game-info {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+}

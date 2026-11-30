@@ -31,3 +31,12 @@ describe("the i: only what the export carries, else 'not recorded'", () => {
     expect(sureWords("line_cal", true)).toMatch(/rough guess/);
   });
 });
+
+describe("the win chance's i", () => {
+  it("reads the training count only from the stamp's own n_train", async () => {
+    const { trainedOn } = await import("./info");
+    expect(trainedOn("rung0_injury_elo v2; fit through 2026-11-29; n_train 5575; weights x")).toBe("5,575 training games");
+    expect(trainedOn("no count here")).toBeNull();
+    expect(trainedOn(null)).toBeNull();
+  });
+});

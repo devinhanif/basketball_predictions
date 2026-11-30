@@ -123,6 +123,7 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
   const anyFallback = pv ? STATS.some((s) => !covered.has(s) && pv.props[s] !== undefined) : false;
   return (
     <div class="stack pc">
+      <p class="pc-desc">Every prop {name} has tonight, and how each chance changes if the game goes a certain way. Tap a chance for its range.</p>
       <header class="pc-head panel">
         <Avatar name={name} team={team?.abbr ?? null} playerId={playerId} size="lg" remote />
         <div class="pc-who">

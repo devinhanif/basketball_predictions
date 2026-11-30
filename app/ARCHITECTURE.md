@@ -26,6 +26,12 @@ nba.export files            app/api (FastAPI, GET only)                    app/w
 - **Web.** `router.ts` parses the hash into a `Route`; `App.tsx` picks the page; `Shell.tsx` is the nav, search, banner
   and footer (responsible-gambling resources); `api.ts` is the one client; `transport.ts` is `fetch`, swapped by a Vite alias
   for `transport.static.ts` in the single-file artifact build, so pages and `api.ts` are identical in both.
+- **Two looks, one set of components (2026-11-30).** `html[data-mode]` picks the surface: Simple (default; rounded, larger, a little glow on
+  the active colour) or Analyst (the sharp terminal in `terminal.css`). Tokens and the new pieces are in `uipass.css`, loaded last. Type
+  roles: Unbounded headlines and team abbreviations, Martian Mono numbers and labels, Manrope sentences and player names.
+- **Player card.** `#/player/<game>/<player>`: `pages/PlayerCard.tsx` with the numbers from `combo/playerCard.ts`, which calls the same
+  engine function the combo screen's scripts view calls (a test pins them equal). The range popover is a 20-dot dotplot
+  (`combo/dots.ts`), drawn only when its over count equals round(20 x the chance shown).
 - **Lenses.** Learn (default), Explore, Market, a per-device preference (`prefs.ts`, `Lens.tsx`). Signals, Hedge Finder and
   Model History are Market-only (`MARKET_ONLY` in `Shell.tsx`; `MarketOnly` placeholder in `App.tsx`).
 - **Privacy.** `/api/desk` returns the private desk only when `PH_PRIVATE=1` and the request is direct and local

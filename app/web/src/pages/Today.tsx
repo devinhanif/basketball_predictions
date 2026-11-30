@@ -2,7 +2,9 @@ import { useEffect, useMemo } from "preact/hooks";
 import { api, warmGames, type ComboResultState } from "../api";
 import { Avatar } from "../Avatar";
 import { Briefing } from "../Briefing";
+import { InfoTap } from "../Chance";
 import { EarlyNote } from "../Early";
+import { madeAtOf, trainedOn } from "../info";
 import { ModelNote, TeamTag, View, WinBar, WinBars } from "../components";
 import { changePct, longDate, tipTime } from "../format";
 import { headline } from "../headline";
@@ -85,6 +87,21 @@ export function GameRow({ g, market, live, chips }: { g: GameSummary; mode?: Mod
         </div>
         <WinBars wp={g.win_probability} home={g.home} away={g.away} showBook={market} />
       </a>
+      {g.win_probability.model_home !== null ? (
+        <p class="game-info small muted">
+          Win chances
+          <InfoTap
+            what={`${g.away.abbr} at ${g.home.abbr} win chances`}
+            align="start"
+            fields={{
+              model: g.win_probability.model_name || null,
+              madeAt: madeAtOf(g.win_probability.model_stamp),
+              rests: trainedOn(g.win_probability.model_stamp),
+              status: null,
+            }}
+          />
+        </p>
+      ) : null}
       {g.key_props.length > 0 ? (
         <ul class="pl-list plain" aria-label="Top scorers, by our forecast">
           {byInterest(g.key_props).map((p) => (
