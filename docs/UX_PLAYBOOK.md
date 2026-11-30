@@ -21,6 +21,7 @@ The first user is a friend new to props and parlays (Devin, 2026-11-30). Simple 
 | U7 | Exploratory numbers say so in plain words once per card ("early guess, not yet tested"); tested ones carry no badge. | DECISIONS 2026-11-30 13:40; CLAUDE.md non-negotiable 3 |
 | U8 | Where a distribution is drawn, the big number sits on it (beside the line mark), not alone at the far edge of the row. | Kay 2016, glanceability vs false precision |
 | U9 | A drawn distribution and a displayed chance must agree (filled dots = round(N x chance)); if they cannot, draw only the labelled text. Never two answers. | Kay 2016 + LINE_CAL_LIVE calibrated-only lock |
+| U10 | A question about several legs together (does the slip hit, which player tops whom) is shown as possible outcomes (simulated nights, one per frame or a small grid) beside the exact number, never as separate per-leg chances alone. Frames come from the same simulation as the number, on fixed axes, ~400 ms, with pause/step and a counter. | Hullman 2015 ([note](research/hullman_hops_2026-11-30.md)): joint-question error 0.09-0.14 vs 0.35-0.63 for static charts, n=288 |
 
 ## A feature request, before anything is built
 

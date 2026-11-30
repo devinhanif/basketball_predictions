@@ -22,6 +22,7 @@ exploration, however good it looks.
 
 | Date | Item | Verdict | Note |
 |---|---|---|---|
+| 2026-11-30 | Hullman, Resnick, Adar, Hypothetical Outcome Plots, PLOS ONE 2015 | PURSUE (UI rule U10; slip-check HOP is a candidate for Devin) | [hullman_hops_2026-11-30.md](hullman_hops_2026-11-30.md) |
 | 2026-11-30 | Kay, Kola, Hullman, Munson, "When (ish) is my bus?" CHI 2016 (quantile dotplots) | PURSUE (UI rules U3, U8, U9) | [kay_quantile_dotplots_2026-11-30.md](kay_quantile_dotplots_2026-11-30.md) |
 | 2026-11-30 | Wilke, Fundamentals of Data Visualization, ch. 16 (uncertainty) | PURSUE (UI rules U1-U6) | [wilke_uncertainty_viz_2026-11-30.md](wilke_uncertainty_viz_2026-11-30.md) |
 | 2026-10-27 | Trading repos: TradingAgents, OpenBB, ai-hedge-fund, Freqtrade, Qlib, NautilusTrader, RD-Agent | SKIP x6; PURSUE (DRAFT) AS_OF_IDENTITY from Freqtrade lookahead/recursive analysis | [trading_repos_2026-10-27.md](trading_repos_2026-10-27.md) |
