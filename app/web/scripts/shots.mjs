@@ -97,6 +97,7 @@ if (artifact) await send("Page.addScriptToEvaluateOnNewDocument", { source: fake
 const KEY = `document.dispatchEvent(new KeyboardEvent('keydown', {key:'k', ctrlKey:true, bubbles:true}))`;
 const FIRSTPICK = `await new Promise(r=>setTimeout(r,300)); document.querySelector('.pick-row')?.click()`;
 const ALT_GAME = process.env.ALT_GAME ?? "0022600315", ALT_PLAYER = process.env.ALT_PLAYER ?? "201142", ALT_STEPS = process.env.ALT_STEPS ?? "6", ALT_LINE_RE = process.env.ALT_LINE_RE ?? "alt line";
+const SLIP_TWO = `[...document.querySelectorAll('[role=tab]')].find(t=>/build/i.test(t.textContent))?.click(); const W=(ms)=>new Promise(r=>setTimeout(r,ms)); await W(600); const sel=()=>[...document.querySelectorAll('.cb-controls select')]; const fire=(e,v)=>{e.value=v; e.dispatchEvent(new Event('change',{bubbles:true}));}; fire(sel()[0],'${ALT_GAME}'); await W(900); fire(sel()[1],'${ALT_PLAYER}'); await W(500); const l1=sel()[4]; const o1=[...l1.options].find(o=>/alt line/.test(o.textContent)); if(o1) fire(l1,o1.value); await W(300); const add=()=>[...document.querySelectorAll('button')].find(b=>/^add leg/i.test(b.textContent))?.click(); add(); await W(300); for (const po of [...sel()[1].options]) { if (po.value==='${ALT_PLAYER}') continue; fire(sel()[1],po.value); await W(250); const l2=sel()[4]; const o2=[...l2.options].find(o=>/alt line|posted/.test(o.textContent)); if(o2){ fire(l2,o2.value); await W(200); add(); break; } } await W(400);`;
 const SCREENS = artifact
   ? [
       ["today", "#discover", ""],
@@ -130,6 +131,8 @@ const SCREENS = artifact
       ["altcardno", `#/player/${ALT_GAME}/${ALT_PLAYER}`, `const b=[...document.querySelectorAll('.ap-step')][1]; b?.click(); await new Promise(r=>setTimeout(r,100)); b?.click()`],
       ["altprops", "#/props", ""],
       ["altslip", "#/slip", `[...document.querySelectorAll('[role=tab]')].find(t=>/build/i.test(t.textContent))?.click(); await new Promise(r=>setTimeout(r,600)); const set=(sel,val)=>{const e=document.querySelector(sel); e.value=val; e.dispatchEvent(new Event('change',{bubbles:true}));}; const gs=[...document.querySelectorAll('.cb-controls select')]; const gsel=gs[0]; gsel.value='${ALT_GAME}'; gsel.dispatchEvent(new Event('change',{bubbles:true})); await new Promise(r=>setTimeout(r,800)); const ps=[...document.querySelectorAll('.cb-controls select')]; ps[1].value='${ALT_PLAYER}'; ps[1].dispatchEvent(new Event('change',{bubbles:true})); await new Promise(r=>setTimeout(r,500)); const ls=[...document.querySelectorAll('.cb-controls select')]; const opt=[...ls[4].options].find(o=>/${ALT_LINE_RE}/.test(o.textContent)); if(opt){ls[4].value=opt.value; ls[4].dispatchEvent(new Event('change',{bubbles:true}));} await new Promise(r=>setTimeout(r,300)); [...document.querySelectorAll('button')].find(b=>/add leg/i.test(b.textContent))?.click(); await new Promise(r=>setTimeout(r,300)); ls[3].value='over'; const p2=[...document.querySelectorAll('.cb-controls select')][1]; const o2=[...p2.options].find(o=>o.value!=='${ALT_PLAYER}'); if(o2){p2.value=o2.value; p2.dispatchEvent(new Event('change',{bubbles:true}));} await new Promise(r=>setTimeout(r,400)); const l2=[...document.querySelectorAll('.cb-controls select')][4]; const q=[...l2.options].find(o=>/alt line/.test(o.textContent)); if(q){l2.value=q.value; l2.dispatchEvent(new Event('change',{bubbles:true}));} await new Promise(r=>setTimeout(r,300)); [...document.querySelectorAll('button')].find(b=>/add leg/i.test(b.textContent))?.click()`],
+      ["playnights", "#/slip", `${SLIP_TWO} [...document.querySelectorAll('button')].find(b=>/play 20 nights/i.test(b.textContent))?.click(); await W(1500)`],
+      ["playnightsend", "#/slip", `${SLIP_TWO} [...document.querySelectorAll('button')].find(b=>/play 20 nights/i.test(b.textContent))?.click(); await W(9500)`],
       ["playerpop", `#/player/${GAME}/${kp.player_id}`, `document.querySelector('.pc-now .pop-btn-chance')?.click()`],
       ["playerseason", `#/player/${GAME}/${kp.player_id}`, `[...document.querySelectorAll('.pc-tabs .seg-btn')][1]?.click(); await new Promise(r=>setTimeout(r,800))`],
       ["rowpop", "#/props", `document.querySelector('.pl .pop-btn-chance')?.click()`],
@@ -180,7 +183,7 @@ async function idle(max = 20000) {
 }
 async function shoot(name, w, h, theme, mode, hash, action, full) {
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
-  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: process.env.REDUCED ? "reduce" : "no-preference" }] });
   await send("Page.navigate", { url: base });
   await sleep(900);
   await ev(`localStorage.clear(); localStorage.setItem('ph.theme', '${theme}'); localStorage.setItem('ph.mode', '${mode}'); localStorage.setItem('ph.welcomed', '${name === "welcome" ? "" : "1"}'); localStorage.setItem('ph.name', 'Devin'); localStorage.setItem('ph.lens', '${process.env.LENS ?? "learn"}'); localStorage.setItem('ph.ledger.v1', ${JSON.stringify(JSON.stringify(ledger))}); 0`);
@@ -205,7 +208,7 @@ for (const [, w, h] of sizes) {
       await shoot(name, w, h, theme, "simple", hash, action, process.env.VIEWPORT !== "1");
     }
     // Analyst on the screens whose depth changes
-    for (const [name, hash, action] of (process.env.NO_ANALYST ? [] : SCREENS.filter((s) => ["today", "teams", "props", "player", "playertrae", "playerpop", "playerseason", "slip", "combo", "game", "leg", "altcard", "altcard15", "altcardno", "altprops", "altslip"].includes(s[0])))) {
+    for (const [name, hash, action] of (process.env.NO_ANALYST ? [] : SCREENS.filter((s) => ["today", "teams", "props", "player", "playertrae", "playerpop", "playerseason", "slip", "combo", "game", "leg", "altcard", "altcard15", "altcardno", "altprops", "altslip", "playnights", "playnightsend"].includes(s[0])))) {
       await shoot(name, w, h, theme, "analyst", hash, action, true);
     }
   }

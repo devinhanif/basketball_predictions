@@ -941,3 +941,112 @@ a.pop-chip:hover {
 .pc-altnote {
   margin: 0;
 }
+
+/* ---- Play 20 nights (slip check): quiet by design, a hit is a check mark and nothing louder (U11) ---- */
+.pn {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.pn-h {
+  margin: 0 0 4px;
+}
+.pn-exact {
+  margin: 0 0 8px;
+}
+.pn-frame {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 4px);
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+.pn-night {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.pn-legs {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.pn-leg {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.pn-mark {
+  display: inline-block;
+  min-width: 1.2em;
+  font-weight: 700;
+}
+.pn-slip {
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.pn-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.pn-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.pn-strip {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.pn-dot {
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 0;
+}
+.pn-dot.seen {
+  color: var(--ink);
+}
+.pn-count {
+  margin: 6px 0;
+  font-weight: 700;
+}
+.pn-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.pn-cell {
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: var(--fs-xs);
+}
+.pn-cell-n {
+  color: var(--muted);
+}
+.pn-cell-all {
+  font-weight: 700;
+  border-top: 1px solid var(--line);
+  padding-top: 2px;
+}
+@media (min-width: 700px) {
+  .pn-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}

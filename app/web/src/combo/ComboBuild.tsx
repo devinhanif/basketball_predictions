@@ -5,6 +5,7 @@ import { api } from "../api";
 import type { GameDetail, Stat } from "../types";
 import { Card } from "../ui";
 import { CLOSED_SENTENCE, Face, Faces, HowToRead, teamName, OUT_OF_RANGE_NOTE, ResultBlock, legKey, legWords, matchup, pc, type Ctx } from "./Bits";
+import { PlayNights } from "./PlayNights";
 import { evaluateCombo, intervalProb, lineToBounds, statEntries } from "./engine";
 import { SCRIPT_TITLE, STAT_NAME, hasTipped, offerableLines, postedLineCount, scriptGeneric } from "./script";
 import { SCRIPTS, type ComboGame, type PlayerLeg, type ScriptName, type StatGrid } from "./types";
@@ -240,6 +241,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
       {result !== null ? (
         <Card title="The combined chance" tone="verdict">
           <ResultBlock r={result} sameGame={sameGame} />
+          <PlayNights legs={legs} gamesById={gamesById} shared={ctx.payload.shared} script={script} pJoint={result.p_joint} pIndependent={result.p_independent} />
         </Card>
       ) : null}
       <HowToRead ctx={ctx}>

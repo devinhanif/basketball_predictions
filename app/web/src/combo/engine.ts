@@ -878,3 +878,53 @@ export function targetSearch(
   final.sort((a, b) => b.p_joint - a.p_joint || cmpStr(pyRepr(a.legs), pyRepr(b.legs)));
   return { ...meta, feasible: false, combos: final.slice(0, topN) };
 }
+
+// ---------------------------------------------------------------- the simulation spec (Play 20 nights)
+
+/** One leg's place in the copula: its entity (a player-stat), and its own latent interval (a, b]: the leg hits when the entity's z falls in it. */
+export interface SimLeg {
+  entity: number;
+  a: number;
+  b: number;
+  /** the marginal the engine uses for this leg (a checked chance for an alt leg, else the grid's) */
+  p: number;
+}
+export interface SimSpec {
+  legs: SimLeg[];
+  /** lower Cholesky factor of the correlation matrix of the entities (after the engine's own repair) */
+  chol: number[][];
+}
+
+/**
+ * The same inputs `evaluateGameLegs` builds its joint from (no script): each leg's latent bounds from the same marginal (the grid's
+ * survival, or `p_checked` for an alt leg), and the same repaired correlation matrix, so a night drawn from it is a draw from the
+ * model whose joint chance the screen shows. Player legs only; one game.
+ */
+export function simSpec(legs: readonly Leg[], game: ComboGame, shared: ComboShared): SimSpec {
+  if (legs.length === 0) throw new Error("no legs");
+  const merged = mergeLegs(legs, game);
+  const index = new Map(merged.map((m, i) => [entKey(m.entity), i]));
+  const [r] = buildCorr(
+    merged.map((m) => m.entity),
+    game,
+    shared.corr,
+  );
+  const chol = cholesky(r);
+  if (chol === null) throw new Error("correlation matrix did not factor after repair");
+  const out: SimLeg[] = legs.map((leg) => {
+    if (leg.kind !== "player") throw new Error("only player legs are simulated");
+    const e: Entity = { kind: "player", player_id: Math.trunc(leg.player_id), stat: leg.stat };
+    const entity = index.get(entKey(e));
+    if (entity === undefined) throw new Error("leg has no entity");
+    if (leg.p_checked !== undefined) return { entity, a: normPpf(1 - leg.p_checked), b: INF, p: leg.p_checked };
+    const grid = gridOf(game, e.player_id, e.stat);
+    const [lo, hi] = lineToBounds(leg.line, leg.side);
+    return {
+      entity,
+      a: lo <= 0 ? -INF : normPpf(1 - survAt(grid, Math.trunc(lo))),
+      b: hi === INF ? INF : normPpf(1 - survAt(grid, Math.trunc(hi) + 1)),
+      p: intervalProb(grid, lo, hi),
+    };
+  });
+  return { legs: out, chol };
+}
