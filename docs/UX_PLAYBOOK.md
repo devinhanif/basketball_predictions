@@ -14,11 +14,13 @@ The first user is a friend new to props and parlays (Devin, 2026-11-30). Simple 
 |---|---|---|
 | U1 | Say a chance as a frequency first: "about 5 in 10 nights", "wins about 7 times in 10". The % can follow. | Wilke ch.16 §16.1 ([note](research/wilke_uncertainty_viz_2026-11-30.md)) |
 | U2 | Every range says what it is ("half his nights 26–37", "8 in 10 nights"). Never an unlabelled "26–37": it reads as min/max. | Wilke §16.2, deterministic construal error |
-| U3 | To show a distribution to a lay reader, use a quantile dotplot with 10 to 20 dots, not a density curve or a fading band. | Wilke §16.1, Kay et al. 2016 |
+| U3 | To show a distribution to a lay reader, use a 20-dot quantile dotplot (evenly spaced quantiles, columns rarely above 5 dots), not a density curve, a fading band or 50-100 dots. | Wilke §16.1; Kay 2016 ([note](research/kay_quantile_dotplots_2026-11-30.md)): SD ~11 vs ~13 pp, ~1.15x, n=541 |
 | U4 | Never show simulation error (± from Monte Carlo) as if it were the uncertainty of the chance. Analyst may show it, labelled. | Wilke §16.2 (SD vs SE); slip-check screen, 11-30 review |
 | U5 | Never ask the reader to compare two values by eye from overlapping bars; show the difference itself. | Wilke §16.2 |
 | U6 | Animating possible outcomes: hard switches or fast fades, never morphs, and the shown outcomes must match the true chance. | Wilke §16.4, Hullman 2015, Kale 2018 |
 | U7 | Exploratory numbers say so in plain words once per card ("early guess, not yet tested"); tested ones carry no badge. | DECISIONS 2026-11-30 13:40; CLAUDE.md non-negotiable 3 |
+| U8 | Where a distribution is drawn, the big number sits on it (beside the line mark), not alone at the far edge of the row. | Kay 2016, glanceability vs false precision |
+| U9 | A drawn distribution and a displayed chance must agree (filled dots = round(N x chance)); if they cannot, draw only the labelled text. Never two answers. | Kay 2016 + LINE_CAL_LIVE calibrated-only lock |
 
 ## A feature request, before anything is built
 
