@@ -13,6 +13,7 @@ import type {
   Slate,
   SlateListItem,
   SlateResults,
+  SeasonLog,
   SwipeDeck,
 } from "./types";
 import { ApiError, failureFromAnswer, failureFromNetwork } from "./errors";
@@ -121,6 +122,7 @@ export const api = {
   slate: (date: string) => getJson<Slate>(`/api/slates/${encodeURIComponent(date)}`),
   game: (id: string) => getJson<GameDetail>(`/api/games/${encodeURIComponent(id)}`),
   scenarios: getScenarios,
+  seasonLog: (gameId: string, playerId: number) => getJson<SeasonLog>(`/api/season-log/${encodeURIComponent(gameId)}/${playerId.toString()}`),
   gameResult: (id: string) => getJson<GameResult>(`/api/games/${encodeURIComponent(id)}/result`),
   results: (date: string) => getJson<SlateResults>(`/api/slates/${encodeURIComponent(date)}/results`),
   swipe: (date: string, seed: number, n = 24) =>

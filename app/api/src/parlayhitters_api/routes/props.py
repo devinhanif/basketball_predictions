@@ -32,6 +32,8 @@ from ..models import (
     HitTen,
     MateOut,
     ProbAtLine,
+    SeasonGame,
+    SeasonLog,
 )
 from ..params import GameId, Stat
 from ..views import (
@@ -157,6 +159,36 @@ def register(app: FastAPI) -> None:
                 pr["forecast"],
                 None if store.history is None else Context(store.history, g, pl, stat),
             ),
+        )
+
+    @app.get("/api/season-log/{game_id}/{player_id}", response_model=SeasonLog)
+    def season_log(game_id: GameId, player_id: int, store: StoreDep) -> SeasonLog:
+        """His real games this season before this game (minutes > 0), newest first: box-score
+        numbers only, no forecast, no line and no hit or miss."""
+        g = _need_game(store, game_id)
+        pl = next((p for p in g["players"] if p["player_id"] == player_id), None)
+        if pl is None:
+            raise _no_forecast(g, player_id)
+        if store.history is None:
+            return SeasonLog(
+                game_id=game_id, player_id=player_id, season=int(g["season"]), n=0, games=[]
+            )
+        ctx = Context(store.history, g, pl, None)
+        rows = list(reversed(ctx.prior_season))
+        games = [
+            SeasonGame(
+                date=r.date,
+                opp=store.history.team_abbr(r.opp),
+                minutes=r.minutes,
+                pts=r.value("pts"),
+                reb=r.value("reb"),
+                ast=r.value("ast"),
+                fg3m=r.value("fg3m"),
+            )
+            for r in rows
+        ]
+        return SeasonLog(
+            game_id=game_id, player_id=player_id, season=ctx.season, n=len(games), games=games
         )
 
     @app.get("/api/knows/{game_id}/{player_id}/{stat}", response_model=PlayerKnows)

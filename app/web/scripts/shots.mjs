@@ -124,6 +124,7 @@ const SCREENS = artifact
       ["props", "#/props", ""],
       ["player", `#/player/${GAME}/${kp.player_id}`, ""],
       ["playerpop", `#/player/${GAME}/${kp.player_id}`, `document.querySelector('.pc-now .pop-btn-chance')?.click()`],
+      ["playerseason", `#/player/${GAME}/${kp.player_id}`, `[...document.querySelectorAll('.pc-tabs .seg-btn')][1]?.click(); await new Promise(r=>setTimeout(r,800))`],
       ["rowpop", "#/props", `document.querySelector('.pl .pop-btn-chance')?.click()`],
       ["rowinfo", "#/props", `document.querySelector('.pl .pop-btn-info')?.click()`],
       ["combo", "#/combo", ""],
@@ -197,7 +198,7 @@ for (const [, w, h] of sizes) {
       await shoot(name, w, h, theme, "simple", hash, action, process.env.VIEWPORT !== "1");
     }
     // Analyst on the screens whose depth changes
-    for (const [name, hash, action] of (process.env.NO_ANALYST ? [] : SCREENS.filter((s) => ["today", "teams", "props", "player", "playerpop", "slip", "combo", "game", "leg"].includes(s[0])))) {
+    for (const [name, hash, action] of (process.env.NO_ANALYST ? [] : SCREENS.filter((s) => ["today", "teams", "props", "player", "playerpop", "playerseason", "slip", "combo", "game", "leg"].includes(s[0])))) {
       await shoot(name, w, h, theme, "analyst", hash, action, true);
     }
   }

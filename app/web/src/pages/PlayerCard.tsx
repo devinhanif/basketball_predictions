@@ -5,19 +5,20 @@
 import { useMemo, useState } from "preact/hooks";
 import { api } from "../api";
 import { Avatar } from "../Avatar";
-import { ChanceTap, InfoTap } from "../Chance";
+import { ChanceTap, InfoTap, type PanelChip } from "../Chance";
 import { TeamTag, View } from "../components";
 import { EarlyNote } from "../Early";
 import { lineText, longDate, pct, pctBounded, tipTime } from "../format";
-import { madeAtOf, statusOfSource, sureWords, usuallyText, type InfoFields } from "../info";
+import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText, type InfoFields } from "../info";
 import { useMode } from "../prefs";
-import { gameHref, legHref } from "../router";
+import { gameHref, legHref, playerHref } from "../router";
 import { StateBlock } from "../ui";
 import { useLoad } from "../useLoad";
 import { closedSentence } from "../combo/Bits";
 import { scriptPrior } from "../combo/engine";
 import { playerCard, type CardProp, type Side } from "../combo/playerCard";
-import { dotplot } from "../combo/dots";
+import { dotplot, gridBands, gridMoments } from "../combo/dots";
+import { SeasonTab } from "../combo/SeasonDots";
 import { ScriptBars } from "../combo/ScriptBars";
 import { hasTipped, scriptSampleRange, scriptWords, SCRIPT_NAME } from "../combo/script";
 import type { ComboGame, ComboShared, ComboStat, ScriptName } from "../combo/types";
@@ -48,11 +49,19 @@ function PropBlock(props: {
   analyst: boolean;
   highlight: string | null;
   playerId: number;
+  minutes: string | null;
+  pPlay: number | null;
 }) {
   const { stat, prop, side, game, shared, gp, analyst } = props;
   const grid = game.players.find((p) => p.player_id === props.playerId)?.stats[stat];
   // The dotplot only when its over count is round(20 x the chance shown): the same grid gives both, so a disagreement means no plot.
   const plot = grid ? dotplot(grid, prop.line, prop.now.over) : null;
+  const b = grid ? gridBands(grid) : null;
+  const mo = grid ? gridMoments(grid) : null;
+  const chips: PanelChip[] = [];
+  if (props.minutes !== null) chips.push({ label: props.minutes });
+  chips.push({ label: "Game script: blowouts cut starters' minutes", href: playerHref(game.game_id, props.playerId, { stat, side, script: "blowout" }) });
+  if (props.pPlay !== null && props.pPlay < 0.97) chips.push({ label: `${pct(props.pPlay)} chance to play` });
   const dots = plot !== null && (side === "over" || Math.round(20 * prop.now.under) === 20 - plot.over) ? { plot, side } : null;
   const now = prop.now[side];
   const by = Object.fromEntries(SCRIPTS.map((s) => [s, prop.script[s][side]])) as Record<ScriptName, { p: number; change: number }>;
@@ -68,6 +77,11 @@ function PropBlock(props: {
             range={usually(gp, stat)}
             sure={sureWords(gp?.model_p_source ?? "line_cal", gp?.extrapolated ?? false)}
             dots={dots}
+            analyst={analyst}
+            modelLine={gp?.model_label ?? null}
+            madeAt={game.made_at}
+            chips={chips}
+            detail={{ unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp?.forecast_mean ?? mo?.mean ?? null, sd: mo?.sd ?? null }}
           />
           <InfoTap what={what} fields={infoFor(gp, game.made_at, null, "calibrated")} />
         </span>
@@ -103,10 +117,20 @@ function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side }) {
   );
 }
 
+function SeasonPanel(props: { gameId: string; playerId: number; name: string }) {
+  const [log, reload] = useLoad(() => api.seasonLog(props.gameId, props.playerId), [props.gameId, props.playerId]);
+  return (
+    <View state={log} reload={reload} what="his season" errorLevel={2}>
+      {(l) => <SeasonTab name={props.name} games={l.games} />}
+    </View>
+  );
+}
+
 export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame; shared: ComboShared; clock: string } | null; playerId: number; stat: string | null; side: Side; script: string | null }) {
   const { gd, combo, playerId } = props;
   const analyst = useMode() === "analyst";
   const [side, setSide] = useState<Side>(props.side);
+  const [tab, setTab] = useState<"tonight" | "season">("tonight");
   const pv: PlayerView | undefined = gd.players.find((p) => p.player_id === playerId);
   const team = pv ? (pv.side === "home" ? gd.home : gd.away) : null;
   const card = useMemo(() => (combo ? playerCard(combo.game, combo.shared, playerId) : null), [combo, playerId]);
@@ -116,6 +140,8 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
   const pPlay = pv?.props.pts?.p_play ?? Object.values(pv?.props ?? {})[0]?.p_play ?? card?.player.p_play ?? null;
   const first = STATS.find((s) => s === props.stat);
   const rows = [...STATS].sort((a, b) => (a === first ? -1 : b === first ? 1 : 0));
+  const st = pv?.role?.steadiness;
+  const minutesText = st && st.avg_minutes !== null ? `${Math.round(st.avg_minutes).toString()} min lately (last ${st.n.toString()} games)` : null;
   const shared = combo?.shared;
   const sample = shared ? scriptSampleRange(shared, "blowout") : null;
   const restsText = sample ? `each shift fitted on ${sample[0].toLocaleString("en-US")}–${sample[1].toLocaleString("en-US")} player-games` : null;
@@ -145,7 +171,15 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
           </p>
         </div>
       </header>
-      {card !== null && card.props.length + (anyFallback ? 1 : 0) > 0 ? (
+      <div class="seg pc-tabs" role="group" aria-label="Tonight or his season">
+        {(["tonight", "season"] as const).map((t) => (
+          <button key={t} type="button" class="seg-btn" aria-pressed={tab === t} onClick={() => { setTab(t); }}>
+            {t === "tonight" ? "Tonight" : "His season"}
+          </button>
+        ))}
+      </div>
+      {tab === "season" ? <SeasonPanel gameId={gd.game_id} playerId={playerId} name={name} /> : null}
+      {tab === "tonight" && card !== null && card.props.length + (anyFallback ? 1 : 0) > 0 ? (
         <div class="seg pc-side" role="group" aria-label="Over or under">
           {(["over", "under"] as const).map((s) => (
             <button key={s} type="button" class="seg-btn" aria-pressed={side === s} onClick={() => { setSide(s); }}>
@@ -154,9 +188,9 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
           ))}
         </div>
       ) : null}
-      {tipped && combo ? <p class="panel small" role="status">{closedSentence(`${gd.away.abbr} at ${gd.home.abbr}`)}</p> : null}
-      {combo === null ? <p class="panel small" role="status">There is no combo file for this night, so there is no script view. Each line shows its chance from the game page.</p> : null}
-      {showScripts ? (
+      {tab === "tonight" && tipped && combo ? <p class="panel small" role="status">{closedSentence(`${gd.away.abbr} at ${gd.home.abbr}`)}</p> : null}
+      {tab === "tonight" && combo === null ? <p class="panel small" role="status">There is no combo file for this night, so there is no script view. Each line shows its chance from the game page.</p> : null}
+      {tab === "tonight" && showScripts ? (
         <EarlyNote
           analyst={analyst}
           rests={restsText}
@@ -164,16 +198,16 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
           info={{ model: "combo script model", madeAt: combo?.game.made_at ?? null, rests: restsText, status: "exploratory" }}
         />
       ) : null}
-      {rows.map((stat) => {
+      {(tab === "tonight" ? rows : []).map((stat) => {
         const cp = card?.props.find((p) => p.stat === stat);
         const gp = pv?.props[stat];
         if (cp && combo && !tipped) {
-          return <PropBlock key={stat} stat={stat} prop={cp} side={side} game={combo.game} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} playerId={playerId} />;
+          return <PropBlock key={stat} stat={stat} prop={cp} side={side} game={combo.game} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} playerId={playerId} minutes={minutesText} pPlay={pPlay} />;
         }
         if (!cp && gp && !(combo && tipped)) return <FallbackBlock key={stat} stat={stat} gp={gp} side={side} />;
         return null;
       })}
-      {pv && !card?.props.length && !STATS.some((s) => pv.props[s]) ? (
+      {tab === "tonight" && pv && !card?.props.length && !STATS.some((s) => pv.props[s]) ? (
         <p class="panel small muted">No line for {name} tonight.</p>
       ) : null}
       <p class="small row wrap pc-links">

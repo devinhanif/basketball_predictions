@@ -2,27 +2,92 @@
 // status). Both are real buttons; the words come from info.ts and only from fields the export carries.
 import { DotPlot } from "./combo/DotPlot";
 import { dotCaption, type Dotplot } from "./combo/dots";
-import { infoLines, NOT_RECORDED, type InfoFields } from "./info";
+import { bandLines, infoLines, NOT_RECORDED, whyLine, type InfoFields, type RangeDetail } from "./info";
+import { CT_ZONE, stamp } from "./time";
 import { InfoGlyph, Pop } from "./ui/Pop";
 
+export interface PanelChip {
+  label: string;
+  href?: string;
+}
+
 /**
- * `dots`: when given (the player card, where the combo file carries the distribution and it agrees with the chance), the popover shows a
- * 20-dot quantile dotplot with the posted line marked on it and the chance beside it; else the labelled range text only.
+ * Tap a chance: "how wide, and why". Two labelled bands (half his nights, 8 in 10 nights; the band is how much real nights swing, not a
+ * statistical interval), the 20-dot quantile dotplot when the grid agrees with the chance, one plain line on why the nights swing, and
+ * what moves it as chips. Analyst adds the spread, the percentiles, the model and when it was made. Without `detail` (a row with no
+ * distribution) it falls back to the labelled range text.
  */
-export function ChanceTap(props: { text: string; what: string; range: string | null; sure: string; align?: "start" | "end"; dots?: { plot: Dotplot; side: "over" | "under" } | null }) {
+export function ChanceTap(props: {
+  text: string;
+  what: string;
+  range: string | null;
+  sure: string;
+  align?: "start" | "end";
+  dots?: { plot: Dotplot; side: "over" | "under" } | null;
+  detail?: RangeDetail | null;
+  chips?: PanelChip[];
+  analyst?: boolean;
+  modelLine?: string | null;
+  madeAt?: string | null;
+}) {
   return (
-    <Pop kind="chance" trigger={props.text} label={`${props.what}: ${props.text}. Tap for the usual range`} align={props.align ?? "end"}>
+    <Pop kind="chance" trigger={props.text} label={`${props.what}: ${props.text}. Tap for how wide the range is`} align={props.align ?? "end"}>
+      <RangeBody {...props} />
+    </Pop>
+  );
+}
+
+export type RangeBodyProps = Omit<Parameters<typeof ChanceTap>[0], "align">;
+
+/** The panel's content on its own (so it can be rendered and tested without opening a popover). */
+export function RangeBody(props: RangeBodyProps) {
+  const d = props.detail ?? null;
+  const bands = d && d.q10 !== null && d.q25 !== null && d.q75 !== null && d.q90 !== null ? { half: [d.q25, d.q75] as [number, number], eight: [d.q10, d.q90] as [number, number] } : null;
+  const why = d ? whyLine(d) : null;
+  return (
+    <>
       <b class="pop-title">{props.what}</b>
       {props.dots ? (
         <span class="pop-dots">
-          <DotPlot plot={props.dots.plot} side={props.dots.side} />
+          <DotPlot plot={props.dots.plot} side={props.dots.side} bands={bands} />
           <b class="pop-big num">{props.text}</b>
         </span>
       ) : null}
       {props.dots ? <span class="pop-line">{dotCaption(props.dots.plot, props.dots.side)}.</span> : null}
-      <span class="pop-line">{props.range ? `${props.range[0]?.toUpperCase() ?? ""}${props.range.slice(1)}.` : `Range: ${NOT_RECORDED}.`}</span>
+      {d ? (
+        bandLines(d).map((l, i) => (
+          <span class="pop-line pop-band" key={l.label}>
+            <i class={`band-key ${i === 0 ? "dark" : "light"}`} aria-hidden="true" />
+            <span class="pop-k">{l.label}</span> {l.value}
+          </span>
+        ))
+      ) : (
+        <span class="pop-line">{props.range ? `${props.range[0]?.toUpperCase() ?? ""}${props.range.slice(1)}.` : `Range: ${NOT_RECORDED}.`}</span>
+      )}
+      {why ? <span class="pop-line">{why}</span> : null}
       <span class="pop-line">{props.sure}</span>
-    </Pop>
+      {props.chips && props.chips.length > 0 ? (
+        <span class="pop-chips">
+          <span class="pop-k">What moves it</span>
+          {props.chips.map((c) =>
+            c.href ? (
+              <a class="pop-chip" key={c.label} href={c.href}>
+                {c.label}
+              </a>
+            ) : (
+              <span class="pop-chip" key={c.label}>
+                {c.label}
+              </span>
+            ),
+          )}
+        </span>
+      ) : null}
+      {props.analyst && d ? (
+        <span class="pop-line pop-an num">
+          sd {d.sd === null ? NOT_RECORDED : d.sd.toFixed(1)} · q10 {d.q10 ?? "n/r"} · q50 {d.q50 ?? "n/r"} · q90 {d.q90 ?? "n/r"} · model {props.modelLine ?? NOT_RECORDED} · made {props.madeAt === null || props.madeAt === undefined ? NOT_RECORDED : stamp(props.madeAt, CT_ZONE)}
+        </span>
+      ) : null}
+    </>
   );
 }
 

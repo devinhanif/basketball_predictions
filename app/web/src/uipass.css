@@ -814,3 +814,73 @@ html[data-mode="simple"] .mb-end b {
   gap: 2px;
   margin: 0;
 }
+
+/* long rows read badly across a wide desktop: the card and the home lists keep a readable width */
+.pc {
+  max-width: 760px;
+}
+.worth,
+.disc-games,
+.quiet-note {
+  max-width: 960px;
+}
+h1.answer.briefing {
+  max-width: none;
+}
+
+/* ---- 16. "how wide, and why": graded bands behind the dots, labelled, and what moves it ---- */
+.dotplot .band-light {
+  fill: color-mix(in srgb, var(--job-ink) 14%, transparent);
+}
+.dotplot .band-dark {
+  fill: color-mix(in srgb, var(--job-ink) 30%, transparent);
+}
+.pop-band {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.band-key {
+  flex: none;
+  width: 18px;
+  height: 10px;
+  border-radius: 2px;
+}
+.band-key.dark {
+  background: color-mix(in srgb, var(--job-ink) 55%, transparent);
+}
+.band-key.light {
+  background: color-mix(in srgb, var(--job-ink) 22%, transparent);
+}
+.pop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.pop-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 1px solid var(--job-ink);
+  border-radius: var(--pill);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+a.pop-chip:hover {
+  background: color-mix(in srgb, var(--job-ink) 14%, transparent);
+}
+.pop-an {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.pc-tabs {
+  align-self: flex-start;
+}
+.season-cap {
+  margin: 4px 0 0;
+}

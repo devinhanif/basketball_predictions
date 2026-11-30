@@ -6,7 +6,7 @@ import { Avatar } from "./Avatar";
 import { ChanceTap, InfoTap } from "./Chance";
 import { CalTag } from "./components";
 import { lineText, num, pct, pctBounded } from "./format";
-import { madeAtOf, statusOfSource, sureWords, usuallyText } from "./info";
+import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText } from "./info";
 import { useMode } from "./prefs";
 import { playerHref } from "./router";
 import { STAT_LABEL, STAT_SHORT, type KeyProp } from "./types";
@@ -48,6 +48,11 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
                 range={usuallyText(p.q25, p.q75, STAT_SHORT[p.stat])}
                 sure={sureWords(p.model_p_source, p.extrapolated)}
                 align="start"
+                analyst={analyst}
+                modelLine={p.model_label || null}
+                madeAt={madeAtOf(p.forecast_stamp)}
+                detail={{ unit: STAT_SHORT[p.stat], statWord: STAT_SWING_WORD[p.stat] ?? p.stat, q10: p.q10 ?? null, q25: p.q25, q50: p.q50, q75: p.q75, q90: p.q90 ?? null, mean: p.forecast_mean, sd: null }}
+                chips={[{ label: "Game script: see the four bars", href: playerHref(props.gameId, p.player_id, { stat: p.stat, script: "blowout" }) }]}
               />
               <InfoTap
                 what={what}

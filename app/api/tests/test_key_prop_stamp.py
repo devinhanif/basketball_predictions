@@ -13,3 +13,16 @@ def test_key_props_carry_the_stored_stamp(client: TestClient) -> None:
     for p in props:
         assert isinstance(p["forecast_stamp"], str)
         assert p["forecast_stamp"] != ""
+
+
+def test_season_log_is_real_games_only(client: TestClient) -> None:
+    date = client.get("/api/slates").json()[-1]["date"]
+    game = client.get(f"/api/slates/{date}").json()["games"][0]
+    detail = client.get(f"/api/games/{game['game_id']}").json()
+    pid = detail["players"][0]["player_id"]
+    body = client.get(f"/api/season-log/{game['game_id']}/{pid}").json()
+    assert set(body) == {"game_id", "player_id", "season", "n", "games"}
+    assert body["n"] == len(body["games"])
+    assert all(g["date"] < detail["date"] and g["minutes"] > 0 for g in body["games"])
+    for g in body["games"]:
+        assert set(g) == {"date", "opp", "minutes", "pts", "reb", "ast", "fg3m"}

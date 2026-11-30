@@ -40,6 +40,9 @@ export interface KeyProp {
   q25: number;
   q50: number;
   q75: number;
+  /** The 10th and 90th percentile of the same forecast ("8 in 10 nights"); absent in older servers. */
+  q10?: number;
+  q90?: number;
   model_p_over: number;
   /** Calibrated (line_cal, rung_cal) or the model's own number with no calibrated value (model). */
   model_p_source: PSource;
@@ -521,4 +524,22 @@ export interface GameKnows {
   movers: KnowsMover[];
   n_reports: number;
   note: string;
+}
+
+/** A player's real games this season before a game (GET /api/season-log): box-score numbers only, nothing modelled. */
+export interface SeasonGame {
+  date: string;
+  opp: string;
+  minutes: number;
+  pts: number;
+  reb: number;
+  ast: number;
+  fg3m: number;
+}
+export interface SeasonLog {
+  game_id: string;
+  player_id: number;
+  season: number;
+  n: number;
+  games: SeasonGame[];
 }

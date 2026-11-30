@@ -216,6 +216,28 @@ class MateOut(BaseModel):
     status: str
 
 
+class SeasonGame(BaseModel):
+    """One game a player actually played this season (minutes > 0): real numbers, no forecast."""
+
+    date: str
+    opp: str
+    minutes: float
+    pts: int
+    reb: int
+    ast: int
+    fg3m: int
+
+
+class SeasonLog(BaseModel):
+    """A player's real games this season before tonight's game, newest first. Nothing modelled."""
+
+    game_id: str
+    player_id: int
+    season: int
+    n: int
+    games: list[SeasonGame]
+
+
 class GameDot(BaseModel):
     game_id: str
     date: str
