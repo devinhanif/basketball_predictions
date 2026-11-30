@@ -2,6 +2,7 @@
 import { Avatar } from "../Avatar";
 import type { ComponentChildren } from "preact";
 import { pct } from "../format";
+import { useMode } from "../prefs";
 import { ESTIMATE_LABEL, playerOf } from "./engine";
 import { STAT_NAME } from "./script";
 import type { ComboGame, ComboPayload, ComboResult, Leg, PlayerLeg } from "./types";
@@ -48,13 +49,14 @@ export function pc(p: number, d = 1): string {
 /** The combined result of a combo, in plain words; each number is from the engine's result and nothing else. */
 export function ResultBlock(props: { r: ComboResult; sameGame: boolean }) {
   const { r } = props;
+  const analyst = useMode() === "analyst";
   const ent = r.n_entities;
   return (
     <div class="cb-result">
       <p class="cb-big num">
         {pc(r.p_joint)}
-        {r.method === "qmc" && r.range_2se !== null ? (
-          <span class="cb-pm small muted"> plus or minus {pc(2 * r.se, 2)} (2 se; range {pc(r.range_2se[0])} to {pc(r.range_2se[1])})</span>
+        {analyst && r.method === "qmc" && r.range_2se !== null ? (
+          <span class="cb-pm small muted"> simulation error {"\u00b1"}{pc(2 * r.se, 2)} (2 se; the simulation's own wobble, not the uncertainty of the chance)</span>
         ) : null}
       </p>
       <p class="small">
@@ -214,5 +216,68 @@ export function HowToRead(props: { ctx: Ctx; children?: ComponentChildren }) {
         <PageNotes ctx={props.ctx} />
       </div>
     </details>
+  );
+}
+
+/** Analyst only, and labelled for what it is: the Monte Carlo wobble of the simulation, never the uncertainty of the chance (UX playbook U4). */
+export function SimError(props: { se: number }) {
+  return <span class="muted small"> (simulation error {"\u00b1"}{pc(2 * props.se, 2)}, 2 se; not the uncertainty of the chance)</span>;
+}
+
+/** How a group of legs relates, in plain words, from the stored lift (factor) between the joint and the unrelated chance. */
+export function togetherWords(lift: number | null): string {
+  if (lift === null) return "";
+  if (lift >= 1.05) return "these move together";
+  if (lift <= 0.95) return "these work against each other";
+  return "these barely affect each other";
+}
+
+export const SIMPLE_SLIP_NOTES = [
+  "Every chance here assumes each player named plays.",
+  "Legs from one player move together because they share his minutes and his shooting night.",
+];
+
+/** Simple: each player once (photo and name), then his legs as chips ("under 5.5 points"). */
+export function LegChips(props: { legs: readonly Leg[]; game: ComboGame; ctx: Ctx }) {
+  const order: number[] = [];
+  const by = new Map<number, PlayerLeg[]>();
+  const other: Leg[] = [];
+  for (const l of props.legs) {
+    if (l.kind !== "player") {
+      other.push(l);
+      continue;
+    }
+    if (!by.has(l.player_id)) {
+      by.set(l.player_id, []);
+      order.push(l.player_id);
+    }
+    by.get(l.player_id)?.push(l);
+  }
+  return (
+    <div class="cb-legchips">
+      {order.map((id) => {
+        const p = playerOf(props.game, id);
+        return (
+          <div class="cb-pg" key={id}>
+            <span class="cb-pg-who">
+              <Face name={p.name} team={teamName(props.ctx, p.team)} playerId={p.player_id} size="sm" />
+              <strong class="cb-pg-name">{p.name}</strong>
+            </span>
+            <span class="cb-pg-chips">
+              {(by.get(id) ?? []).map((l) => (
+                <span class="cb-chip" key={`${l.stat}${l.line.toString()}${l.side}`}>
+                  {l.side} {l.line.toString()} {STAT_NAME[l.stat] ?? l.stat}
+                </span>
+              ))}
+            </span>
+          </div>
+        );
+      })}
+      {other.map((l, i) => (
+        <span class="cb-chip" key={i}>
+          {legWords(l, props.game)}
+        </span>
+      ))}
+    </div>
   );
 }

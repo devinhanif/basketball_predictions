@@ -12,7 +12,7 @@ import { GameLive } from "../LiveParts";
 import { IS_ARTIFACT } from "../env";
 import { plainPlay } from "../plain";
 import { priceText, bookName, lineText, longDate, num, pct, pctBounded, tipTime } from "../format";
-import { legHref, propsHref, teamsHref, topHref } from "../router";
+import { legHref, propsHref, teamsHref, topHref, playerHref } from "../router";
 import { Door, DoorGroup } from "../Doors";
 import { Chips } from "../Viz";
 import { useLoad } from "../useLoad";
@@ -147,6 +147,11 @@ function PlayerRow(props: { open: boolean; team: string; gameId: string; p: Play
           ) : null}
         </span>
       </summary>
+      <p class="player-card-link">
+        <a class="btn small" href={playerHref(props.gameId, props.p.player_id)}>
+          Open {props.p.name}'s card
+        </a>
+      </p>
       {res ? (
         <p class="small muted">
           Played {res.minutes === null ? "no recorded minutes" : `${num(res.minutes)} minutes`}

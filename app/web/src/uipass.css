@@ -674,3 +674,129 @@ html[data-mode="simple"] .mb-end b {
   font-size: 1.5rem;
   font-weight: 800;
 }
+
+/* ---- 14. slip check in Simple: a player once, his legs as chips, the numbers in words ---- */
+.cb-legchips {
+  display: grid;
+  gap: 10px;
+}
+.cb-pg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.cb-pg-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.cb-pg-name {
+  font-family: var(--font);
+  font-weight: 800;
+  font-size: var(--fs-lg);
+}
+.cb-pg-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cb-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 2px 12px;
+  border: 1px solid var(--job-ink);
+  color: var(--ink);
+  border-radius: var(--pill);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.cb-simple-nums {
+  margin: 10px 0 0;
+  font-size: var(--fs-lg);
+}
+.cb-simple-nums b {
+  font-size: 1.15em;
+}
+.cb-once {
+  display: grid;
+  gap: 4px;
+}
+.cb-once p {
+  margin: 0;
+}
+
+.cb-name-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+.cb-name-link:hover strong {
+  text-decoration: underline;
+}
+.player-card-link {
+  margin: 8px 0;
+}
+/* the combo screen's script bars slide when the script changes (off under prefers-reduced-motion) */
+.cb-bar-script,
+.cb-bar-band,
+.cb-bar-now {
+  transition:
+    left 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-bar-script,
+  .cb-bar-band,
+  .cb-bar-now {
+    transition: none;
+  }
+}
+
+/* ---- 15. the combo screens: sentences and names in Manrope (numbers stay mono), Simple rounded, rows that fit a phone ---- */
+.cb-term,
+.cb-term .btn,
+.cb-term select,
+.cb-term input,
+.cb-term .panel {
+  font-family: var(--font);
+}
+.cb-term .cb-end-main,
+.cb-term .cb-big,
+.cb-term .num,
+.cb-script-table td,
+.cb-script-table th {
+  font-family: var(--mono);
+}
+.cb-term .cb-script {
+  font-family: var(--font);
+}
+.cb-page.cb-simple .panel,
+.cb-page.cb-simple .cb-script,
+.cb-page.cb-simple .cb-sentence,
+.cb-page.cb-simple .btn,
+.cb-page.cb-simple select,
+.cb-page.cb-simple input,
+.cb-page.cb-simple .tab {
+  border-radius: var(--radius-sm);
+}
+.cb-page.cb-simple .cb-bar,
+.cb-page.cb-simple .cb-bar > span {
+  border-radius: 6px;
+}
+.cb-row .cb-delta {
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: right;
+}
+.cb-row .cb-end {
+  max-width: 9rem;
+}
+.cb-row .cb-legname {
+  overflow-wrap: normal;
+}
+.cb-row .cb-who strong {
+  overflow-wrap: normal;
+  word-break: normal;
+}

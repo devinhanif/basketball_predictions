@@ -1,13 +1,15 @@
 // Framing 2, target probability: the combos of k over-legs with the most lift that still reach the chance you set.
 import { useMemo, useState } from "preact/hooks";
 import { Card } from "../ui";
-import { Faces, HowToRead, OUT_OF_RANGE_NOTE, PlayLine, legWords, pc, type Ctx } from "./Bits";
+import { useMode } from "../prefs";
+import { Faces, HowToRead, LegChips, OUT_OF_RANGE_NOTE, PlayLine, SimError, legWords, pc, togetherWords, type Ctx } from "./Bits";
 import { candidateLegs, targetSearch } from "./engine";
 import { MAIN_LINE_ONLY, OTHER_LINES_SENTENCE } from "./script";
 import type { ComboGame, TargetResult } from "./types";
 
 export function TargetTab(props: { ctx: Ctx; game: ComboGame }) {
   const { ctx, game } = props;
+  const analyst = useMode() === "analyst";
   const [target, setTarget] = useState(15);
   const [k, setK] = useState(2);
   const [floor, setFloor] = useState(false);
@@ -74,26 +76,43 @@ export function TargetTab(props: { ctx: Ctx; game: ComboGame }) {
           {res.r.combos.map((c) => (
             <li key={c.legs.map((l) => `${l.player_id.toString()}${l.stat}${l.line.toString()}`).join("|")}>
               <Card flat>
-                <p class="cb-row-top">
-                  <Faces legs={c.legs} game={game} ctx={ctx} />
-                  <strong>{c.legs.map((l) => legWords(l, game)).join(" and ")}</strong>
-                </p>
-                <p class="cb-row-nums num">
-                  <span>
-                    together <b>{pc(c.p_joint)}</b>
-                    {c.method === "qmc" && c.range_2se !== null ? <span class="muted small"> (± {pc(2 * c.se, 2)}, 2 se)</span> : null}
-                  </span>
-                  <span>
-                    unrelated <b>{pc(c.p_independent)}</b>
-                  </span>
-                  {c.lift !== null ? (
-                    <span>
-                      factor <b>{c.lift.toFixed(2)}</b>
-                    </span>
-                  ) : null}
-                </p>
-                <PlayLine legs={c.legs} game={game} pJoint={c.p_joint} />
-                {c.label !== null ? <p class="small cb-estimate"><strong>{c.label}.</strong></p> : null}
+                {analyst ? (
+                  <>
+                    <p class="cb-row-top">
+                      <Faces legs={c.legs} game={game} ctx={ctx} />
+                      <strong>{c.legs.map((l) => legWords(l, game)).join(" and ")}</strong>
+                    </p>
+                    <p class="cb-row-nums num">
+                      <span>
+                        together <b>{pc(c.p_joint)}</b>
+                        {c.method === "qmc" && c.range_2se !== null ? <SimError se={c.se} /> : null}
+                      </span>
+                      <span>
+                        unrelated <b>{pc(c.p_independent)}</b>
+                      </span>
+                      {c.lift !== null ? (
+                        <span>
+                          factor <b>{c.lift.toFixed(2)}</b>
+                        </span>
+                      ) : null}
+                    </p>
+                    <PlayLine legs={c.legs} game={game} pJoint={c.p_joint} />
+                    {c.label !== null ? <p class="small cb-estimate"><strong>{c.label}.</strong></p> : null}
+                  </>
+                ) : (
+                  <>
+                    <LegChips legs={c.legs} game={game} ctx={ctx} />
+                    <p class="cb-simple-nums">
+                      Together <b class="num">{pc(c.p_joint, 0)}</b>
+                      {c.lift !== null ? (
+                        <>
+                          {" "}
+                          vs <b class="num">{pc(c.p_independent, 0)}</b> if unrelated: {togetherWords(c.lift)}
+                        </>
+                      ) : null}
+                    </p>
+                  </>
+                )}
               </Card>
             </li>
           ))}

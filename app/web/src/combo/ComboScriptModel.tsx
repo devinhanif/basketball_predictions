@@ -6,13 +6,14 @@ import { Badge, Card } from "../ui";
 import { Bar } from "./Bar";
 import { Face, HowToRead, OUT_OF_RANGE_NOTE, pc, teamName, type Ctx } from "./Bits";
 import { changePct, changeInHundred } from "../format";
+import { playerHref } from "../router";
 import { statEntries } from "./engine";
 import { STAT_NAME, lineMove, scriptSentence, scriptView, scriptWords, type ScriptRow, SCRIPT_TITLE } from "./script";
 import type { ComboGame, ScriptName } from "./types";
 
 type Extra = (row: ScriptRow) => ComponentChildren;
 
-function Row(props: { ctx: Ctx; row: ScriptRow; kind: "more" | "less"; analyst: boolean; extra?: Extra }) {
+function Row(props: { ctx: Ctx; gameId: string; script: ScriptName; row: ScriptRow; kind: "more" | "less"; analyst: boolean; extra?: Extra }) {
   const { row, ctx, analyst } = props;
   const grid = statEntries(row.player).find((e) => e[0] === row.stat)?.[1];
   const move = grid ? lineMove(grid) : null;
@@ -20,7 +21,9 @@ function Row(props: { ctx: Ctx; row: ScriptRow; kind: "more" | "less"; analyst: 
     <li class="cb-row">
       <Face name={row.player.name} team={teamName(ctx, row.player.team)} playerId={row.player.player_id} size={analyst ? "sm" : "lg"} />
       <div class="cb-who">
-        <strong>{row.player.name}</strong>
+        <a class="cb-name-link" href={playerHref(props.gameId, row.player.player_id, { stat: row.stat, side: row.side, script: props.script })}>
+          <strong>{row.player.name}</strong>
+        </a>
         <span class="cb-legname">
           {row.side} {row.line.toString()} {STAT_NAME[row.stat] ?? row.stat}
         </span>
@@ -39,7 +42,7 @@ function Row(props: { ctx: Ctx; row: ScriptRow; kind: "more" | "less"; analyst: 
   );
 }
 
-function RowList(props: { ctx: Ctx; title: string; sub: string; rows: ScriptRow[]; kind: "more" | "less"; analyst: boolean; extra?: Extra }) {
+function RowList(props: { ctx: Ctx; gameId: string; script: ScriptName; title: string; sub: string; rows: ScriptRow[]; kind: "more" | "less"; analyst: boolean; extra?: Extra }) {
   const [all, setAll] = useState(false);
   const cap = props.analyst ? 6 : 4; // Simple shows fewer rows
   const shown = all ? props.rows : props.rows.slice(0, cap);
@@ -50,7 +53,7 @@ function RowList(props: { ctx: Ctx; title: string; sub: string; rows: ScriptRow[
       ) : (
         <ul class="plain cb-rows">
           {shown.map((r) => (
-            <Row key={`${r.player.player_id.toString()}-${r.stat}-${r.side}`} ctx={props.ctx} row={r} kind={props.kind} analyst={props.analyst} extra={props.extra} />
+            <Row key={`${r.player.player_id.toString()}-${r.stat}-${r.side}`} gameId={props.gameId} script={props.script} ctx={props.ctx} row={r} kind={props.kind} analyst={props.analyst} extra={props.extra} />
           ))}
         </ul>
       )}
@@ -81,8 +84,8 @@ export function ModelView(props: { ctx: Ctx; game: ComboGame; script: ScriptName
             </p>
           </section>
           <div class="cb-two">
-            <RowList ctx={ctx} analyst={analyst} title="More likely if it happens" sub="" rows={view.more} kind="more" extra={props.extra} />
-            <RowList ctx={ctx} analyst={analyst} title="Less likely if it happens" sub="" rows={view.less} kind="less" extra={props.extra} />
+            <RowList gameId={game.game_id} script={script} ctx={ctx} analyst={analyst} title="More likely if it happens" sub="" rows={view.more} kind="more" extra={props.extra} />
+            <RowList gameId={game.game_id} script={script} ctx={ctx} analyst={analyst} title="Less likely if it happens" sub="" rows={view.less} kind="less" extra={props.extra} />
           </div>
         </>
       ) : (
