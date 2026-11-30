@@ -129,3 +129,4 @@ the evaluation. Both are the point.
 | The live-season scoring rules (frozen) | `docs/FORWARD_PREREG_2026_27.md` |
 | Opening night checklist | `docs/NEXT_SESSION.md` |
 | The original spec | `docs/SPEC_ORIGINAL.md` |
+| How screens must show numbers (UI rules, feature-request template) | `docs/UX_PLAYBOOK.md`, sources in `docs/research/` |
