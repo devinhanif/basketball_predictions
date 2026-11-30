@@ -22,6 +22,7 @@ exploration, however good it looks.
 
 | Date | Item | Verdict | Note |
 |---|---|---|---|
+| 2026-11-30 | Miller & Davidow, The Logic of Sports Betting (2019), chosen chapters | PURSUE (framing; CLV-on-thin-markets and paper-vs-real checks recorded) | [miller_davidow_logic_of_sports_betting_2026-11-30.md](miller_davidow_logic_of_sports_betting_2026-11-30.md) |
 | 2026-11-30 | Kohavi et al., Five Puzzling Outcomes Explained, KDD 2012 | PURSUE (UI rule U11; A/A on the forward scorecard proposed) | [kohavi_puzzling_outcomes_2026-11-30.md](kohavi_puzzling_outcomes_2026-11-30.md) |
 | 2026-11-30 | Hill, design thesis on uncertainty in data journalism (538 2016, NYT needle); pp. 4-8, 57-58 read | IDEAS ONLY (untested prototypes; no playbook rule) | [hill_uncertainty_journalism_2026-11-30.md](hill_uncertainty_journalism_2026-11-30.md) |
 | 2026-11-30 | Hullman, Resnick, Adar, Hypothetical Outcome Plots, PLOS ONE 2015 | PURSUE (UI rule U10; slip-check HOP is a candidate for Devin) | [hullman_hops_2026-11-30.md](hullman_hops_2026-11-30.md) |
