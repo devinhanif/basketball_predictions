@@ -17,7 +17,7 @@ import { useLoad } from "../useLoad";
 import { closedSentence } from "../combo/Bits";
 import { scriptPrior } from "../combo/engine";
 import { playerCard, type CardProp, type Side } from "../combo/playerCard";
-import { dotplot, gridBands, gridMoments } from "../combo/dots";
+import { bandsFromQ, rawDotplot } from "../combo/dots";
 import { SeasonTab } from "../combo/SeasonDots";
 import { ScriptBars } from "../combo/ScriptBars";
 import { hasTipped, scriptSampleRange, scriptWords, SCRIPT_NAME } from "../combo/script";
@@ -53,11 +53,11 @@ function PropBlock(props: {
   pPlay: number | null;
 }) {
   const { stat, prop, side, game, shared, gp, analyst } = props;
-  const grid = game.players.find((p) => p.player_id === props.playerId)?.stats[stat];
-  // The dotplot only when its over count is round(20 x the chance shown): the same grid gives both, so a disagreement means no plot.
-  const plot = grid ? dotplot(grid, prop.line, prop.now.over) : null;
-  const b = grid ? gridBands(grid) : null;
-  const mo = grid ? gridMoments(grid) : null;
+  // The shape and the bands are the model's own stored quantiles (the game page's forecast), never the combo file's calibrated grid, which
+  // is flat outside its checked range. The dot colour follows the chance on screen; a raw count more than a dot off means no plot.
+  const q = gp !== undefined && gp.taus.length === 19 ? gp.q : null;
+  const b = bandsFromQ(q);
+  const plot = rawDotplot(q, prop.line, prop.now.over);
   const chips: PanelChip[] = [];
   if (props.minutes !== null) chips.push({ label: props.minutes });
   chips.push({ label: "Game script: blowouts cut starters' minutes", href: playerHref(game.game_id, props.playerId, { stat, side, script: "blowout" }) });
@@ -81,7 +81,7 @@ function PropBlock(props: {
             modelLine={gp?.model_label ?? null}
             madeAt={game.made_at}
             chips={chips}
-            detail={{ unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp?.forecast_mean ?? mo?.mean ?? null, sd: mo?.sd ?? null }}
+            detail={{ unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp?.forecast_mean ?? null, sd: gp?.forecast_sd ?? null }}
           />
           <InfoTap what={what} fields={infoFor(gp, game.made_at, null, "calibrated")} />
         </span>

@@ -10,22 +10,24 @@ const PAD = 6;
 const MAX_COLS = 15;
 
 export function DotPlot(props: { plot: Dotplot; side: "over" | "under"; bands?: { half: [number, number]; eight: [number, number] } | null }) {
-  return <DotRender dots={props.plot.dots} line={props.plot.line} side={props.side} caption={dotCaption(props.plot, props.side)} bands={props.bands ?? null} />;
+  const n = props.plot.dots.length;
+  const fill = props.side === "over" ? { from: n - props.plot.over, to: n } : { from: 0, to: n - props.plot.over };
+  return <DotRender dots={props.plot.dots} line={props.plot.line} fill={fill} caption={dotCaption(props.plot, props.side)} bands={props.bands ?? null} />;
 }
 
-/** The drawing itself. `line` null (the season tab: real nights, no line) draws every dot outlined and no mark. */
-export function DotRender(props: { dots: readonly number[]; line: number | null; side: "over" | "under" | "none"; caption: string; bands?: { half: [number, number]; eight: [number, number] } | null }) {
+/** The drawing itself. `fill` is the index range of the (ascending) dots drawn filled; null (the season tab: real nights, no line) draws every dot outlined and no mark. */
+export function DotRender(props: { dots: readonly number[]; line: number | null; fill: { from: number; to: number } | null; caption: string; bands?: { half: [number, number]; eight: [number, number] } | null }) {
   const { dots, line } = props;
   const lo = Math.min(dots[0] ?? 0, line === null ? Infinity : Math.floor(line));
   const hi = Math.max(dots[dots.length - 1] ?? 0, line === null ? -Infinity : Math.ceil(line));
   const bin = Math.max(1, Math.ceil((hi - lo + 1) / MAX_COLS));
   const cols = Math.ceil((hi - lo + 1) / bin);
   const stacks: number[] = Array.from({ length: cols }, () => 0);
-  const placed = dots.map((d) => {
+  const placed = dots.map((d, i) => {
     const c = Math.floor((d - lo) / bin);
     const row = stacks[c] ?? 0;
     stacks[c] = row + 1;
-    return { c, row, over: line !== null && d > line };
+    return { c, row, filled: props.fill !== null && i >= props.fill.from && i < props.fill.to };
   });
   const tall = Math.max(...stacks);
   const w = cols * DX + PAD * 2;
@@ -41,8 +43,7 @@ export function DotRender(props: { dots: readonly number[]; line: number | null;
         {props.bands ? band(props.bands.eight, "band-light") : null}
         {props.bands ? band(props.bands.half, "band-dark") : null}
         {placed.map((d, i) => {
-          const filled = props.side === "none" ? false : props.side === "over" ? d.over : !d.over;
-          return <circle key={i} cx={PAD + d.c * DX + DX / 2} cy={h - 3 - d.row * DY - R} r={R} class={filled ? "dot on" : "dot"} />;
+          return <circle key={i} cx={PAD + d.c * DX + DX / 2} cy={h - 3 - d.row * DY - R} r={R} class={d.filled ? "dot on" : "dot"} />;
         })}
         {lineX === null ? null : <line class="dot-line" x1={lineX} x2={lineX} y1={1} y2={h} />}
       </svg>

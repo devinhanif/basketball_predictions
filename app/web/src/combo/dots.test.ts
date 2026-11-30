@@ -1,86 +1,114 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import night from "../../../fixtures/combo/combo_2024-11-12.json";
-import { evaluateGameLegs, statEntries } from "./engine";
-import { dotCaption, dotplot, N_DOTS } from "./dots";
-import { lineInRange } from "./script";
-import type { ComboPayload, PlayerLeg } from "./types";
+import { bandsFromQ, dotCaption, N_DOTS, qAt, rawDotplot, TAUS } from "./dots";
+import { bandLines, whyLine } from "../info";
 
-const P = night as unknown as ComboPayload;
+// A synthetic points forecast shaped like a star's (stored-quantile style: 19 values at taus 0.05 to 0.95). Not a real player.
+const Q = [12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 34, 37];
 
-function everyProp(payload: ComboPayload): { n: number; bad: string[]; none: string[]; maxStack: number } {
-  let n = 0;
-  const bad: string[] = [];
-  const none: string[] = [];
-  let maxStack = 0;
-  for (const g of payload.games) {
-    for (const pl of g.players) {
-      for (const [stat, grid] of statEntries(pl)) {
-        const ml = grid.main_line;
-        if (ml === null || !lineInRange(grid, ml)) continue;
-        const leg: PlayerLeg = { kind: "player", game_id: g.game_id, player_id: pl.player_id, stat, line: ml, side: "over" };
-        const p = evaluateGameLegs([leg], g, payload.shared).p_joint;
-        const plot = dotplot(grid, ml, p);
-        n += 1;
-        if (plot === null) {
-          none.push(`${pl.name} ${stat} ${ml.toString()}`);
-          continue;
-        }
-        maxStack = Math.max(maxStack, plot.maxStack);
-        if (plot.dots.length !== N_DOTS || plot.over !== Math.round(N_DOTS * p)) bad.push(`${pl.name} ${stat} ${ml.toString()}: ${plot.over.toString()} vs ${(N_DOTS * p).toFixed(2)}`);
-        const filled = plot.columns.filter((c) => c.over).reduce((a, c) => a + c.n, 0);
-        if (filled !== plot.over) bad.push(`${pl.name} ${stat}: columns disagree`);
+describe("the 20-dot plot takes its shape from the stored quantiles and its colour from the chance shown (UX playbook U9)", () => {
+  it("interpolates the grid and holds flat past its ends", () => {
+    expect(TAUS.length).toBe(19);
+    expect(qAt(Q, TAUS, 0.5)).toBe(23);
+    expect(qAt(Q, TAUS, 0.01)).toBe(12);
+    expect(qAt(Q, TAUS, 0.99)).toBe(37);
+    expect(qAt(Q, TAUS, 0.475)).toBeCloseTo(22.5, 9);
+  });
+  it("the filled count is round(20 x the displayed chance) whenever a plot is drawn", () => {
+    let drawn = 0;
+    for (const line of [14.5, 18.5, 20.5, 22.5, 24.5, 27.5, 30.5]) {
+      for (let p = 0.02; p < 0.99; p += 0.01) {
+        const plot = rawDotplot(Q, line, p);
+        if (plot === null) continue;
+        drawn += 1;
+        expect(plot.over).toBe(Math.round(N_DOTS * p));
+        expect(plot.dots).toHaveLength(N_DOTS);
+        expect(Math.abs(plot.rawOver - plot.over)).toBeLessThanOrEqual(1);
       }
     }
-  }
-  return { n, bad, none, maxStack };
-}
-
-describe("the 20-dot plot agrees with the chance shown (UX playbook U9)", () => {
-  it("fixture night: for every prop the filled dots equal round(20 x the displayed chance)", () => {
-    const r = everyProp(P);
-    expect(r.n).toBeGreaterThan(20);
-    expect(r.bad).toEqual([]);
-    // a plot is drawn for (almost) every prop; any that is not is a tie at exactly a half dot, never a disagreement
-    expect(r.none.length).toBeLessThanOrEqual(Math.ceil(r.n * 0.05));
+    expect(drawn).toBeGreaterThan(50);
   });
-  it("a distribution that disagrees with the displayed chance suppresses the plot", () => {
-    const g = P.games[0];
-    const pl = g?.players.find((p) => statEntries(p).some(([, gr]) => gr.main_line !== null));
-    const [, grid] = statEntries(pl ?? ({ stats: {} } as never)).find(([, gr]) => gr.main_line !== null) ?? [];
-    if (grid === undefined || grid.main_line === null) throw new Error("fixture has no line");
-    const p = grid.surv[Math.floor(grid.main_line) + 1 - grid.k0] ?? 0.5;
-    expect(dotplot(grid, grid.main_line, Math.min(1, p + 0.2))).toBeNull();
-    expect(dotplot(grid, grid.main_line, Math.max(0, p - 0.2))).toBeNull();
-    expect(dotplot(grid, grid.main_line, Number.NaN)).toBeNull();
+  it("a raw distribution more than one dot from the chance suppresses the plot", () => {
+    const rawAt = rawDotplot(Q, 22.5, 0.5);
+    expect(rawAt).not.toBeNull();
+    const raw = rawAt?.rawOver ?? 0;
+    expect(rawDotplot(Q, 22.5, (raw + 3) / N_DOTS)).toBeNull();
+    expect(rawDotplot(Q, 22.5, Math.max(0, raw - 3) / N_DOTS)).toBeNull();
+    expect(rawDotplot(Q, 22.5, 1.2)).toBeNull();
+    expect(rawDotplot(Q, 22.5, Number.NaN)).toBeNull();
+    expect(rawDotplot(undefined, 22.5, 0.5)).toBeNull();
+    expect(rawDotplot(Q.slice(0, 5), 22.5, 0.5)).toBeNull();
   });
   it("the caption counts the nights and names the line", () => {
-    const g = P.games[0];
-    for (const pl of g?.players ?? []) {
-      for (const [, grid] of statEntries(pl)) {
-        if (grid.main_line === null || !lineInRange(grid, grid.main_line)) continue;
-        const p = grid.surv[Math.floor(grid.main_line) + 1 - grid.k0] ?? 0;
-        const plot = dotplot(grid, grid.main_line, p);
-        if (plot === null) continue;
-        expect(dotCaption(plot, "over")).toBe(`Over ${grid.main_line.toString()} in ${plot.over.toString()} of 20 nights like tonight`);
-        expect(dotCaption(plot, "under")).toBe(`Under ${grid.main_line.toString()} in ${(20 - plot.over).toString()} of 20 nights like tonight`);
-        return;
-      }
-    }
-    throw new Error("no prop found");
+    const plot = rawDotplot(Q, 22.5, 0.49);
+    if (plot === null) throw new Error("expected a plot");
+    expect(dotCaption(plot, "over")).toBe(`Over 22.5 in ${plot.over.toString()} of 20 nights like tonight`);
+    expect(dotCaption(plot, "under")).toBe(`Under 22.5 in ${(20 - plot.over).toString()} of 20 nights like tonight`);
   });
 });
 
-// The real export (season 2026, never committed): runs only when APP_EXPORT_DIR points at an export that carries a combo file.
-const dir = process.env["APP_EXPORT_DIR"] ?? "";
-const comboFile = dir !== "" && existsSync(dir) ? readdirSync(dir).find((f) => /^combo_.*\.json$/.test(f)) : undefined;
-describe.skipIf(comboFile === undefined)("the real export's combo file", () => {
-  it("every prop: filled dots equal round(20 x the displayed chance)", () => {
-    const payload = JSON.parse(readFileSync(join(dir, comboFile ?? ""), "utf8")) as ComboPayload;
-    const r = everyProp(payload);
-    console.log(`real export ${payload.night}: ${r.n.toString()} props, ${r.none.length.toString()} without a plot, max stack ${r.maxStack.toString()}`);
-    expect(r.n).toBeGreaterThan(100);
-    expect(r.bad).toEqual([]);
+describe("no band edge, spread or dot comes from the calibrated survival grid", () => {
+  it("bands are the stored percentiles at exact taus (the 11-30 Anthony Davis points row: 18-28 and 15-34)", () => {
+    expect(bandsFromQ(Q)).toEqual({ q10: 15, q25: 18, q50: 23, q75: 28, q90: 34 });
+    expect(bandsFromQ(Q.slice(1))).toBeNull();
+    expect(bandsFromQ(undefined)).toBeNull();
+    const b = bandsFromQ(Q);
+    const lines = bandLines({ unit: "pts", statWord: "scoring", q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: 23.4, sd: 7.04 });
+    expect(lines.map((l) => l.value)).toEqual(["18–28 pts", "15–34 pts"]);
+    expect(whyLine({ unit: "pts", statWord: "scoring", q10: 15, q25: 18, q50: 23, q75: 28, q90: 34, mean: 23.4, sd: 7.04 })).toContain("about 7 pts");
+  });
+  it("the files that draw the range panel never read the survival grid", () => {
+    const here = import.meta.dirname;
+    for (const f of [join(here, "dots.ts"), join(here, "DotPlot.tsx"), join(here, "..", "Chance.tsx"), join(here, "..", "info.ts"), join(here, "..", "PropLine.tsx"), join(here, "..", "pages", "PlayerCard.tsx")]) {
+      const code = readFileSync(f, "utf8")
+        .split("\n")
+        .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+        .join("\n");
+      expect(code, f).not.toMatch(/\bsurv\b|survAt|gridQuantile|gridBands|gridMoments|\.surv\b/);
+    }
+  });
+});
+
+// The real export through the running read-only API (season 2026, never committed). Set PH_API (e.g. http://127.0.0.1:8041).
+const api = process.env["PH_API"] ?? "";
+describe.skipIf(api === "")("the real 2026-11-30 export", () => {
+  interface P {
+    line: number;
+    line_source: string;
+    q: number[];
+    taus: number[];
+    model_p_over: number;
+    forecast_sd: number | null;
+  }
+  const get = async (path: string): Promise<unknown> => (await fetch(api + path)).json();
+  it("every posted prop: a plot is drawn only when its filled dots equal round(20 x the displayed chance); Anthony Davis points is 18-28, 15-34, about 7", async () => {
+    const slate = (await get("/api/slates/2026-11-30")) as { games: { game_id: string }[] };
+    let total = 0;
+    let drawn = 0;
+    const off: string[] = [];
+    let ad: P | null = null;
+    for (const g of slate.games) {
+      const d = (await get(`/api/games/${g.game_id}`)) as { players: { player_id: number; name: string; props: Record<string, P> }[] };
+      for (const pl of d.players) {
+        for (const [stat, pr] of Object.entries(pl.props)) {
+          if (pr.line_source !== "posted") continue;
+          total += 1;
+          const plot = rawDotplot(pr.q, pr.line, pr.model_p_over, pr.taus);
+          if (plot === null) off.push(`${pl.name} ${stat}`);
+          else {
+            drawn += 1;
+            expect(plot.over).toBe(Math.round(20 * pr.model_p_over));
+          }
+          if (pl.player_id === 203076 && stat === "pts") ad = pr;
+        }
+      }
+    }
+    console.log(`11-30: ${total.toString()} posted props, ${drawn.toString()} with a dotplot, ${off.length.toString()} labelled bands only`);
+    expect(total).toBeGreaterThan(100);
+    expect(ad).not.toBeNull();
+    const b = bandsFromQ(ad?.q, ad?.taus);
+    expect(b).toMatchObject({ q10: 15, q25: 18, q50: 23, q75: 28, q90: 34 });
+    expect(Math.round(ad?.forecast_sd ?? 0)).toBe(7);
   });
 });

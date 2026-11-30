@@ -40,6 +40,10 @@ export interface KeyProp {
   q25: number;
   q50: number;
   q75: number;
+  /** The forecast's own 19 quantiles at taus 0.05 ... 0.95 (the export's q_grid); absent in older servers. */
+  q?: number[];
+  /** The forecast's own standard deviation (the export's std); absent in older servers or where none is stored. */
+  forecast_sd?: number | null;
   /** The 10th and 90th percentile of the same forecast ("8 in 10 nights"); absent in older servers. */
   q10?: number;
   q90?: number;
@@ -99,6 +103,8 @@ export interface PropView {
   price_book: string | null;
   line_snapshot_utc: string | null;
   forecast_mean: number | null;
+  /** The forecast's own standard deviation (the export's std); null where none is stored. */
+  forecast_sd?: number | null;
   q: number[];
   taus: number[];
   model_p_over: number;

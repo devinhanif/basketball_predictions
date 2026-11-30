@@ -6,6 +6,7 @@ import { Avatar } from "./Avatar";
 import { ChanceTap, InfoTap } from "./Chance";
 import { CalTag } from "./components";
 import { lineText, num, pct, pctBounded } from "./format";
+import { rawDotplot } from "./combo/dots";
 import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText } from "./info";
 import { useMode } from "./prefs";
 import { playerHref } from "./router";
@@ -21,6 +22,12 @@ export function propLineText(p: KeyProp): string {
   return p.line_source === "reference"
     ? `${num(p.q50, 0)} ${STAT_SHORT[p.stat]} \u00b7 ${usuallyText(p.q25, p.q75, "") ?? "range not recorded"}`
     : `${STAT_LABEL[p.stat]} over ${lineText(p.line)}`;
+}
+
+/** The dotplot for a row, from the forecast's own stored quantiles; null (labelled bands only) when absent or when the raw count is a dot off the chance shown. */
+function dotsFor(p: KeyProp): { plot: NonNullable<ReturnType<typeof rawDotplot>>; side: "over" } | null {
+  const plot = rawDotplot(p.q, p.line, p.model_p_over);
+  return plot === null ? null : { plot, side: "over" };
 }
 
 export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; size?: "sm" | "md"; market?: boolean }) {
@@ -51,7 +58,8 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
                 analyst={analyst}
                 modelLine={p.model_label || null}
                 madeAt={madeAtOf(p.forecast_stamp)}
-                detail={{ unit: STAT_SHORT[p.stat], statWord: STAT_SWING_WORD[p.stat] ?? p.stat, q10: p.q10 ?? null, q25: p.q25, q50: p.q50, q75: p.q75, q90: p.q90 ?? null, mean: p.forecast_mean, sd: null }}
+                dots={dotsFor(p)}
+                detail={{ unit: STAT_SHORT[p.stat], statWord: STAT_SWING_WORD[p.stat] ?? p.stat, q10: p.q10 ?? null, q25: p.q25, q50: p.q50, q75: p.q75, q90: p.q90 ?? null, mean: p.forecast_mean, sd: p.forecast_sd ?? null }}
                 chips={[{ label: "Game script: see the four bars", href: playerHref(props.gameId, p.player_id, { stat: p.stat, script: "blowout" }) }]}
               />
               <InfoTap

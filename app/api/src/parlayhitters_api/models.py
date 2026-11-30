@@ -71,6 +71,8 @@ class PropView(BaseModel):
     price_book: str | None = None
     line_snapshot_utc: str | None
     forecast_mean: float | None
+    # The stored forecast's own sd (the export's `std`); None where the data has none.
+    forecast_sd: float | None = None
     q: list[float]
     taus: list[float]
     model_p_over: float

@@ -83,6 +83,7 @@ def _prop_view(stat: str, p: Json) -> PropView:
         under_price=None if p["under_price"] is None else int(p["under_price"]),
         line_snapshot_utc=p.get("line_snapshot_utc"),
         forecast_mean=p["forecast"].get("mean"),
+        forecast_sd=p["forecast"].get("std"),
         q=q,
         taus=list(TAUS),
         model_p_over=lp.p_over,
@@ -190,7 +191,9 @@ def _key_props(g: Json, n: int = 3) -> list[dict[str, Any]]:
                 "over_price": v.over_price,
                 "under_price": v.under_price,
                 "forecast_mean": v.forecast_mean,
+                "forecast_sd": v.forecast_sd,
                 # The middle and the middle half of the forecast, read from the stored quantiles.
+                "q": v.q,
                 "q10": v.q[1],
                 "q25": v.q[4],
                 "q50": v.q[9],

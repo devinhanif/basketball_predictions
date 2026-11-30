@@ -530,6 +530,7 @@ class ExportStore:
                 pp = self.pplay.get((gid, pid))
                 forecast: Json = {
                     "mean": r["mean"],
+                    "std": r.get("std"),
                     "q": [float(v) for v in r["q_grid"]],
                     "stamp": stamps[(gid, pid, st)],
                     "model": self._model_info(r),

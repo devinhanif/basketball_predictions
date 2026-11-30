@@ -44,7 +44,7 @@ export function SeasonTab(props: { name: string; games: readonly SeasonGame[] })
         return (
           <section class="panel season-stat" key={stat}>
             <h2 class="pc-prop-title">{STAT_NAME[stat]?.replace(/^./, (c) => c.toUpperCase())}</h2>
-            {values.length > 0 ? <DotRender dots={sorted} line={null} side="none" caption={seasonCaption(stat, values)} /> : null}
+            {values.length > 0 ? <DotRender dots={sorted} line={null} fill={null} caption={seasonCaption(stat, values)} /> : null}
             <p class="pop-line season-cap">{seasonCaption(stat, values)}</p>
             {values.length > 0 && values.length < 5 ? <p class="small muted">Only {values.length.toString()} games so far.</p> : null}
           </section>

@@ -3,27 +3,19 @@ import { join } from "node:path";
 import { h } from "preact";
 import { render } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import night from "../../fixtures/combo/combo_2024-11-12.json";
 import { RangeBody } from "./Chance";
-import { dotplot, gridBands, gridMoments } from "./combo/dots";
+import { bandsFromQ, rawDotplot } from "./combo/dots";
 import { SeasonTab, seasonCaption } from "./combo/SeasonDots";
-import { evaluateGameLegs } from "./combo/engine";
-import type { ComboPayload, PlayerLeg } from "./combo/types";
 import { bandLines, NOT_RECORDED, whyLine } from "./info";
 import type { SeasonGame } from "./types";
 
-const P = night as unknown as ComboPayload;
-const G = P.games[0];
-const pl = G?.players.find((p) => p.stats.pts?.main_line !== null && p.stats.pts !== undefined);
-const grid = pl?.stats.pts;
-if (G === undefined || pl === undefined || grid === undefined || grid.main_line === null) throw new Error("fixture has no points line");
-const line = grid.main_line;
-const leg: PlayerLeg = { kind: "player", game_id: G.game_id, player_id: pl.player_id, stat: "pts", line, side: "over" };
-const p = evaluateGameLegs([leg], G, P.shared).p_joint;
-const plot = dotplot(grid, line, p);
-const b = gridBands(grid);
-const mo = gridMoments(grid);
-const detail = { unit: "pts", statWord: "scoring", q10: b.q10, q25: b.q25, q50: b.q50, q75: b.q75, q90: b.q90, mean: mo.mean, sd: mo.sd };
+// A synthetic star-shaped points forecast (stored quantiles at taus 0.05 to 0.95) and a chance near it. Not a real player.
+const Q = [12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 34, 37];
+const p = 0.4855;
+const plot = rawDotplot(Q, 22.5, p);
+const b = bandsFromQ(Q);
+if (b === null) throw new Error("no bands");
+const detail = { unit: "pts", statWord: "scoring", q10: b.q10, q25: b.q25, q50: b.q50, q75: b.q75, q90: b.q90, mean: 23.4, sd: 7.04 };
 
 describe("the 'how wide, and why' panel", () => {
   it("both bands are always labelled, even with nothing recorded, and are ordered half inside 8 in 10", () => {
@@ -31,14 +23,14 @@ describe("the 'how wide, and why' panel", () => {
     expect(empty.map((l) => l.label)).toEqual(["Half his nights", "8 in 10 nights"]);
     for (const l of empty) expect(l.value).toBe(NOT_RECORDED);
     expect(b.q10 <= b.q25 && b.q25 <= b.q50 && b.q50 <= b.q75 && b.q75 <= b.q90).toBe(true);
+    expect(bandLines(detail).map((l) => l.value)).toEqual(["18\u201328 pts", "15\u201334 pts"]);
     for (const l of bandLines(detail)) expect(l.value).toMatch(/^\d+(–\d+)? pts$/);
   });
   it("the why line uses the player's own spread, never a constant, and is absent without one", () => {
-    expect(whyLine({ ...detail, sd: 7.4 })).toContain("about 7 pts");
+    expect(whyLine({ ...detail, sd: 7.04 })).toContain("about 7 pts");
     expect(whyLine({ ...detail, sd: 11.6 })).toContain("about 12 pts");
     expect(whyLine({ ...detail, sd: 1.46, unit: "ast", statWord: "assisting" })).toContain("about 1.5 ast");
     expect(whyLine({ ...detail, sd: null })).toBeNull();
-    expect(mo.sd).toBeGreaterThan(0);
   });
   it("rendered: labelled bands, the dot caption, the why line and the chips; never 'confidence interval' or 'uncertainty'", () => {
     const html = render(
