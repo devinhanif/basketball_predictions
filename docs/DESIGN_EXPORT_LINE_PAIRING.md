@@ -48,7 +48,8 @@ Guards added after the adversary review (`docs/reviews/export_pairing_2026-11-10
   paired through, so the B2 problem (the newest quote per line and side kept by the pairing lies after the
   field's own cutoff, and the older one it needed is gone) cannot occur. An AVG primary row reads its production
   counterpart's run (`lines_run_id`), so it takes that run's cutoff; an AVG-only run keeps its own `made_at`. The
-  calibration inputs are unchanged (the newest production row's grid, `p_ge_full`, `starter_rate`).
+  calibration inputs are unchanged (the newest production row's grid, `p_ge_full`, `starter_rate`). That forecast is
+  unchanged at the cutoff by write-on-change, given the model was stamped by that run and the player was not OUT; a key the covering run did not emit (threshold or roster paths, export_pairing_2026-11-10 M1) is not detected (see Residual; the per-run coverage record is the fix).
   `nba/parlay/top_source.py` keeps its own cut at `prod.made_at`, so a parlay leg can now lack a line the card
   shows, or carry an older one (accepted, not aligned here).
 

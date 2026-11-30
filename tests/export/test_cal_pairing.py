@@ -187,11 +187,18 @@ def test_end_to_end_avg_primary_uses_the_production_run_and_does_not_lower_it(
 
 # ------------------------------------------------------------------------- frozen consumers
 
-FROZEN_HARNESSES = (  # the scorers of LINE_CAL_LIVE and BEST_PRICE_FORWARD (both FROZEN)
+FROZEN_HARNESSES = (  # frozen rules' scorers, plus the replay oracle's closure
     "research.eval.line_cal_live_eval",
     "research.eval.line_cal_live_gate",
     "research.eval.best_price_forward_eval",
     "research.eval.best_price_forward_gate",
+    "research.eval.line_calibration_eval",
+    "research.eval.teammate_sits_eval",
+    "nba.eval.avg_shadow_live",
+    "nba.eval.combo_shadow_live",
+    "nba.forward.scorecard",
+    "nba.daily.__main__",
+    "nba.daily.replay_season",
 )
 
 

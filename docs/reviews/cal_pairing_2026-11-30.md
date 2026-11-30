@@ -34,17 +34,17 @@ A quote reaches a cal field only if `pair_quotes` paired it: `received_at <= lin
 stamped by a non-`late_` pretip run on the game's ET date strictly before tip, and the player not OUT on the official
 report at that run; else `made_at`. The field then applies its own comparator against that same cutoff (`<` for
 `book_main_line`/`rung_cal`, `<=` for `line_cal`) and `< tipoff`. So no line after the tip or after the covering run
-can pair, and the forecast whose P(over) is calibrated (the newest production row) is unchanged at the cutoff.
+can pair, and the forecast whose P(over) is calibrated (the newest production row) is unchanged at the cutoff by write-on-change, given the model was stamped by that run and the player was not OUT; a key the covering run did not emit (threshold or roster paths, export_pairing_2026-11-10 M1) is not detected. The per-run coverage record (`(run_id, game_id, model, target, player_id)` in `nba.daily`) is the proper fix; separate task, live path, Devin's go.
 
 Stated choices (made before the rebuild):
 1. **AVG primary rows** take the cutoff of their production counterpart's run (`lines_run_id`), i.e. the quotes the
    card already shows under 5fc1a360 ("an AVG primary card shows the production run's quotes, so it shows the extended
    prices too"). An AVG-only run (no production row in that run) keeps `lines_through = made_at` as before.
 2. **Non-primary, non-latest AVG rows that share a production run** follow that run's cutoff too (they read the same
-   key). On 11-30 this touched 23 `book_main_line` and 121 `rung_cal` values, all display-only on rows the app does not
+   key). On 11-30 these rows carry 180 `book_main_line` values (23 changed + 157 gained) and 275 `rung_cal` values (121 changed + 154 gained; adversary m5 corrected the builder's 23 / 121, which counted changed values only), all display-only on rows the app does not
    show as primary; the calibrated value on them is computed from the latest production row, unchanged at the cutoff.
-   Keeping them on the old cutoff would need the second pairing back (the B2 overwrite), so it was not done. Adversary:
-   say if these rows should be nulled instead.
+   Keeping them on the old cutoff would need the second pairing back (the B2 overwrite), so it was not done. Devin decided
+   2026-11-30: keep them as is.
 3. Comparators kept as they were (`<` vs `<=`), so a row whose cutoff did not move gets exactly its old value.
 
 ### `_read_lines` and the GAME_SCRIPTS_FORWARD pin
@@ -55,7 +55,7 @@ proposed family-S pin list: `nba/export/line_cal_fields.py` `307af69b -> 67d1bf7
 `0d318c83 -> 704a024f`. GAME_SCRIPTS_FORWARD is not frozen (no `prereg(GAME_SCRIPTS_FORWARD)` commit; DECISIONS
 2026-11-10 16:29 "freeze waits"), so no frozen rule is changed. But this IS the section 3a change that "redefines the S
 legs" (11-30 game scripts: main lines 225 -> 302, priced picks 147 -> 141): per that review it must land before the
-freeze or wait until after the look. Decision for the main session / Devin.
+freeze or wait until after the look. Devin decided 2026-11-30: 4a lands before GAME_SCRIPTS_FORWARD freezes.
 
 ## Frozen consumers checked
 
@@ -70,8 +70,8 @@ freeze or wait until after the look. Decision for the main session / Devin.
 | ALT_RUNG_CAL, TAIL_LEG_CAL, PARLAY_JOINT_CAL, COMBO_LINE_CAL (DRAFT, not frozen) | historical seasons only; not the export | n/a |
 | GAME_SCRIPTS_FORWARD (DRAFT, not frozen) | Would pin `_read_lines`, `line_cal_fields.py`, `rung_cal_fields.py` | changes S legs; see above |
 
-Test `test_frozen_scorers_do_not_import_the_export` imports the four frozen scorers/gates in a clean interpreter and
-asserts no `nba.export` module is loaded.
+Test `test_frozen_scorers_do_not_import_the_export` imports the frozen scorers/gates and the replay entrypoints (11 modules, adversary m1) in a clean
+interpreter and asserts no `nba.export` module is loaded.
 
 ## Rebuild of the 11-30 export (scratch copies, read-only)
 
@@ -102,7 +102,7 @@ Jabari's row is paired through 20:20:12Z (the newest covering run), tip 00:30Z. 
 Row-level diff (43,590 rows joined on run, model, version, game, player, stat, made_at): **0 values lost**; gained
 `book_main_line` 5,342, `rung_cal` 5,311, `line_cal` 7,341; changed values all have a newer `price_at` (rung 539 new
 main line / 1,802 same line; line_cal 1,164 new main line / 3,570 same line, all 3,570 with identical `p_over_cal`).
-Every changed `book_main_line`/`rung_cal` row is a latest row except the 23 / 121 non-primary AVG rows of choice 2.
+Every changed `book_main_line`/`rung_cal` row is a latest row except non-primary AVG rows of choice 2 (180 / 275 values including gained ones).
 Known-at audit on the after export (24,714 `price_at` values): 0 at or after tip, 0 `rung_cal` at or after its key's
 `paired_through`, 0 `line_cal` after the newest production row's `paired_through`, 0 extended on a non-latest
 production row; every key has exactly one `paired_through`.
@@ -131,7 +131,7 @@ commands are in the hand-back.
 
 ## Not done
 
-- Not committed (the main session commits the listed paths). Not merged. No adversary review yet.
+- Committed by the main session as a88b4142; adversary WOUNDED, no blocker (`cal_pairing_adversary_2026-11-30.md`); M1, m1, m2, m5 applied. Not merged.
 - The parlay panel (`top_source`) still cuts at `prod.made_at`, so the card can now show a DraftKings line the panel
   lacks (contract non-parity (a) amended). Not aligned here.
 - GAME_SCRIPTS_FORWARD freeze ordering (above) is Devin's call.
