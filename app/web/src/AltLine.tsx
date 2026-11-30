@@ -65,7 +65,7 @@ export function AltLine(props: { gameId: string; playerId: number; player: strin
     : res !== null && res.line === line
       ? { over: res.p_over, under: res.p_under, push: res.p_push, extra: res.extrapolated, src: res.p_source }
       : null;
-  const pn = p !== null && p.over !== null && p.under !== null ? { over: p.over, under: p.under, push: p.push ?? 0, extra: p.extra, src: p.src } : null;
+  const pn = p !== null && p.src !== "model" && p.over !== null && p.under !== null ? { over: p.over, under: p.under, push: p.push ?? 0, extra: p.extra, src: p.src } : null;
   const step = (d: number): void => {
     setLine((l) => Math.min(max, Math.max(min, l + d)));
   };
@@ -113,7 +113,7 @@ export function AltLine(props: { gameId: string; playerId: number; player: strin
         {p !== null && pn === null ? (
           <div class="alt-result" aria-live="polite">
             <p class="lead">
-              <b>No calibrated number at this line.</b>
+              <b>No checked chance at this line yet.</b>
             </p>
             <p class="small muted">
               This prop has a calibrated chance at its listed lines. A model-only chance at another line is on a different

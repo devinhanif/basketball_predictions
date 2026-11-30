@@ -114,7 +114,7 @@ function Round(props: { card: GuessCard; index: number; total: number; onDone: (
             {rev.minutes !== null ? ` in ${num(rev.minutes, 0)} minutes` : ""}: <b>{rev.went_over ? "over" : "under"}</b>.{" "}
             <span class={done.you_right ? "gs-right" : "gs-wrong"}>{done.you_right ? "You were right." : "You were wrong."}</span>
           </p>
-          {rev.model_p_over !== null && rev.model_p_source !== null ? (
+          {rev.model_p_over !== null && rev.model_p_source !== null && rev.model_p_source !== "model" ? (
             <p class="num">
               The model gave the over <b>{pct(rev.model_p_over)}</b> <CalTag source={rev.model_p_source} />.
             </p>

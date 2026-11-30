@@ -2,7 +2,7 @@
 // night from the same copula and marginals as the number above (combo/nights.ts). Hard switches, 400 ms a frame, Pause / Step / Restart,
 // stops at 20; no sound, no celebration: a hit night is a check mark and nothing louder. With prefers-reduced-motion it is a static grid
 // of the 20 nights. The exact joint chance stays on the screen the whole time.
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { pct } from "../format";
 import { useMode } from "../prefs";
 import { evaluateCombo } from "./engine";
@@ -103,6 +103,28 @@ export function PlayNights(props: {
   }, [key, props.pJoint, blocked, seed]);
   const [st, setSt] = useState<PlayState>({ shown: 0, playing: false });
   const [open, setOpen] = useState(props.startOpen ?? false);
+  const box = useRef<HTMLElement>(null);
+  const wasOpen = useRef(props.startOpen ?? false);
+  // opening the panel replaces the button that was pressed: focus goes into the panel (the Pause button, or the panel itself when it is a
+  // static grid), never to the page body
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      const b = box.current;
+      (b?.querySelector<HTMLButtonElement>("[data-pn=toggle]") ?? b)?.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
+  // Escape pauses from anywhere while the nights are playing, not only when focus is inside the panel
+  useEffect(() => {
+    if (!st.playing) return;
+    const on = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") dispatch("pause");
+    };
+    document.addEventListener("keydown", on);
+    return () => {
+      document.removeEventListener("keydown", on);
+    };
+  }, [st.playing]);
   const dispatch = (a: PlayAction): void => {
     setSt((s) => playReducer(s, a));
   };
@@ -159,6 +181,8 @@ export function PlayNights(props: {
   return (
     <section
       class="pn"
+      ref={box}
+      tabIndex={-1}
       aria-label="Play 20 nights"
       onKeyDown={(e) => {
         if (reduced) return;
@@ -169,7 +193,7 @@ export function PlayNights(props: {
         } else if (e.key === " " && !onButton) {
           e.preventDefault();
           dispatch("toggle");
-        } else if (e.key === "Escape") dispatch("pause");
+        }
       }}
     >
       <h4 class="pn-h">{reduced ? "20 made-up nights" : "Play 20 nights"}</h4>
@@ -207,6 +231,7 @@ export function PlayNights(props: {
             <button
               type="button"
               class="btn pn-btn"
+              data-pn="toggle"
               aria-keyshortcuts="Space"
               onClick={() => {
                 dispatch("toggle");

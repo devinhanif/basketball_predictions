@@ -53,10 +53,12 @@ export function ResultBlock(props: { r: ComboResult; sameGame: boolean }) {
   const { r } = props;
   const analyst = useMode() === "analyst";
   const ent = r.n_entities;
+  // Simple: whole percents and plain words; Analyst keeps one decimal and the factor
+  const pp = (x: number): string => pc(x, analyst ? 1 : 0);
   return (
     <div class="cb-result">
       <p class="cb-big num">
-        {pc(r.p_joint)}
+        {pp(r.p_joint)}
         {analyst && r.method === "qmc" && r.range_2se !== null ? (
           <span class="cb-pm small muted"> simulation error {"\u00b1"}{pc(2 * r.se, 2)} (2 se; the simulation's own wobble, not the uncertainty of the chance)</span>
         ) : null}
@@ -66,10 +68,18 @@ export function ResultBlock(props: { r: ComboResult; sameGame: boolean }) {
         {r.lift !== null && ent > 1 ? (
           <>
             {" "}
-            If the legs were unrelated it would be <span class="num">{pc(r.p_independent)}</span>
+            If the legs were unrelated it would be <span class="num">{pp(r.p_independent)}</span>
             {props.sameGame ? (
               <>
-                , so they move together by a factor of <span class="num">{r.lift.toFixed(2)}</span>.
+                {analyst ? (
+                  <>
+                    , so they move together by a factor of <span class="num">{r.lift.toFixed(2)}</span>.
+                  </>
+                ) : (
+                  <>
+                    {r.lift >= 1.05 ? ", so they tend to hit together." : r.lift <= 0.95 ? ", so they tend to pull against each other." : ", so they barely move together."}
+                  </>
+                )}
               </>
             ) : (
               <>
@@ -87,8 +97,8 @@ export function ResultBlock(props: { r: ComboResult; sameGame: boolean }) {
           </>
         ) : (
           <>
-            Chance everyone plays: <span class="num">{pc(r.p_all_play)}</span>. Counting a player who does not play as a miss, the chance
-            all legs hit is <span class="num">{pc(r.p_joint_incl_dnp ?? 0)}</span>.
+            Chance everyone plays: <span class="num">{pp(r.p_all_play)}</span>. Counting a player who does not play as a miss, the chance
+            all legs hit is <span class="num">{pp(r.p_joint_incl_dnp ?? 0)}</span>.
           </>
         )}
       </p>

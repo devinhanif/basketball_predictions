@@ -50,7 +50,7 @@ export const SCREEN_ITEMS: SearchItem[] = [
   { kind: "screen", label: "Hedge Finder", sub: "Position lab: what a paper position pays in every outcome", href: topHref("hedge"), words: "position lab scenario", marketOnly: true },
   { kind: "screen", label: "Model History", sub: "Closing-line value, record, calibration, ledger", href: topHref("history"), words: "clv ledger record", marketOnly: true },
   { kind: "screen", label: "Combo mode", sub: "If the game goes like this: which lines get more or less likely, and how lines move together", href: topHref("combo"), words: "combo script blowout shootout grind parlay legs joint" },
-  { kind: "screen", label: "Slip check", sub: "Do these legs hold together? Lines that move together, and your own build (no prices)", href: topHref("slip"), words: "slip parlay legs together build joint" },
+  { kind: "screen", label: "Slip check", sub: "Do these legs hold together? Lines that move together, and your own build (chances only)", href: topHref("slip"), words: "slip parlay legs together build joint" },
   { kind: "screen", label: "Alerts", sub: "Notification center", href: topHref("alerts"), words: "notifications bell" },
   { kind: "screen", label: "Swipe", sub: "Over or under, graded after", href: topHref("swipe") },
   { kind: "screen", label: "My picks", sub: "Your paper picks and your friends'", href: topHref("picks") },

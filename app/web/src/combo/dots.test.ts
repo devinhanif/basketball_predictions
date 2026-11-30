@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { dotColumns } from "./DotPlot";
 import { bandsFromQ, dotCaption, N_DOTS, qAt, rawDotplot, TAUS } from "./dots";
 import { bandLines, whyLine } from "../info";
 
@@ -39,6 +40,45 @@ describe("the 20-dot plot takes its shape from the stored quantiles and its colo
     expect(rawDotplot(Q, 22.5, Number.NaN)).toBeNull();
     expect(rawDotplot(undefined, 22.5, 0.5)).toBeNull();
     expect(rawDotplot(Q.slice(0, 5), 22.5, 0.5)).toBeNull();
+  });
+  it("by value: filled dots are exactly those past the line, none on the wrong side, no column holds both sides (every line, every chance)", () => {
+    let checked = 0;
+    let nudged = 0;
+    for (const line of [14.5, 18.5, 20.5, 22.5, 23.5, 24.5, 27.5, 30.5]) {
+      for (let p = 0.02; p < 0.99; p += 0.01) {
+        const plot = rawDotplot(Q, line, p);
+        if (plot === null) continue;
+        checked += 1;
+        if (plot.nudged) nudged += 1;
+        const past = plot.dots.filter((d) => d > line).length;
+        expect(past).toBe(plot.over); // value count equals the caption count equals round(20 x chance)
+        expect(plot.over).toBe(Math.round(N_DOTS * p));
+        // positional fill (the top `over` dots) lands on exactly the dots past the line
+        plot.dots.forEach((d, i) => { expect(i >= N_DOTS - plot.over).toBe(d > line); });
+        expect([...plot.dots].sort((a, b) => a - b)).toEqual(plot.dots);
+        const { col } = dotColumns(plot.dots, line);
+        const leftCols = new Set(col.filter((_, i) => (plot.dots[i] ?? 0) <= line));
+        const rightCols = new Set(col.filter((_, i) => (plot.dots[i] ?? 0) > line));
+        for (const c of leftCols) expect(rightCols.has(c)).toBe(false);
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+    expect(nudged).toBeGreaterThan(0);
+  });
+  it("a nudge moves only the boundary dot next to the line", () => {
+    const first = rawDotplot(Q, 22.5, 0.5);
+    if (first === null) throw new Error("expected a plot");
+    const exact = rawDotplot(Q, 22.5, first.rawOver / N_DOTS); // the chance equal to the raw count: nothing to nudge
+    if (exact === null) throw new Error("expected a plot");
+    expect(exact.nudged).toBe(false);
+    const p = (exact.rawOver + 1) / N_DOTS; // one more than the raw count
+    const n = rawDotplot(Q, 22.5, p);
+    expect(n?.nudged).toBe(true);
+    const changed = (n?.dots ?? []).filter((d, i) => d !== exact.dots[i]);
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toBe(23);
+    const m = rawDotplot(Q, 22.5, (exact.rawOver - 1) / N_DOTS);
+    expect((m?.dots ?? []).filter((d, i) => d !== exact.dots[i])).toEqual([22]);
   });
   it("the caption counts the nights and names the line", () => {
     const plot = rawDotplot(Q, 22.5, 0.49);

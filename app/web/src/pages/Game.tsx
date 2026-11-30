@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { AddToSlipSlot } from "../BetSlots";
 import { byInterest, keyPropOf, PropLineRow } from "../PropLine";
 import { api } from "../api";
 import { Explain, ModelNote, TeamTag, View, WinBars, WinLegend } from "../components";
@@ -160,7 +161,7 @@ function Body({ g }: { g: GameDetail }) {
           ) : (
             <ul class="pl-list plain">
               {rowsOf.map((r) => (
-                <PropLineRow key={r.player_id} gameId={g.game_id} p={r} team={team.abbr} market={lens === "market"} />
+                <PropLineRow key={r.player_id} gameId={g.game_id} p={r} team={team.abbr} market={lens === "market"} slot={<AddToSlipSlot gameId={g.game_id} playerId={r.player_id} stat={r.stat} side={null} line={r.line} from="game" />} />
               ))}
             </ul>
           )}

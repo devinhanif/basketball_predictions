@@ -2,18 +2,21 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { ALT_LABEL, NO_CHECKED, nPlus, rungMap } from "../altLines";
 import { api } from "../api";
+import { useMode } from "../prefs";
 import type { GameDetail, Stat } from "../types";
 import { Card } from "../ui";
 import { CLOSED_SENTENCE, Face, Faces, HowToRead, teamName, OUT_OF_RANGE_NOTE, ResultBlock, legKey, legWords, matchup, pc, type Ctx } from "./Bits";
 import { PlayNights } from "./PlayNights";
+import { withBookLines } from "./bookLines";
 import { evaluateCombo, intervalProb, lineToBounds, statEntries } from "./engine";
 import { SCRIPT_TITLE, STAT_NAME, hasTipped, offerableLines, postedLineCount, scriptGeneric } from "./script";
-import { SCRIPTS, type ComboGame, type PlayerLeg, type ScriptName, type StatGrid } from "./types";
+import { SCRIPTS, type ComboGame, type ComboStat, type PlayerLeg, type ScriptName, type StatGrid } from "./types";
 
 const MAX_LEGS = 8;
 
 export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
   const { ctx } = props;
+  const analyst = useMode() === "analyst";
   const open = useMemo(() => ctx.payload.games.filter((g) => !hasTipped(g, ctx.clock)), [ctx]);
   const closed = ctx.payload.games.length - open.length;
   const [gid, setGid] = useState(
@@ -37,29 +40,29 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
       live = false;
     };
   }, [gameId]);
-  /** The checked chances of one player-stat below the book's line, only when the page's line is the combo file's main line. */
-  const rungOf = (playerId: number, st: string, grid: StatGrid): Map<number, number> => {
-    if (detail === null || detail.gid !== gameId || grid.main_line === null) return new Map<number, number>();
+  // One line everywhere: the posted line offered here is the book's (the game page's), not the combo file's own main line.
+  const pgame = useMemo(() => (game !== undefined && detail !== null && detail.gid === gameId ? withBookLines(game, detail.g, ctx.payload.shared) : game), [game, detail, gameId, ctx.payload.shared]);
+  /** The checked chances of one player-stat, only when rung_cal is anchored to the combo file's main line (the DraftKings main both share). */
+  const rungOf = (playerId: number, st: string): Map<number, number> => {
+    const orig = game?.players.find((x) => x.player_id === playerId)?.stats[st as ComboStat];
+    if (detail === null || detail.gid !== gameId || orig === undefined || orig.main_line === null) return new Map<number, number>();
     const pr = detail.g.players.find((x) => x.player_id === playerId)?.props[st as Stat];
-    // the checked chances are anchored to the book's main line (rung_cal.main_line); they apply here only when it is the combo file's main line
-    return pr?.rung_cal && Math.abs(pr.rung_cal.main_line - grid.main_line) < 1e-9 ? rungMap(pr) : new Map<number, number>();
+    return pr?.rung_cal && Math.abs(pr.rung_cal.main_line - orig.main_line) < 1e-9 ? rungMap(pr) : new Map<number, number>();
   };
-  const offered = (playerId: number, st: string, grid: StatGrid): boolean => offerableLines(grid).length > 0 || [...rungOf(playerId, st, grid).keys()].some((l) => l !== grid.main_line);
-  const withLines = (game?.players ?? []).filter((p) => statEntries(p).some(([st, g]) => offered(p.player_id, st, g)));
+  const offered = (playerId: number, st: string, grid: StatGrid): boolean => offerableLines(grid).length > 0 || [...rungOf(playerId, st).keys()].some((l) => l !== grid.main_line);
+  const withLines = (pgame?.players ?? []).filter((p) => statEntries(p).some(([st, g]) => offered(p.player_id, st, g)));
   const player = withLines.find((p) => p.player_id === pid) ?? withLines[0];
   const stats = player === undefined ? [] : statEntries(player).filter(([st, g]) => offered(player.player_id, st, g));
   const [stat, setStat] = useState("pts");
   const entry = stats.find((s) => s[0] === stat) ?? stats[0];
-  const rung = useMemo(() => (entry === undefined || player === undefined ? new Map<number, number>() : rungOf(player.player_id, entry[0], entry[1])), [entry, player, detail, gameId]);
+  const rung = useMemo(() => (entry === undefined || player === undefined ? new Map<number, number>() : rungOf(player.player_id, entry[0])), [entry, player, detail, gameId]);
   const posted = useMemo(() => (entry === undefined ? [] : offerableLines(entry[1])), [entry]);
-  // Every line the picker offers: the posted line (the combo grid), checked lines below it (rung_cal), and two above it that say "no checked chance".
+  // Every line the picker offers: the book's posted line, checked lines around it (rung_cal), and two above that say "no checked chance".
   const options = useMemo(() => {
     const main = entry?.[1].main_line ?? null;
     const out: { line: number; kind: "posted" | "alt" | "none" }[] = posted.map((l) => ({ line: l, kind: "posted" as const }));
-    if (main !== null) {
-      for (const l of rung.keys()) if (Math.abs(l - main) > 1e-9) out.push({ line: l, kind: "alt" });
-      if (rung.size > 0) for (const d of [1, 2]) out.push({ line: Math.max(main, ...rung.keys()) + d, kind: "none" });
-    }
+    for (const l of rung.keys()) if (main === null || Math.abs(l - main) > 1e-9) out.push({ line: l, kind: "alt" });
+    if (rung.size > 0) for (const d of [1, 2]) out.push({ line: Math.max(main ?? 0, ...rung.keys()) + d, kind: "none" });
     return out.sort((a, b) => a.line - b.line);
   }, [entry, posted, rung]);
   const lines = options.map((o) => o.line);
@@ -185,7 +188,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
         <p class="small">
           {preview !== null && line !== undefined ? (
             <>
-              This leg alone: <b class="num">{pc(preview)}</b> ({kind === "alt" ? "calibrated using the book's main line" : "calibrated"}).{" "}
+              This leg alone: <b class="num">{pc(preview, analyst ? 1 : 0)}</b> ({kind === "alt" ? "calibrated using the book's main line" : "calibrated"}).{" "}
             </>
           ) : null}
           <button type="button" class="btn small" onClick={add} disabled={legs.length >= MAX_LEGS || line === undefined || blocked !== null} aria-describedby={blocked === null ? undefined : "cb-blocked"}>

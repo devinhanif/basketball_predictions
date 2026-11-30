@@ -189,7 +189,14 @@ const STRUCTURE = `(() => {
   const els = [...document.querySelectorAll(SEL)].filter(shown);
   const small = [];
   for (const el of els) {
-    const r = el.getBoundingClientRect();
+    let r = el.getBoundingClientRect();
+    // a stretched link (an absolutely positioned ::after that covers its positioned ancestor, e.g. .pl-name) is as big as that ancestor
+    const af = getComputedStyle(el, '::after');
+    if (af.content !== 'none' && af.position === 'absolute' && parseFloat(af.top) === 0 && parseFloat(af.left) === 0 && parseFloat(af.right) === 0 && parseFloat(af.bottom) === 0) {
+      let box = el.parentElement;
+      while (box && getComputedStyle(box).position === 'static') box = box.parentElement;
+      if (box) r = box.getBoundingClientRect();
+    }
     if (r.width >= 43.5 && r.height >= 43.5) continue;
     if (ALLOW.some((s) => el.matches(s))) continue;
     if (inlineInSentence(el)) continue;

@@ -23,9 +23,11 @@ import { TodaysPicks } from "../TodaysPicks";
 import { pickHero } from "../discover";
 import { Court, DeskTiles, Discipline, Hero, Insight, Radar, useRadar } from "./DiscoverParts";
 import { topMoversAt, type BookLines } from "../combo/playerCard";
+import { scriptPrior } from "../combo/engine";
 import { scriptSampleRange } from "../combo/script";
 import { SectionHead } from "../ui";
 import { instantMs } from "../time";
+import { hasChecked } from "../altLines";
 
 /** The live state of one game, when the live feed has it: a word and the clock, never a score (the score would sit next to chances). */
 function StateChip({ live }: { live: LiveGameSummary | null }) {
@@ -261,7 +263,7 @@ function WorthALook({ combo, slate }: { combo: LoadState<ComboResultState>; slat
         const out: BookLines = {};
         for (const st of ["pts", "reb", "ast", "fg3m"] as const) {
           const x = pv(g, p)?.props[st];
-          if (x !== undefined && x.line_source === "posted") out[st] = { line: x.line, shownP: x.model_p_over };
+          if (x !== undefined && hasChecked(x)) out[st] = { line: x.line, shownP: x.model_p_over };
         }
         return out;
       },
@@ -274,6 +276,10 @@ function WorthALook({ combo, slate }: { combo: LoadState<ComboResultState>; slat
   return (
     <section class="worth" aria-labelledby="worth-h">
       <SectionHead id="worth-h" title="Worth a look" sub={all ? "If a game goes a certain way, these chances move the most." : `Players averaging over ${MOVER_MIN_MINUTES.toString()} minutes. If a game goes a certain way, these chances move the most.`} />
+      <EarlyNote
+        analyst={analyst}
+        rests={sample ? `each shift fitted on ${sample[0].toLocaleString("en-US")}\u2013${sample[1].toLocaleString("en-US")} player-games` : null}
+      />
       {movers.length === 0 ? (
         <p class="small muted">No mover clears the bar tonight.</p>
       ) : (
@@ -282,7 +288,7 @@ function WorthALook({ combo, slate }: { combo: LoadState<ComboResultState>; slat
             <li key={m.player.player_id}>
               <a class="worth-item" href={playerHref(m.game.game_id, m.player.player_id, { stat: m.stat, side: m.side, script: m.script })}>
                 <Avatar name={m.player.name} team={abbr(m.player.team, "")} playerId={m.player.player_id} size="md" remote />
-                <span class="worth-text">{moverText(m)}</span>
+                <span class="worth-text">{moverText(m, scriptPrior(m.script, m.game, env.combo.shared))}</span>
                 <span class="worth-change num">{analyst ? changePct(m.change) : ""}</span>
               </a>
             </li>
@@ -292,10 +298,6 @@ function WorthALook({ combo, slate }: { combo: LoadState<ComboResultState>; slat
       <button type="button" class="btn small worth-toggle" aria-pressed={all} onClick={() => { setAll(!all); }}>
         {all ? `Only players over ${MOVER_MIN_MINUTES.toString()} min` : "Show all movers"}
       </button>
-      <EarlyNote
-        analyst={analyst}
-        rests={sample ? `each shift fitted on ${sample[0].toLocaleString("en-US")}\u2013${sample[1].toLocaleString("en-US")} player-games` : null}
-      />
     </section>
   );
 }

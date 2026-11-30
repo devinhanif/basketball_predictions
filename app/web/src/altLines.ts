@@ -74,6 +74,9 @@ export const ALT_WHY: Record<AltWhy, string> = {
   outside_support: "This line is outside the lines the check was built on for this stat.",
 };
 
+/** Whether the prop's own (book) line has a CHECKED chance: line_cal or rung_cal. A model-only number is never shown as a chance (Devin, 2026-11-30). */
+export const hasChecked = (p: Pick<AltSubject, "line_source" | "model_p_source">): boolean => p.line_source === "posted" && (p.model_p_source === "line_cal" || p.model_p_source === "rung_cal");
+
 export const isHalf = (line: number): boolean => Math.abs(line - Math.floor(line) - 0.5) < 1e-9;
 
 /** "15+" for over 14.5: at least this many. Only for x.5 lines. */
@@ -89,7 +92,7 @@ export function nPlusText(line: number, stat: Stat): string {
   return `${nPlus(line).toString()}+ ${STAT_WORD[stat]}`;
 }
 
-/** The rung entries of a prop, only when the file is for the same book line the prop shows (else none: no guessing across lines). */
+/** The rung entries of a prop: checked chances at their own lines, only for a posted half-line prop and only inside the map's fit range (rc.main_line is the file's own centre for that range; no guessing outside it). */
 export function rungMap(p: AltSubject): Map<number, number> {
   const m = new Map<number, number>();
   const rc = p.rung_cal;

@@ -1,10 +1,12 @@
-import { useMemo, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, type Loaded } from "../api";
 import { View } from "../components";
 import { longDate, tipTime } from "../format";
 import { useLens, useMode } from "../prefs";
 import { StateBlock, Tabs, TabPanel, PageHead, Card } from "../ui";
 import { useLoad } from "../useLoad";
+import { useServerClock } from "../useServerClock";
 import { Door, DoorGroup } from "../Doors";
 import { JOBS } from "../jobs";
 import { propsHref, topHref } from "../router";
@@ -15,7 +17,9 @@ import { LiftTab } from "../combo/ComboLift";
 import { ScriptTab, type Sub } from "../combo/ComboScript";
 import { TargetTab } from "../combo/ComboTarget";
 import { SEPARATE_HISTORY, hasTipped, postedLineCount } from "../combo/script";
-import type { ComboGame } from "../combo/types";
+import { withBookLines } from "../combo/bookLines";
+import type { ComboGame, ComboShared } from "../combo/types";
+import type { GameDetail } from "../types";
 
 type TabKey = "script" | "lift" | "target" | "build";
 
@@ -66,6 +70,38 @@ async function loadNight(date: string | null): Promise<Loaded<Night>> {
   return { data: { date: d, state: combo.data, teams }, fromCache: combo.fromCache };
 }
 
+/**
+ * One line everywhere: the screens below read the BOOK's posted line (the game page's), not the combo file's own main line
+ * (combo/bookLines.ts). Shown once the game page has loaded; if it cannot be loaded, the combo file's own line is used and the note says so.
+ */
+function WithBook(props: { game: ComboGame; shared: ComboShared; children: (g: ComboGame) => ComponentChildren }) {
+  const { game } = props;
+  const [got, setGot] = useState<{ gid: string; detail: GameDetail | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.game(game.game_id).then(
+      (r) => {
+        if (live) setGot({ gid: game.game_id, detail: r.data });
+      },
+      () => {
+        if (live) setGot({ gid: game.game_id, detail: null });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [game.game_id]);
+  const ready = got !== null && got.gid === game.game_id;
+  const g = useMemo(() => (ready && got.detail !== null ? withBookLines(game, got.detail, props.shared) : game), [game, got, ready, props.shared]);
+  if (!ready) return <p class="small muted" role="status">Loading the book's lines...</p>;
+  return (
+    <>
+      {got.detail === null ? <p class="small muted" role="note">The book's lines could not be loaded, so this screen uses the combo file's own main lines, which can differ from the lines on the Props screen.</p> : null}
+      {props.children(g)}
+    </>
+  );
+}
+
 function Body(props: { night: Night; view: ComboView }) {
   const { night, view } = props;
   const [gid, setGid] = useState<string | null>(null);
@@ -74,9 +110,11 @@ function Body(props: { night: Night; view: ComboView }) {
   const [sub, setSub] = useState<Sub>("model");
   const st = night.state;
   const env = st?.kind === "ok" ? st.data : null;
+  // the clock keeps moving (re-read every 30 s): a slip left open past tip closes that game
+  const clockNow = useServerClock(env?.clock_utc);
   const ctx: Ctx | null = useMemo(
-    () => (env === null ? null : { payload: env.combo, clock: env.clock_utc, teams: night.teams }),
-    [env, night.teams],
+    () => (env === null ? null : { payload: env.combo, clock: clockNow ?? env.clock_utc, teams: night.teams }),
+    [env, night.teams, clockNow],
   );
   if (night.date === null || st === null) {
     return (
@@ -161,11 +199,17 @@ function Body(props: { night: Night; view: ComboView }) {
             <p role="note">{noLinesSentence(matchup(ctx, game))}</p>
           </Card>
         ) : tab === "script" ? (
-          <ScriptTab ctx={ctx} game={game} sub={sub} key={game.game_id} />
+          <WithBook game={game} shared={ctx.payload.shared} key={game.game_id}>
+            {(g) => <ScriptTab ctx={ctx} game={g} sub={sub} />}
+          </WithBook>
         ) : tab === "lift" ? (
-          <LiftTab ctx={ctx} game={game} key={game.game_id} />
+          <WithBook game={game} shared={ctx.payload.shared} key={game.game_id}>
+            {(g) => <LiftTab ctx={ctx} game={g} />}
+          </WithBook>
         ) : (
-          <TargetTab ctx={ctx} game={game} key={game.game_id} />
+          <WithBook game={game} shared={ctx.payload.shared} key={game.game_id}>
+            {(g) => <TargetTab ctx={ctx} game={g} />}
+          </WithBook>
         )}
       </TabPanel>
     </div>

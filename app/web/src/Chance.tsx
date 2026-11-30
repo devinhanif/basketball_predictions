@@ -54,6 +54,7 @@ export function RangeBody(props: RangeBodyProps) {
         </span>
       ) : null}
       {props.dots ? <span class="pop-line">{dotCaption(props.dots.plot, props.dots.side)}.</span> : null}
+      {props.dots?.plot.nudged ? <span class="pop-line small muted">One dot next to the line is moved across it so the picture matches the chance; no other dot changes.</span> : null}
       {d ? (
         bandLines(d).map((l, i) => (
           <span class="pop-line pop-band" key={l.label}>

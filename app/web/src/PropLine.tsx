@@ -2,7 +2,8 @@
 //   with a line:     "Points over 22.5 · 49%"   (the 49% is a button: tap for the usual range; the thin "i" says which model, when and how sure)
 //   without a line:  "31 pts · half his nights 26–37"
 // The whole row opens the player card (a stretched link; the buttons sit above it). Sorted by distance from 50%, most interesting first.
-import { previewText } from "./altLines";
+import { hasChecked, previewText } from "./altLines";
+import type { ComponentChildren } from "preact";
 import { Avatar } from "./Avatar";
 import { ChanceTap, InfoTap } from "./Chance";
 import { CalTag } from "./components";
@@ -15,7 +16,7 @@ import { STAT_LABEL, STAT_SHORT, STATS, type KeyProp, type PlayerView } from "./
 
 /** Most interesting first: a chance furthest from 50% leads; rows without a line follow, biggest forecast first. */
 export function byInterest(rows: readonly KeyProp[]): KeyProp[] {
-  const dist = (p: KeyProp): number => (p.line_source === "reference" ? -1 : Math.abs(p.model_p_over - 0.5));
+  const dist = (p: KeyProp): number => (!hasChecked(p) ? -1 : Math.abs(p.model_p_over - 0.5));
   return [...rows].sort((a, b) => dist(b) - dist(a) || b.q50 - a.q50);
 }
 
@@ -44,10 +45,12 @@ function AltHint(props: { p: KeyProp }) {
   );
 }
 
-export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; size?: "sm" | "md"; market?: boolean }) {
+export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; size?: "sm" | "md"; market?: boolean; slot?: ComponentChildren }) {
   const { p } = props;
   const analyst = useMode() === "analyst";
   const reference = p.line_source === "reference";
+  // No checked chance (no line_cal at this line): the line and the labelled middle half only, never the model's raw number
+  const unchecked = !reference && !hasChecked(p);
   const href = playerHref(props.gameId, p.player_id, { stat: p.stat });
   const what = `${p.name}, ${STAT_LABEL[p.stat]} over ${lineText(p.line)}`;
   return (
@@ -60,6 +63,11 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
         <span class="pl-say num">
           {reference ? (
             propLineText(p)
+          ) : unchecked ? (
+            <>
+              {propLineText(p)} {"\u00b7"} <span class="pl-none">No checked chance at this line yet</span>{" "}
+              <span class="muted small">{usuallyText(p.q25, p.q75, STAT_SHORT[p.stat]) ?? ""}</span>
+            </>
           ) : (
             <>
               {propLineText(p)} {"·"}{" "}
@@ -85,7 +93,8 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
               {props.market && p.market_p_over !== null ? <span class="muted small"> book {pct(p.market_p_over)}</span> : null}
             </>
           )}
-          {reference ? null : <AltHint p={p} />}
+          {reference || unchecked ? null : <AltHint p={p} />}
+          {props.slot === undefined ? null : <span class="pl-slot">{props.slot}</span>}
           {analyst && !reference ? <span class="pl-q muted small"> q25 {num(p.q25, 0)} · q50 {num(p.q50, 0)} · q75 {num(p.q75, 0)}</span> : null}
         </span>
       </span>

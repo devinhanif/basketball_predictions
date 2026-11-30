@@ -154,7 +154,7 @@ export function ParlayPage(props: { date: string | null }) {
       />
       <DoorGroup label="Go to another screen">
         <Door to="slip" href={JOBS.slip.href}>
-          do these legs hold together? (no prices)
+          do these legs hold together? (chances only)
         </Door>
         <Door to="props" href={propsHref()}>
           pick the lines for a slip

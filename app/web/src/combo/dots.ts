@@ -20,6 +20,8 @@ export interface Dotplot {
   /** dots the raw distribution puts past the line (within one of `over`, else there is no plot) */
   rawOver: number;
   maxStack: number;
+  /** a dot next to the line was moved across it so the picture equals the chance shown (the raw count was one dot off) */
+  nudged: boolean;
 }
 
 /** The value at probability u from a stored quantile grid: linear between neighbours, flat past the ends. */
@@ -50,9 +52,20 @@ export function rawDotplot(q: readonly number[] | null | undefined, line: number
   const rawOver = dots.filter((d) => d > line).length;
   const over = Math.round(N_DOTS * shownP);
   if (Math.abs(rawOver - over) > 1) return null;
+  // One dot off: move the single boundary dot next to the line across it (to floor(line), the last whole number at or under the line, or to
+  // floor(line) + 1, the first past it). The list stays sorted, so the filled dots are exactly those past the line, by value.
+  const edge = Math.floor(line);
+  let nudged = false;
+  if (rawOver > over) {
+    dots[N_DOTS - rawOver] = edge;
+    nudged = true;
+  } else if (rawOver < over) {
+    dots[N_DOTS - rawOver - 1] = edge + 1;
+    nudged = true;
+  }
   const counts = new Map<number, number>();
   for (const d of dots) counts.set(d, (counts.get(d) ?? 0) + 1);
-  return { dots, line, over, rawOver, maxStack: Math.max(...counts.values()) };
+  return { dots, line, over, rawOver, maxStack: Math.max(...counts.values()), nudged };
 }
 
 export interface Bands {

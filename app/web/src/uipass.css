@@ -649,10 +649,16 @@ html[data-mode="simple"] .mb-end b {
   width: 100%;
 }
 .dot-axis {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  display: block;
+  height: 1.4em;
   color: var(--muted);
   font-size: var(--fs-xs);
+}
+.dot-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
 }
 .dotplot .dot {
   fill: none;
@@ -1048,5 +1054,37 @@ a.pop-chip:hover {
 @media (min-width: 700px) {
   .pn-grid {
     grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+/* ---- 44 px targets on the combo screens (adversary m9) and the game page's betting-only slot ---- */
+.cb-page [role="tab"],
+.cb-page .seg-btn,
+.cb-page select,
+.cb-page .btn {
+  min-height: 44px;
+}
+.pl-slot {
+  position: relative;
+  z-index: 1;
+  flex-basis: 100%;
+}
+
+/* Other lines side by side on a phone up to 430 px: five columns including the Market lens's Price column fit without a sideways scroll (adversary M6). */
+@media (max-width: 430px) {
+  .leg-table {
+    font-size: var(--fs-sm);
+  }
+  .leg-table th,
+  .leg-table td {
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+  .leg-table thead th {
+    letter-spacing: 0.02em;
+  }
+  .leg-table th:first-child,
+  .leg-table td:first-child {
+    white-space: normal;
   }
 }

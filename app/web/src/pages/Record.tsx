@@ -45,7 +45,13 @@ function PlayerReplay(props: { p: PlayerView; stat: Stat; actual: number | null 
               <>Line {lineText(prop.line)}.</>
             ) : (
               <>
-                Line {lineText(prop.line)}: we gave the over <b>{pct(prop.model_p_over)}</b> <CalTag source={prop.model_p_source} />.
+                {prop.model_p_source === "model" ? (
+                  <>Line {lineText(prop.line)}: no checked chance at this line.</>
+                ) : (
+                  <>
+                    Line {lineText(prop.line)}: we gave the over <b>{pct(prop.model_p_over)}</b> <CalTag source={prop.model_p_source} />.
+                  </>
+                )}
               </>
             )}
           </>

@@ -4,7 +4,7 @@
 // nothing after tip. Season counts are never drawn on the card (the combo History tab keeps them). A line the combo file does not carry shows its chance from the game page's forecast, with no script bars.
 import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
-import { ALT_LABEL, ALT_WHY, IF_HE_PLAYS, altReading, NO_CHECKED, NO_SCRIPT_AT_ALT, rungMap } from "../altLines";
+import { ALT_LABEL, ALT_WHY, IF_HE_PLAYS, altReading, hasChecked, NO_CHECKED, NO_SCRIPT_AT_ALT, rungMap } from "../altLines";
 import { AltPicker } from "../AltPicker";
 import { api } from "../api";
 import { Avatar } from "../Avatar";
@@ -18,6 +18,7 @@ import { gameHref, legHref, playerHref } from "../router";
 import { StateBlock } from "../ui";
 import { instantMs } from "../time";
 import { useLoad } from "../useLoad";
+import { useServerClock } from "../useServerClock";
 import { closedSentence } from "../combo/Bits";
 import { scriptPrior } from "../combo/engine";
 import { playerCard, type BookLines, type CardProp, type Side, type Skipped } from "../combo/playerCard";
@@ -113,7 +114,8 @@ function PropBlock(props: {
 function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipped["why"] | "no_combo"; picker?: ComponentChildren }) {
   const { stat, gp, side, why } = props;
   const reference = gp.line_source === "reference";
-  const noChance = reference || why === "outside_cal_k" || why === "not_half_line";
+  // no chance without a checked source: a model-only number is never shown (Devin, 2026-11-30)
+  const noChance = reference || !hasChecked(gp) || why === "outside_cal_k" || why === "not_half_line";
   const p = side === "over" ? gp.model_p_over : gp.model_p_under;
   const what = reference ? STAT_LABEL[stat] : `${STAT_LABEL[stat]} ${side} ${lineText(gp.line)}`;
   const b = bandsFromQ(gp.taus.length === 19 ? gp.q : null);
@@ -135,7 +137,6 @@ function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipp
               detail={{ unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp.forecast_mean, sd: gp.forecast_sd ?? null }}
             />
             <InfoTap what={what} fields={infoFor(gp, null, null, statusOfSource(gp.model_p_source))} />
-            {gp.model_p_source === "model" ? <span class="cal-tag model">model only</span> : null}
           </span>
         )}
       </div>
@@ -234,7 +235,7 @@ function PropSlot(props: { gp: PropView | undefined; side: Side; analyst: boolea
   const [picked, setPicked] = useState<number | null>(null);
   const line = picked ?? gp?.line ?? 0;
   const picker =
-    gp !== undefined && open && gp.line_source === "posted" ? <AltPicker p={gp} line={line} onLine={setPicked} analyst={analyst} side={side} /> : undefined;
+    gp !== undefined && open && gp.line_source === "posted" ? <AltPicker focusKey={gp.stat} p={gp} line={line} onLine={setPicked} analyst={analyst} side={side} /> : undefined;
   if (gp !== undefined && picker !== undefined && picked !== null && Math.abs(picked - gp.line) > 1e-9) {
     return <AltBlock stat={gp.stat} gp={gp} line={picked} side={side} analyst={analyst} picker={picker} />;
   }
@@ -262,13 +263,16 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
     const out: BookLines = {};
     for (const st of STATS) {
       const gp = pv?.props[st];
-      if (gp !== undefined && gp.line_source === "posted") out[st] = { line: gp.line, shownP: gp.model_p_over };
+      if (gp !== undefined && hasChecked(gp)) out[st] = { line: gp.line, shownP: gp.model_p_over };
     }
     return out;
   }, [pv]);
   const card = useMemo(() => (combo ? playerCard(combo.game, combo.shared, playerId, book) : null), [combo, playerId, book]);
   const name = pv?.name ?? card?.player.name ?? "Player";
-  const tipped = combo ? hasTipped(combo.game, combo.clock) : false;
+  // the clock keeps moving (re-read every 30 s) so a card left open past tip closes; with no combo file the game page's own clock decides
+  const clockNow = useServerClock(combo?.clock ?? gd.clock_utc);
+  const clockMs = clockNow === null ? Number.NaN : instantMs(clockNow);
+  const tipped = combo ? hasTipped(combo.game, clockNow ?? combo.clock) : !(clockMs < instantMs(gd.tip_utc));
   const covered = new Set<string>((card?.props ?? []).map((p) => p.stat));
   const pPlay = pv?.props.pts?.p_play ?? Object.values(pv?.props ?? {})[0]?.p_play ?? card?.player.p_play ?? null;
   const first = STATS.find((s) => s === props.stat);
@@ -291,17 +295,19 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
             {team ? <TeamTag abbr={team.abbr} /> : null}
             <span class="muted"> {team?.abbr === gd.home.abbr ? `vs ${gd.away.abbr}` : `at ${gd.home.abbr}`} · {tipTime(gd.tip_utc)} · {longDate(gd.date).replace(/, \d{4}$/, "")}</span>
           </p>
-          <p class="pc-play">
-            {pPlay !== null ? (
-              <>
-                <b class="num">{pct(pPlay)}</b> chance to play
-              </>
-            ) : (
-              <>Chance to play: not recorded</>
-            )}
-            {card?.player.starter ? <span class="muted"> · expected starter</span> : null}
-            <span class="muted small"> · minutes are not forecast yet</span>
-          </p>
+          {tab === "season" ? null : (
+            <p class="pc-play">
+              {pPlay !== null ? (
+                <>
+                  <b class="num">{pct(pPlay)}</b> chance to play
+                </>
+              ) : (
+                <>Chance to play: not recorded</>
+              )}
+              {card?.player.starter ? <span class="muted"> · expected starter</span> : null}
+              <span class="muted small"> · minutes are not forecast yet</span>
+            </p>
+          )}
         </div>
       </header>
       <div class="seg pc-tabs" role="group" aria-label="Tonight or his season">
@@ -322,7 +328,7 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
         </div>
       ) : null}
       {tab === "tonight" && !tipped && pv && STATS.some((s) => rungMap(pv.props[s] ?? NONE).size > 0) ? <p class="small muted pc-altnote">{ALT_LABEL}</p> : null}
-      {tab === "tonight" && tipped && combo ? <p class="panel small" role="status">{closedSentence(`${gd.away.abbr} at ${gd.home.abbr}`)}</p> : null}
+      {tab === "tonight" && tipped ? <p class="panel small" role="status">{closedSentence(`${gd.away.abbr} at ${gd.home.abbr}`)}</p> : null}
       {tab === "tonight" && combo === null ? <p class="panel small" role="status">There is no combo file for this night, so there is no script view. Each line shows its chance from the game page.</p> : null}
       {tab === "tonight" && showScripts ? (
         <EarlyNote
@@ -335,12 +341,12 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
       {(tab === "tonight" ? rows : []).map((stat) => {
         const cp = card?.props.find((p) => p.stat === stat);
         const gp = pv?.props[stat];
-        const open = combo ? !tipped : Date.now() < instantMs(gd.tip_utc);
+        const open = !tipped;
         if (cp && combo && !tipped) {
           const g = combo.game;
           return <PropSlot key={stat} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <PropBlock stat={stat} prop={cp} side={side} game={g} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} playerId={playerId} minutes={minutesText} pPlay={pPlay} picker={picker} />} />;
         }
-        if (!cp && gp && !(combo && tipped)) {
+        if (!cp && gp && !tipped) {
           const why = combo === null ? "no_combo" : (card?.skipped.find((k) => k.stat === stat)?.why ?? "no_grid");
           return <PropSlot key={stat} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <FallbackBlock stat={stat} gp={gp} side={side} why={why} picker={picker} />} />;
         }

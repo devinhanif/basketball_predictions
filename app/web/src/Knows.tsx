@@ -100,7 +100,7 @@ function ForecastRow(props: { s: KnowsSnap; prev: KnowsSnap | null; scale: { lo:
           Typical night <b>{s.p50.toFixed(1)}</b>; middle 80% {s.p10.toFixed(1)} to {s.p90.toFixed(1)}
           {props.line !== null ? (
             <>
-              {s.p_over !== null ? (
+              {s.p_over !== null && props.source !== "model" ? (
                 <>
                   ; over {lineText(props.line)}: <b>{pct(s.p_over)}</b> <CalTag source={props.source} />
                 </>

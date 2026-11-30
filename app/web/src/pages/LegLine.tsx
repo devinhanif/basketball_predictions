@@ -145,7 +145,8 @@ export function Headline(props: { data: LegBreakdown; row: LadderRow | null; sid
   const n5 = data.ladder_n5;
   const h10 = row ? rowHits(row, side, 10) : data.last10.hits;
   const h5 = row ? rowHits(row, side, 5) : data.last5.hits;
-  const p = row ? rowModel(row, side) : data.model.p_hit;
+  // a raw model number is never shown as a chance (Devin 2026-11-30): without a checked source the tile says so
+  const p = chanceSource(row, data.model) === "model" ? null : row ? rowModel(row, side) : data.model.p_hit;
   const price = row ? (side === "over" ? row.over_price : row.under_price) : null;
   const range = fresh ? rangeText(data.last10) : null;
   const book = market ? bookChance(data.prices, data.line === line, row, side) : null;
@@ -185,7 +186,7 @@ export function Headline(props: { data: LegBreakdown; row: LadderRow | null; sid
             </>
           ) : (
             <div class="leg-sub strong">
-              {data.model.available ? "No calibrated number at this line" : "No model forecast for this stat yet"}
+              {data.model.available ? "No checked chance at this line yet" : "No model forecast for this stat yet"}
             </div>
           )}
         </div>
@@ -240,7 +241,8 @@ export function Headline(props: { data: LegBreakdown; row: LadderRow | null; sid
 
 /** A player with no earlier games in the loaded data (a preseason export): say so, show only what exists. */
 export function NoHistory({ data, side, line, row, market }: { data: LegBreakdown; side: Side; line: number; row: LadderRow | null; market: boolean }) {
-  const p = row ? rowModel(row, side) : data.model.p_hit;
+  // a raw model number is never shown as a chance (Devin 2026-11-30): without a checked source the tile says so
+  const p = chanceSource(row, data.model) === "model" ? null : row ? rowModel(row, side) : data.model.p_hit;
   const price = row ? (side === "over" ? row.over_price : row.under_price) : null;
   return (
     <section class="panel flat" aria-label="No game history loaded">
@@ -261,7 +263,7 @@ export function NoHistory({ data, side, line, row, market }: { data: LegBreakdow
             </>
           ) : (
             <div class="leg-sub strong">
-              {data.model.available ? "No calibrated number at this line" : "No model forecast for this stat yet"}
+              {data.model.available ? "No checked chance at this line yet" : "No model forecast for this stat yet"}
             </div>
           )}
         </div>
