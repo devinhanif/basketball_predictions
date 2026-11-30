@@ -235,3 +235,6 @@ Incident: the 11-08 batch was rehearsed for four branches, then a fifth (the pul
 
 ## The Mac stays awake on game days by rule, not by luck (2026-11-17)
 The live jobs run on Devin's laptop, and it slept or ran down on 2026-10-11, 10-23, 10-25, 11-16 and 11-17 (stale heartbeats, missed runs). Rule (Devin, until the mini PC of the 2026-10-14 decision is bought): on a game day the Mac is on its charger with the lid open from the morning run until the last game ends, and a keep-awake (`caffeinate -is`) is running. A session that starts overnight work starts one itself and says so. A keep-awake does not survive a closed lid on battery, a crash of the app that started it, or a restart, so the watchdog's stale-heartbeat alert stays the backstop.
+
+## Before promising a serving or display change, read every frozen rule's "what a result changes" (2026-11-30)
+Claude told Devin "Pinnacle yes" for serving LINE_CALIBRATION's Pinnacle cell on the card; frozen LINE_CAL_LIVE section 9 reserves exactly that wiring for its TRANSPORTS verdict (look ~12-01). The steward agent stopped at the gate before writing code. Rule: before answering "can we show X", grep `docs/prereg/` for X's field or map and read each frozen rule's outcome section; if a rule ties X to its result, the answer is "after that rule's look", stated with the look date.
