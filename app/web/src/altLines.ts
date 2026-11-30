@@ -18,11 +18,51 @@ export interface AltSubject {
   model_p_over: number;
   model_p_source: PSource;
   rung_cal?: RungCal | null;
+  /** The forecast's stored quantiles (taus 0.05..0.95); used only to place a line in the map's fit range, never for a chance. */
+  q?: readonly number[];
+}
+
+/**
+ * WHERE THE MAP WAS FIT (ALT_RUNG_CAL, map rung_cal_map_v1, sha8 116f4480). It was fit and tested only on DraftKings alternate rungs of
+ * 2023-24 whose raw chance was at least one half (134,462 pooled rungs in reports/alt_rung_cal/arrays_draftkings.npz). A line below where
+ * those rungs lived, or at a distance from the book's main line the fit never saw, is extrapolation, not a checked chance, and is refused
+ * here even when the export lists it (2026-11-30 review: Marcus Smart pts 0.5 to 2.5 against a lowest DraftKings alternate of 3.5).
+ *  - FIT_MIN_LINE: the 1st percentile of the fit rungs' lines per stat (the absolute minimum, 1.5 pts / 0.5 reb, ast, fg3m, is held by a
+ *    few dozen rungs; 0.1% of points rungs sit below 4.5). Stricter than the minimum on purpose.
+ *  - FIT_R_RANGE: the observed min and max of r = (line - main) / spread over the fit rungs per stat, the map's own distance term.
+ */
+export const FIT_MIN_LINE: Record<Stat, number> = { pts: 5.5, reb: 1.5, ast: 1.5, fg3m: 0.5 };
+export const FIT_R_RANGE: Record<Stat, readonly [number, number]> = {
+  pts: [-2.26, 0.92],
+  reb: [-2.03, 0.91],
+  ast: [-1.9, 0.81],
+  fg3m: [-2.07, 0.76],
+};
+const IQR_TO_SD = 1.349;
+const SPREAD_MIN = 0.5;
+
+/** The map's spread term from the stored quantiles (q25 and q75 at indexes 4 and 14 of the 19): max(IQR / 1.349, 0.5); null when absent. */
+function spreadOf(q: readonly number[] | undefined): number | null {
+  if (q === undefined || q.length !== 19) return null;
+  const [a, b] = [q[4], q[14]];
+  return a === undefined || b === undefined || !Number.isFinite(a) || !Number.isFinite(b) ? null : Math.max((b - a) / IQR_TO_SD, SPREAD_MIN);
+}
+
+/** Whether a rung line sits inside what the map was fit on: at or above the stat's floor and, when the spread is known, inside its r range. */
+export function inFitRange(p: AltSubject, line: number, main: number): boolean {
+  if (line < FIT_MIN_LINE[p.stat]) return false;
+  const spread = spreadOf(p.q);
+  if (spread === null) return true;
+  const r = (line - main) / spread;
+  const [lo, hi] = FIT_R_RANGE[p.stat];
+  return r >= lo && r <= hi;
 }
 
 /** The one sentence shown once per card wherever an alt-line chance can appear. */
 export const ALT_LABEL = "Alt-line chances are calibrated using the book's main line, not extra model skill.";
 export const NO_CHECKED = "No checked chance at this line yet";
+/** What an alt-line chance is conditional on: the map was fit on played games, as the slip's grids are; the chance to play is separate. */
+export const IF_HE_PLAYS = "These chances are for if he plays; his chance to play is shown above and is not folded in.";
 export const NO_SCRIPT_AT_ALT = "Game-script chances are checked at the book's line only, so they are hidden at other lines.";
 
 export type AltWhy = "no_book_line" | "no_rung" | "above_main" | "outside_support";
@@ -31,7 +71,7 @@ export const ALT_WHY: Record<AltWhy, string> = {
   no_book_line: "There is no posted book line for this prop, so there is nothing to check a chance against.",
   no_rung: "Only the book's own line has a checked chance for this prop.",
   above_main: "Chances are checked up to the book's line, not above it.",
-  outside_support: "This line is outside the lines the check covers for this prop.",
+  outside_support: "This line is outside the lines the check was built on for this stat.",
 };
 
 export const isHalf = (line: number): boolean => Math.abs(line - Math.floor(line) - 0.5) < 1e-9;
@@ -54,7 +94,7 @@ export function rungMap(p: AltSubject): Map<number, number> {
   const m = new Map<number, number>();
   const rc = p.rung_cal;
   if (!rc || p.line_source !== "posted" || !isHalf(p.line)) return m;
-  for (const r of rc.lines) if (isHalf(r.line) && r.p_over >= 0 && r.p_over <= 1) m.set(r.line, r.p_over);
+  for (const r of rc.lines) if (isHalf(r.line) && r.p_over >= 0 && r.p_over <= 1 && inFitRange(p, r.line, rc.main_line)) m.set(r.line, r.p_over);
   return m;
 }
 

@@ -4,7 +4,7 @@
 // nothing after tip. Season counts are never drawn on the card (the combo History tab keeps them). A line the combo file does not carry shows its chance from the game page's forecast, with no script bars.
 import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
-import { ALT_LABEL, ALT_WHY, altReading, NO_CHECKED, NO_SCRIPT_AT_ALT, rungMap } from "../altLines";
+import { ALT_LABEL, ALT_WHY, IF_HE_PLAYS, altReading, NO_CHECKED, NO_SCRIPT_AT_ALT, rungMap } from "../altLines";
 import { AltPicker } from "../AltPicker";
 import { api } from "../api";
 import { Avatar } from "../Avatar";
@@ -220,7 +220,9 @@ export function AltBlock(props: { stat: Stat; gp: PropView; line: number; side: 
           </ul>
         </>
       ) : (
-        <p class="pc-sub small muted">{NO_SCRIPT_AT_ALT}</p>
+        <p class="pc-sub small muted">
+          {IF_HE_PLAYS} {NO_SCRIPT_AT_ALT}
+        </p>
       )}
     </section>
   );

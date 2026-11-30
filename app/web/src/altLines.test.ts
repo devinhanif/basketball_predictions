@@ -3,7 +3,7 @@ import { render } from "preact-render-to-string";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import night from "../../fixtures/combo/combo_2024-11-12.json";
-import { ALT_LABEL, altReading, hasAlt, NO_CHECKED, nPlus, nPlusText, pickerLines, previewLines, previewText, rungMap } from "./altLines";
+import { ALT_LABEL, FIT_MIN_LINE, IF_HE_PLAYS, altReading, hasAlt, NO_CHECKED, nPlus, nPlusText, pickerLines, previewLines, previewText, rungMap } from "./altLines";
 import { AltPicker } from "./AltPicker";
 import { bivariateRect, evaluateCombo, evaluateGameLegs, normPpf, pairRho } from "./combo/engine";
 import type { ComboPayload, PlayerLeg } from "./combo/types";
@@ -108,7 +108,47 @@ describe("which lines have a checked chance", () => {
   });
   it("this module reads no raw model number: it never touches the quantiles, the survival grid or model_p_under", () => {
     const src = readFileSync(new URL("./altLines.ts", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
-    expect(src).not.toMatch(/\.q\b|surv|model_p_under|survAt|rawDot/);
+    expect(src).not.toMatch(/surv|model_p_under|survAt|rawDot|model_p_over\s*[-*]/);
+    // the quantiles are read only to place a line in the fit range (the spread), never to make a chance
+    expect(src.match(/\bq\[/g)?.length).toBe(2);
+  });
+});
+
+describe("only lines the map was fit on", () => {
+  // Marcus Smart pts on 11-30 as the export gave it: main 5.5, rung lines 0.5 to 4.5 (83.7% ... 56.2%). Stored quantiles synthetic but low.
+  const SMART = mk({
+    line: 5.5,
+    model_p_source: "model",
+    q: [0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6, 7, 7, 8, 9, 10, 11, 12, 14],
+    rung_cal: {
+      ...RUNG,
+      main_line: 5.5,
+      lines: [
+        { line: 0.5, p_over: 0.8367 },
+        { line: 1.5, p_over: 0.7825 },
+        { line: 2.5, p_over: 0.7187 },
+        { line: 3.5, p_over: 0.644 },
+        { line: 4.5, p_over: 0.5624 },
+      ],
+    },
+  });
+  it("Smart pts 0.5 to 4.5 show no number (below the points floor), though the export lists them", () => {
+    expect(FIT_MIN_LINE.pts).toBe(5.5);
+    for (const l of [0.5, 1.5, 2.5, 3.5, 4.5]) expect(altReading(SMART, l).over).toBeNull();
+    expect(rungMap(SMART).size).toBe(0);
+    expect(previewText(SMART)).toBeNull();
+    expect(hasAlt(SMART)).toBe(false);
+  });
+  it("KD points 15+ still shows 81%", () => {
+    expect(altReading(WITH, 14.5).over).toBe(0.8143);
+  });
+  it("a distance from the main line the fit never saw (r below the stat's observed minimum) is refused", () => {
+    // spread = (26 - 16) / 1.349 = 7.41; r(2.5) = (2.5 - 20.5) / 7.41 = -2.43 < -2.26
+    expect(altReading(mk({ rung_cal: { ...RUNG, lines: [...RUNG.lines, { line: 2.5, p_over: 0.97 }] } }), 2.5).over).toBeNull();
+    expect(altReading(WITH, 11.5).over).toBe(0.9048);
+  });
+  it("the floor is per stat", () => {
+    expect(FIT_MIN_LINE).toEqual({ pts: 5.5, reb: 1.5, ast: 1.5, fg3m: 0.5 });
   });
 });
 
@@ -235,6 +275,23 @@ describe("the slip: alt legs through the same copula", () => {
     expect(() => evaluateGameLegs([{ ...leg(101, "pts", 14.5, 0.8), side: "under" }], G, P.shared)).toThrow();
     expect(() => evaluateGameLegs([leg(101, "pts", 14.5, 0)], G, P.shared)).toThrow();
   });
+  it("KD + Smart: the joint is if both play; everyone-plays and counting a no-play as a miss are the slip's own numbers (the map is for played games)", () => {
+    const pa = G.players.find((x) => x.player_id === 101);
+    const pb = G.players.find((x) => x.player_id === 102);
+    const pp = [pa?.p_play ?? NaN, pb?.p_play ?? NaN];
+    const r = evaluateGameLegs([leg(101, "pts", 14.5, 0.8143), leg(102, "pts", 6.5, 0.8367)], G, P.shared);
+    expect(r.p_all_play).toBeCloseTo((pp[0] ?? 0) * (pp[1] ?? 0), 12);
+    expect(r.p_joint_incl_dnp).toBeCloseTo(r.p_joint * (pp[0] ?? 0) * (pp[1] ?? 0), 12);
+    expect(r.p_joint_incl_dnp).toBeLessThan(r.p_joint);
+    // the marginals themselves are NOT multiplied by the chance to play (they are for if he plays)
+    expect(r.marginals).toEqual([0.8143, 0.8367]);
+  });
+  it("the card says its alt chance is for if he plays, and the under is the complement in that same convention", () => {
+    const out = render(h(AltBlock, { stat: "pts", gp: WITH, line: 14.5, side: "under", analyst: false, picker: null }));
+    expect(out).toContain(IF_HE_PLAYS);
+    const v = altView(WITH, "pts", 14.5, "under");
+    expect(v.chance).toBeCloseTo(1 - 0.8143, 12); // played games: a no-play is excluded from both sides, so under = 1 - over
+  });
   it("the leg reads in plain words", () => {
     expect(legWords(leg(101, "pts", 14.5, 0.8143), G)).toContain("15+");
   });
@@ -250,8 +307,11 @@ describe.skipIf(api === "")("the real 2026-11-30 export", () => {
   it("Kevin Durant points 15+ shows 81%; above his line, nothing; every rung line has a number below the main line and none above", async () => {
     const slate = (await get("/api/slates/2026-11-30")) as { games: { game_id: string }[] };
     let kd: PropView | null = null;
+    let smart: PropView | null = null;
     let props = 0;
     let withRung = 0;
+    let shown = 0;
+    const shownPlayers = new Set<number>();
     const players = new Set<number>();
     const rungPlayers = new Set<number>();
     for (const g of slate.games) {
@@ -263,14 +323,19 @@ describe.skipIf(api === "")("the real 2026-11-30 export", () => {
           if (pr.rung_cal) {
             withRung += 1;
             rungPlayers.add(pl.player_id);
+            if (pr.rung_cal.lines.some((x) => Math.abs(x.line - pr.line) > 1e-9 && altReading(pr, x.line).over !== null)) {
+              shown += 1;
+              shownPlayers.add(pl.player_id);
+            }
             for (const r of pr.rung_cal.lines) {
               const a = altReading(pr, r.line);
-              if (Math.abs(r.line - pr.line) > 1e-9) expect(a.over).toBe(r.p_over);
+              if (Math.abs(r.line - pr.line) > 1e-9) expect(a.over === null || a.over === r.p_over).toBe(true);
               else expect(a.over === null || a.over === pr.model_p_over).toBe(true);
             }
             expect(altReading(pr, Math.max(pr.line, ...pr.rung_cal.lines.map((x) => x.line)) + 1).over).toBeNull();
           }
           if (pl.name === "Kevin Durant" && stat === "pts") kd = pr;
+          if (pl.name === "Marcus Smart" && stat === "pts") smart = pr;
         }
       }
     }
@@ -281,6 +346,9 @@ describe.skipIf(api === "")("the real 2026-11-30 export", () => {
     expect(Math.round(100 * (altReading(k, 14.5).over ?? 0))).toBe(81);
     expect(previewText(k)).toBe("15+ 81% · 17+ 72%");
     expect(altReading(k, 21.5).over).toBeNull();
+    for (const l of [0.5, 1.5, 2.5, 3.5, 4.5]) expect(altReading(smart as unknown as PropView, l).over).toBeNull();
     expect(withRung).toBeGreaterThan(100);
+    expect(shown).toBeGreaterThan(0);
+    console.log(`11-30 props with a checked alt line after the fit-range rule: ${shown.toString()} props, ${shownPlayers.size.toString()} players`);
   }, 60_000);
 });
