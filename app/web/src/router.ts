@@ -15,6 +15,8 @@ export type Route =
   | { name: "today"; date: string | null }
   | { name: "game"; id: string }
   | { name: "leg"; gameId: string; playerId: number; stat: LegStat; side: Side }
+  /** The player card: every prop a player has tonight with its four script chances. `stat`, `side` and `script` only choose what is shown first. */
+  | { name: "player"; gameId: string; playerId: number; stat: string | null; side: Side; script: string | null }
   | { name: "swipe"; date: string | null }
   /** Team picks: tonight's games with the win chances (the TEAMS job). */
   | { name: "teams"; date: string | null }
@@ -58,6 +60,12 @@ const ARTIFACT_NAME: Record<TopName, string> = {
 /** Hash for a leg breakdown. The line is not part of it: the page owns the line while you drag it. */
 export function legHref(gameId: string, playerId: number, stat: LegStat, side: Side = "over"): string {
   return `#/leg/${encodeURIComponent(gameId)}/${playerId.toString()}/${stat}${side === "under" ? "?side=under" : ""}`;
+}
+
+/** Hash for a player's card; `stat`, `side` and `script` are optional hints for what to show first. */
+export function playerHref(gameId: string, playerId: number, hint: { stat?: string; side?: Side; script?: string } = {}): string {
+  const q = [hint.stat ? `stat=${encodeURIComponent(hint.stat)}` : "", hint.side === "under" ? "side=under" : "", hint.script ? `script=${encodeURIComponent(hint.script)}` : ""].filter(Boolean).join("&");
+  return `#/player/${encodeURIComponent(gameId)}/${playerId.toString()}${q === "" ? "" : `?${q}`}`;
 }
 
 /** Hash for the player props screen, optionally for one game. */
@@ -174,6 +182,16 @@ export function parse(hash: string): Route {
         return { name: "leg", gameId: gid, playerId: pid, stat, side: q.get("side") === "under" ? "under" : "over" };
       }
       return notFound;
+    }
+    case "player": {
+      const gid = id(parts[1]);
+      const pid = playerId(parts[2]);
+      const stat = q.get("stat");
+      const script = q.get("script");
+      const statOk = stat === null || (STATS as readonly string[]).includes(stat);
+      const scriptOk = script === null || ["blowout", "close", "shootout", "grind"].includes(script);
+      if (gid === null || pid === null || parts.length !== 3 || !statOk || !scriptOk) return notFound;
+      return { name: "player", gameId: gid, playerId: pid, stat, side: q.get("side") === "under" ? "under" : "over", script };
     }
     case "swipe": {
       const d = date();

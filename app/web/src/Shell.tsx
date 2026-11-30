@@ -66,7 +66,7 @@ export { MARKET_ONLY };
 
 // The nav entry marked current on each route (a game, a leg and the source page belong to Discover).
 const ROUTE_TOP: Record<Route["name"], TopName> = {
-  today: "today", game: "teams", leg: "props", parlay: "today", slip: "slip", teams: "teams", props: "props", combo: "combo", swipe: "swipe", picks: "picks", settings: "settings",
+  today: "today", game: "teams", leg: "props", player: "props", parlay: "today", slip: "slip", teams: "teams", props: "props", combo: "combo", swipe: "swipe", picks: "picks", settings: "settings",
   signals: "signals", hedge: "hedge", history: "history", record: "record", live: "live", alerts: "alerts", admin: "admin",
   terms: "terms", notfound: "today", source: "today", scorecard: "scorecard", tests: "tests", help: "help",
   // A betting screen has no TopName of its own (the module brings its own nav); crumbs() names it and `here` is null.
@@ -76,7 +76,7 @@ const TITLES: Record<TopName, string> = {
   today: "Discover", teams: "Team picks", props: "Player props", combo: "Combo mode", slip: "Slip check", signals: "Signals", hedge: "Hedge Finder", history: "Model History", record: "Track record", live: "Live", alerts: "Alerts", swipe: "Swipe", picks: "My picks", admin: "Admin studio", settings: "Preferences", terms: "Key terms",
   scorecard: "Scorecard", tests: "Forward tests", help: "Error codes",
 };
-const CRUMB: Partial<Record<Route["name"], string>> = { game: "Game", leg: "Leg", parlay: "Parlay of the day", notfound: "Not found", source: "Where a number comes from" };
+const CRUMB: Partial<Record<Route["name"], string>> = { game: "Game", leg: "Leg", player: "Player", parlay: "Parlay of the day", notfound: "Not found", source: "Where a number comes from" };
 
 function crumbs(route: Route): string[] {
   if (BETTING && route.name === "bet") return betCrumbs(route);
@@ -419,7 +419,7 @@ export function Shell(props: { route: Route; meta: MetaLine; offline: boolean; c
   // The tab's title names the page ("Scorecard · parlayhitters"); a game or a player adds its own name once it loads.
   useEffect(() => {
     const label = crumb[crumb.length - 1] ?? "Discover";
-    const named = props.route.name === "game" || props.route.name === "leg";
+    const named = props.route.name === "game" || props.route.name === "leg" || props.route.name === "player";
     const set = (): void => {
       let t = "";
       const h = named ? document.querySelector("main h1") : null;

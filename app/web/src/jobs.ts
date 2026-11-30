@@ -39,6 +39,7 @@ export function jobOfRoute(route: Route): Job {
       return "teams";
     case "props":
     case "leg":
+    case "player":
     case "swipe":
     case "picks":
     case "signals":
@@ -58,7 +59,7 @@ export function jobOfRoute(route: Route): Job {
 
 /** Every route name the router can produce (the type makes a missing one a compile error), so a test can prove the map is total. */
 const ALL: Record<Route["name"], true> = {
-  today: true, game: true, leg: true, swipe: true, teams: true, props: true, picks: true, parlay: true, settings: true, combo: true, slip: true,
+  today: true, game: true, leg: true, player: true, swipe: true, teams: true, props: true, picks: true, parlay: true, settings: true, combo: true, slip: true,
   signals: true, hedge: true, history: true, record: true, live: true, alerts: true, admin: true, source: true, scorecard: true,
   tests: true, help: true, terms: true, bet: true, notfound: true,
 };

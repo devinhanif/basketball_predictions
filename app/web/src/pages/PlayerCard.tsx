@@ -1,0 +1,204 @@
+// THE PLAYER CARD: one player, every prop he has tonight, each with tonight's chance and, under it, what the chance becomes if the
+// game goes four ways (blowout, close, shootout, grind). The script numbers are the combo screen's own (combo/playerCard.ts calls the
+// same engine function the scripts view calls). Display locks kept: no prices, no season counts beside a model chance (SEPARATE_HISTORY),
+// nothing after tip. Season counts are never drawn on the card (the combo History tab keeps them). A line the combo file does not carry shows its chance from the game page's forecast, with no script bars.
+import { useMemo, useState } from "preact/hooks";
+import { api } from "../api";
+import { Avatar } from "../Avatar";
+import { ChanceTap, InfoTap } from "../Chance";
+import { TeamTag, View } from "../components";
+import { EarlyNote } from "../Early";
+import { lineText, longDate, pct, pctBounded, tipTime } from "../format";
+import { madeAtOf, statusOfSource, sureWords, usuallyText, type InfoFields } from "../info";
+import { useMode } from "../prefs";
+import { gameHref, legHref } from "../router";
+import { StateBlock } from "../ui";
+import { useLoad } from "../useLoad";
+import { closedSentence } from "../combo/Bits";
+import { scriptPrior } from "../combo/engine";
+import { playerCard, type CardProp, type Side } from "../combo/playerCard";
+import { ScriptBars } from "../combo/ScriptBars";
+import { hasTipped, scriptSampleRange, scriptWords, SCRIPT_NAME } from "../combo/script";
+import type { ComboGame, ComboShared, ComboStat, ScriptName } from "../combo/types";
+import { SCRIPTS } from "../combo/types";
+import { STAT_LABEL, STAT_SHORT, type GameDetail, type PlayerView, type PropView, type Stat } from "../types";
+
+const STATS: readonly Stat[] = ["pts", "reb", "ast", "fg3m"];
+
+/** The usual range from the game page's stored quantiles (taus 0.25 and 0.75), or null. */
+function usually(p: PropView | undefined, stat: Stat): string | null {
+  if (!p) return null;
+  const q25 = p.q[p.taus.indexOf(0.25)];
+  const q75 = p.q[p.taus.indexOf(0.75)];
+  return usuallyText(q25, q75, STAT_SHORT[stat]);
+}
+
+function infoFor(p: PropView | undefined, madeAt: string | null, rests: string | null, status: InfoFields["status"]): InfoFields {
+  return { model: p?.model_label ?? null, madeAt: madeAt ?? madeAtOf(p?.forecast_stamp), rests, status };
+}
+
+function PropBlock(props: {
+  stat: ComboStat;
+  prop: CardProp;
+  side: Side;
+  game: ComboGame;
+  shared: ComboShared;
+  gp: PropView | undefined;
+  analyst: boolean;
+  highlight: string | null;
+}) {
+  const { stat, prop, side, game, shared, gp, analyst } = props;
+  const now = prop.now[side];
+  const by = Object.fromEntries(SCRIPTS.map((s) => [s, prop.script[s][side]])) as Record<ScriptName, { p: number; change: number }>;
+  const what = `${STAT_LABEL[stat]} ${side} ${lineText(prop.line)}`;
+  return (
+    <section class="panel pc-prop" aria-label={what}>
+      <div class="pc-prop-head">
+        <h2 class="pc-prop-title">{what}</h2>
+        <span class="pc-now">
+          <ChanceTap
+            text={pct(now)}
+            what={`Chance of the ${side} for ${what}`}
+            range={usually(gp, stat)}
+            sure={sureWords(gp?.model_p_source ?? "line_cal", gp?.extrapolated ?? false)}
+          />
+          <InfoTap what={what} fields={infoFor(gp, game.made_at, null, "calibrated")} />
+        </span>
+      </div>
+      <p class="pc-sub small muted">tonight's chance</p>
+      <ScriptBars
+        now={now}
+        byScript={by}
+        analyst={analyst}
+        highlight={props.highlight}
+        rule={(s) => `${SCRIPT_NAME[s]}: ${scriptWords(s, game, shared)}; tonight ${pct(scriptPrior(s, game, shared))}`}
+      />
+    </section>
+  );
+}
+
+function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side }) {
+  const { stat, gp, side } = props;
+  const p = side === "over" ? gp.model_p_over : gp.model_p_under;
+  const what = `${STAT_LABEL[stat]} ${side} ${lineText(gp.line)}`;
+  return (
+    <section class="panel pc-prop" aria-label={what}>
+      <div class="pc-prop-head">
+        <h2 class="pc-prop-title">{what}</h2>
+        <span class="pc-now">
+          <ChanceTap text={pctBounded(p, gp.extrapolated)} what={`Chance of the ${side} for ${what}`} range={usually(gp, stat)} sure={sureWords(gp.model_p_source, gp.extrapolated)} />
+          <InfoTap what={what} fields={infoFor(gp, null, null, statusOfSource(gp.model_p_source))} />
+          {gp.model_p_source === "model" ? <span class="cal-tag model">model only</span> : null}
+        </span>
+      </div>
+      <p class="pc-sub small muted">tonight's chance. No script view for this line.</p>
+    </section>
+  );
+}
+
+function Body(props: { gd: GameDetail; combo: { game: ComboGame; shared: ComboShared; clock: string } | null; playerId: number; stat: string | null; side: Side; script: string | null }) {
+  const { gd, combo, playerId } = props;
+  const analyst = useMode() === "analyst";
+  const [side, setSide] = useState<Side>(props.side);
+  const pv: PlayerView | undefined = gd.players.find((p) => p.player_id === playerId);
+  const team = pv ? (pv.side === "home" ? gd.home : gd.away) : null;
+  const card = useMemo(() => (combo ? playerCard(combo.game, combo.shared, playerId) : null), [combo, playerId]);
+  const name = pv?.name ?? card?.player.name ?? "Player";
+  const tipped = combo ? hasTipped(combo.game, combo.clock) : false;
+  const covered = new Set<string>((card?.props ?? []).map((p) => p.stat));
+  const pPlay = pv?.props.pts?.p_play ?? Object.values(pv?.props ?? {})[0]?.p_play ?? card?.player.p_play ?? null;
+  const first = STATS.find((s) => s === props.stat);
+  const rows = [...STATS].sort((a, b) => (a === first ? -1 : b === first ? 1 : 0));
+  const shared = combo?.shared;
+  const sample = shared ? scriptSampleRange(shared, "blowout") : null;
+  const restsText = sample ? `each shift fitted on ${sample[0].toLocaleString("en-US")}–${sample[1].toLocaleString("en-US")} player-games` : null;
+  const showScripts = card !== null && card.props.length > 0 && !tipped;
+  const anyFallback = pv ? STATS.some((s) => !covered.has(s) && pv.props[s] !== undefined) : false;
+  return (
+    <div class="stack pc">
+      <header class="pc-head panel">
+        <Avatar name={name} team={team?.abbr ?? null} playerId={playerId} size="lg" remote />
+        <div class="pc-who">
+          <h1 class="pc-name">{name}</h1>
+          <p class="pc-meta">
+            {team ? <TeamTag abbr={team.abbr} /> : null}
+            <span class="muted"> {gd.away.abbr} at {gd.home.abbr} · {tipTime(gd.tip_utc)} · {longDate(gd.date)}</span>
+          </p>
+          <p class="pc-play num">
+            {pPlay !== null ? (
+              <>
+                <b>{pct(pPlay)}</b> chance to play
+              </>
+            ) : (
+              <>Chance to play: not recorded</>
+            )}
+            {card?.player.starter ? <span class="muted"> · expected starter</span> : null}
+            <span class="muted small"> · we do not forecast minutes yet</span>
+          </p>
+        </div>
+      </header>
+      {card !== null && card.props.length + (anyFallback ? 1 : 0) > 0 ? (
+        <div class="seg pc-side" role="group" aria-label="Over or under">
+          {(["over", "under"] as const).map((s) => (
+            <button key={s} type="button" class="seg-btn" aria-pressed={side === s} onClick={() => { setSide(s); }}>
+              {s === "over" ? "Over" : "Under"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {tipped && combo ? <p class="panel small" role="status">{closedSentence(`${gd.away.abbr} at ${gd.home.abbr}`)}</p> : null}
+      {combo === null ? <p class="panel small" role="status">There is no combo file for this night, so there is no script view. Each line shows its chance from the game page.</p> : null}
+      {showScripts ? (
+        <EarlyNote
+          analyst={analyst}
+          rests={restsText}
+          what="the four script chances"
+          info={{ model: "combo script model", madeAt: combo?.game.made_at ?? null, rests: restsText, status: "exploratory" }}
+        />
+      ) : null}
+      {rows.map((stat) => {
+        const cp = card?.props.find((p) => p.stat === stat);
+        const gp = pv?.props[stat];
+        if (cp && combo && !tipped) {
+          return <PropBlock key={stat} stat={stat} prop={cp} side={side} game={combo.game} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} />;
+        }
+        if (!cp && gp && !(combo && tipped)) return <FallbackBlock key={stat} stat={stat} gp={gp} side={side} />;
+        return null;
+      })}
+      {pv && !card?.props.length && !STATS.some((s) => pv.props[s]) ? (
+        <p class="panel small muted">No line for {name} tonight.</p>
+      ) : null}
+      <p class="small row wrap pc-links">
+        <a href={gameHref(gd.game_id)}>The game page</a>
+        {STATS.find((s) => pv?.props[s]) ? (
+          <a href={legHref(gd.game_id, playerId, (STATS.find((s) => pv?.props[s]) ?? "pts"))}>Line detail</a>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
+export function PlayerCard(props: { gameId: string; playerId: number; stat: string | null; side: Side; script: string | null; onStale: (s: boolean) => void }) {
+  const [state, reload] = useLoad(async () => {
+    const gd = await api.game(props.gameId);
+    const co = await api.combo(gd.data.date).catch(() => null);
+    return { data: { gd: gd.data, co: co?.data ?? null }, fromCache: gd.fromCache };
+  }, [props.gameId]);
+  return (
+    <View state={state} reload={reload} onStale={props.onStale} what="this player">
+      {({ gd, co }) => {
+        if (!gd.players.some((p) => p.player_id === props.playerId) && !(co?.kind === "ok" && co.data.combo.games.some((g) => g.players.some((p) => p.player_id === props.playerId)))) {
+          return (
+            <StateBlock kind="empty" title="That player is not in this game">
+              Nothing is shown in their place.
+            </StateBlock>
+          );
+        }
+        const env = co?.kind === "ok" ? co.data : null;
+        const cg = env?.combo.games.find((g) => g.game_id === gd.game_id) ?? null;
+        const combo = env && cg ? { game: cg, shared: env.combo.shared, clock: env.clock_utc } : null;
+        return <Body gd={gd} combo={combo} playerId={props.playerId} stat={props.stat} side={props.side} script={props.script} />;
+      }}
+    </View>
+  );
+}

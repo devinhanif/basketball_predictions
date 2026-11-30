@@ -11,9 +11,11 @@ describe("UX pass: the honesty rules survive the reshuffle", () => {
     const strip = text.slice(text.indexOf("function LiveStrip"), text.indexOf("function GameRow"));
     expect(strip).not.toMatch(/\.score|\bscore\b/);
   });
-  it("Discover keeps the keep-your-money line in every lens and the live strip links to the live screen", () => {
+  it("Discover says keep your money once (in the briefing) and the live strip links to the live screen", () => {
     const text = read("pages/Today.tsx");
-    expect(text).toContain("Keep your money.");
+    expect(read("home.ts")).toContain("keep your money");
+    expect(text).toContain("briefingText(");
+    expect(text).not.toMatch(/keep your money/i);
     expect(text).toContain("liveHref(");
   });
   it("the loading note says what is loading and warns about the slow first load", () => {

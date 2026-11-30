@@ -3,11 +3,9 @@
 import { useEffect, useRef } from "preact/hooks";
 import { api } from "../api";
 import { View, WinLegend } from "../components";
-import { Door, DoorGroup } from "../Doors";
 import { longDate } from "../format";
 import { chronological, defaultNight } from "../nights";
-import { useLens, useMode } from "../prefs";
-import { propsHref, topHref } from "../router";
+import { useLens } from "../prefs";
 import { useLiveList } from "../useLiveData";
 import { useLoad } from "../useLoad";
 import { PageHead, StateBlock } from "../ui";
@@ -36,7 +34,6 @@ export function JobNights(props: { dates: string[]; date: string; base: string }
 
 function TeamsNight(props: { date: string; nights: string[]; onStale: (s: boolean) => void }) {
   const { date } = props;
-  const mode = useMode();
   const lens = useLens();
   const market = lens === "market";
   const [slate, reload] = useLoad(() => api.slate(date), [date]);
@@ -48,7 +45,7 @@ function TeamsNight(props: { date: string; nights: string[]; onStale: (s: boolea
       <PageHead
         kicker={`${longDate(date)} · NBA`}
         title="Team picks"
-        description="Who wins, and by how much. Tap a game for its players, minutes and lines."
+        description="Every game tonight: who is favoured, and the top scorers. Tap a player for their card."
       />
       <JobNights dates={props.nights} date={date} base="#/teams" />
       <LiveStrip date={date} games={liveGames} />
@@ -62,17 +59,7 @@ function TeamsNight(props: { date: string; nights: string[]; onStale: (s: boolea
             <>
               <div class="games">
                 {s.games.map((g) => (
-                  <div class="teams-game" key={g.game_id}>
-                    <GameRow g={g} mode={mode} market={market} learn={!market} live={liveOf(g)} />
-                    <DoorGroup label={`Go deeper on ${g.away.abbr} at ${g.home.abbr}`} class="inline">
-                      <Door to="props" href={propsHref(g.game_id)}>
-                        {g.key_props.length > 0 ? `${g.key_props.length.toString()} ${g.key_props.length === 1 ? "line" : "lines"} in this game` : "player lines in this game"}
-                      </Door>
-                      <Door to="explore" href={topHref("combo")}>
-                        if the game goes a certain way
-                      </Door>
-                    </DoorGroup>
-                  </div>
+                  <GameRow key={g.game_id} g={g} market={market} live={liveOf(g)} chips />
                 ))}
               </div>
               <WinLegend showBook={market} />

@@ -1,0 +1,62 @@
+// What a tap on a chance or on its "i" says. Only fields the export already carries; a missing field is written "not recorded",
+// never filled in. Pure functions, no UI.
+import { CT_ZONE, stamp } from "./time";
+import type { PSource } from "./types";
+
+export const NOT_RECORDED = "not recorded";
+
+export interface InfoFields {
+  /** which model made the number (the export's own label or id) */
+  model: string | null;
+  /** when it was made, an ISO instant from the export */
+  madeAt: string | null;
+  /** how many games (or player-games) it rests on, already worded, where the export has it */
+  rests: string | null;
+  status: "calibrated" | "exploratory" | null;
+}
+
+/** The made-at instant inside a forecast stamp ("... made 2026-11-30T18:20:07Z"), or null when the stamp has none. */
+export function madeAtOf(stampText: string | null | undefined): string | null {
+  if (typeof stampText !== "string") return null;
+  const m = /made (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)/.exec(stampText);
+  return m?.[1] ?? null;
+}
+
+export function statusWords(s: InfoFields["status"]): string {
+  if (s === "calibrated") return "calibrated (checked against results)";
+  if (s === "exploratory") return "exploratory (not checked against results)";
+  return NOT_RECORDED;
+}
+
+/** The status of a prop chance by where its number came from. */
+export function statusOfSource(s: PSource | null | undefined): InfoFields["status"] {
+  if (s === "line_cal" || s === "rung_cal") return "calibrated";
+  if (s === "model") return "exploratory";
+  return null;
+}
+
+/** The four lines of the "i": model, made, rests on, status. */
+export function infoLines(f: InfoFields): { label: string; value: string }[] {
+  return [
+    { label: "Model", value: f.model ?? NOT_RECORDED },
+    { label: "Made", value: f.madeAt === null ? NOT_RECORDED : stamp(f.madeAt, CT_ZONE) },
+    { label: "Rests on", value: f.rests ?? NOT_RECORDED },
+    { label: "Status", value: statusWords(f.status) },
+  ];
+}
+
+/** "usually 18–27 pts" from stored quartiles; null when either is missing. */
+export function usuallyText(q25: number | null | undefined, q75: number | null | undefined, unit: string): string | null {
+  if (typeof q25 !== "number" || typeof q75 !== "number" || !Number.isFinite(q25) || !Number.isFinite(q75)) return null;
+  const a = Math.round(q25);
+  const b = Math.round(q75);
+  return `usually ${a === b ? a.toString() : `${a.toString()}–${b.toString()}`} ${unit}`;
+}
+
+/** How sure we are, in plain words, from the number's source and whether it was clipped at the edge of the checked range. */
+export function sureWords(source: PSource | null | undefined, extrapolated: boolean): string {
+  if (extrapolated) return "Past the range we have checked, so treat it as a rough guess.";
+  if (source === "line_cal" || source === "rung_cal") return "Calibrated: this kind of chance has been checked against results.";
+  if (source === "model") return "The model's own number, not checked against results. A rougher guess.";
+  return `How sure: ${NOT_RECORDED}.`;
+}

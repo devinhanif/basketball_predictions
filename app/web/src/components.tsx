@@ -4,7 +4,7 @@ import type { LoadState } from "./useLoad";
 import { num, pct } from "./format";
 import { clearLedger, lastWeek, recordOf, streak, type Settled } from "./ledger";
 import { MIN_LEGS } from "./stats";
-import { teamColor } from "./teams";
+import { colorsClash, teamColor } from "./teams";
 import type { PSource, PropView, Team, WinProbability } from "./types";
 import { STAT_LABEL } from "./types";
 import { failureFromMessage, reasonOf, technicalOf, type ApiFailure } from "./errors";
@@ -16,10 +16,14 @@ import { FOOTER_DISCLOSURE } from "./config";
 import { lineMarkLabel, sourceWord, winSentence } from "./words";
 import { plainModel, plainModelSentence } from "./plain";
 
-/** The honesty label beside a prop chance: calibrated, or model only where no calibrated number exists. */
+/**
+ * The honesty label beside a prop chance, only for the exception: "model only" where no calibrated number exists. A calibrated
+ * chance is the normal case and wears nothing (the "i" and the tap-for-range say so on request).
+ */
 export function CalTag({ source }: { source: PSource }) {
+  if (source !== "model") return null;
   return (
-    <span class={`cal-tag ${source === "model" ? "model" : "cal"}`} data-p-source={source}>
+    <span class="cal-tag model" data-p-source={source}>
       {sourceWord(source)}
     </span>
   );
@@ -225,6 +229,35 @@ export function View<T>(props: {
 }
 
 /* ------------------------------------------------------------------ win probability */
+/** The win bar in the two teams' colours. The labels are written on the page ground, never on a team colour, so their contrast does not depend on it. */
+function WpBar(props: { homeP: number; home: Team; away: Team; label?: string }) {
+  const { home, away, homeP } = props;
+  const clash = colorsClash(home.abbr, away.abbr);
+  return (
+    <div class="wp-bar" role="img" aria-label={`${props.label ?? "Our model"}: ${away.abbr} ${pct(1 - homeP)}, ${home.abbr} ${pct(homeP)}`}>
+      <i class="wp-away" style={{ flexGrow: 1 - homeP, background: teamColor(away.abbr) }} />
+      <i class={`wp-home${clash ? " hatch" : ""}`} style={{ flexGrow: homeP, background: teamColor(home.abbr) }} />
+    </div>
+  );
+}
+
+/** A win bar with its two ends, for the compact game row. */
+export function WinBar(props: { wp: WinProbability; home: Team; away: Team }) {
+  const homeP = props.wp.model_home;
+  if (homeP === null) return null;
+  return (
+    <span class="wb">
+      <span class="wb-end num">
+        {props.away.abbr} {pct(1 - homeP)}
+      </span>
+      <WpBar homeP={homeP} home={props.home} away={props.away} />
+      <span class="wb-end num">
+        {pct(homeP)} {props.home.abbr}
+      </span>
+    </span>
+  );
+}
+
 function WpRow(props: { label: string; kind: "model" | "book"; homeP: number; home: Team; away: Team }) {
   const { home, away, homeP } = props;
   return (
@@ -233,14 +266,7 @@ function WpRow(props: { label: string; kind: "model" | "book"; homeP: number; ho
         <span class="wp-lab">{props.label}</span>
         <span class="wp-say">{winSentence(homeP, home.name, away.name)}</span>
       </div>
-      <div
-        class="wp-bar"
-        role="img"
-        aria-label={`${props.label}: ${away.abbr} ${pct(1 - homeP)}, ${home.abbr} ${pct(homeP)}`}
-      >
-        <i class="wp-away" style={{ flexGrow: 1 - homeP }} />
-        <i class="wp-home" style={{ flexGrow: homeP }} />
-      </div>
+      <WpBar homeP={homeP} home={home} away={away} label={props.label} />
       <div class="wp-ends num">
         <span>
           {away.abbr} {pct(1 - homeP)}

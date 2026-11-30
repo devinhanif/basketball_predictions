@@ -49,6 +49,8 @@ export interface KeyProp {
   extrapolated: boolean;
   model_source: string;
   model_label: string;
+  /** The stored forecast stamp, which carries "made <UTC instant>" (absent in older servers). */
+  forecast_stamp?: string;
 }
 
 export interface GameSummary {

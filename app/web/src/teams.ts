@@ -36,3 +36,12 @@ const COLORS: Record<string, string> = {
 export function teamColor(abbr: string): string {
   return COLORS[abbr] ?? "#8a9099";
 }
+
+const rgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+
+/** Two team colours too close to tell apart on a win bar (HOU and CHI are both red): the bar then hatches the second one. */
+export function colorsClash(a: string, b: string): boolean {
+  const [r1, g1, b1] = rgb(teamColor(a));
+  const [r2, g2, b2] = rgb(teamColor(b));
+  return Math.hypot(r1 - r2, g1 - g2, b1 - b2) < 90;
+}

@@ -30,7 +30,7 @@ describe("player card: script chances are the combo screen's numbers", () => {
     expect(checked).toBeGreaterThan(20);
   });
   it("the chance tonight is the engine's marginal, with no script", () => {
-    const pl = G.players.find((p) => Object.values(p.stats).some((g) => g?.main_line != null));
+    const pl = G.players.find((p) => Object.values(p.stats).some((g) => g.main_line !== null));
     const card = playerCard(G, shared, pl?.player_id ?? 0);
     const prop = card?.props[0];
     expect(prop).toBeDefined();
@@ -40,7 +40,7 @@ describe("player card: script chances are the combo screen's numbers", () => {
   });
   it("an unknown player gives no card, and a card never carries a count or a price", () => {
     expect(playerCard(G, shared, -1)).toBeNull();
-    const pl = G.players.find((p) => Object.values(p.stats).some((g) => g?.main_line != null));
+    const pl = G.players.find((p) => Object.values(p.stats).some((g) => g.main_line !== null));
     const text = JSON.stringify(playerCard(G, shared, pl?.player_id ?? 0));
     expect(text).not.toMatch(/hist|price|odds|k_all|n_all/);
   });

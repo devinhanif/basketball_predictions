@@ -129,6 +129,8 @@ describe("jobs", () => {
         return { name, gameId: "g", playerId: null, stat: null };
       case "leg":
         return { name, gameId: "g", playerId: 1, stat: "pts", side: "over" };
+      case "player":
+        return { name, gameId: "g", playerId: 1, stat: null, side: "over", script: null };
       case "props":
         return { name, date: null, game: null };
       case "hedge":
@@ -170,6 +172,7 @@ describe("jobs", () => {
     expect(jobOfRoute(sample("live"))).toBe("teams");
     expect(jobOfRoute(sample("game"))).toBe("teams");
     expect(jobOfRoute(sample("leg"))).toBe("props");
+    expect(jobOfRoute(sample("player"))).toBe("props");
     expect(jobOfRoute(sample("parlay"))).toBe("slip");
     expect(jobOfRoute(sample("combo"))).toBe("explore");
     expect(jobOfRoute(sample("today"))).toBe("tonight");
@@ -188,7 +191,8 @@ describe("the rules in the source", () => {
     const users = src.filter((f) => f.endsWith(".tsx") && /teamColor\(/.test(readFileSync(f, "utf8"))).map((f) => f.replace(dir + "/", ""));
     expect(users.sort()).toEqual(["Avatar.tsx", "components.tsx"]);
     const comps = readFileSync(join(dir, "components.tsx"), "utf8");
-    expect(comps.match(/teamColor\(/g)?.length).toBe(1);
+    // the chip's swatch and the two ends of a win bar (Devin, 2026-11-30: win bars wear the two teams' colours)
+    expect(comps.match(/teamColor\(/g)?.length).toBe(3);
   });
 
   it("no hard-coded purple remains outside the token files (the old accent is the job colour now)", () => {
@@ -252,11 +256,13 @@ describe("the rules in the source", () => {
     expect(readFileSync(join(dir, "Shell.tsx"), "utf8")).toContain("<ThemePicker />");
   });
 
-  it("home asks the question, shows four doors and a three-line legend", () => {
-    const home = readFileSync(join(dir, "Home.tsx"), "utf8");
-    expect(home).toContain("What are you here for?");
-    expect((home.match(/<BigDoor /g) ?? []).length).toBe(4);
-    expect((home.match(/<p>/g) ?? []).length).toBe(3);
+  it("home leads with content: a one-line briefing, worth a look, compact games; no door tiles and no colour legend", () => {
+    const home = readFileSync(join(dir, "pages", "Today.tsx"), "utf8");
+    expect(home).toContain("<Briefing");
+    expect(home).toContain("Worth a look");
+    expect(home).toContain("CompactGame");
+    expect(home).not.toMatch(/BigDoor|HomeDoors|What are you here for|How to read the colours|home-legend/);
+    expect(readdirSync(dir)).not.toContain("Home.tsx");
   });
 });
 
@@ -343,8 +349,8 @@ describe("round 2: one no-prices view, switches in the profile menu, the termina
     }
     // priced picks, the book's chance, the price arithmetic and the market columns stay behind `market`
     expect(read("pages", "Today.tsx")).toContain("{!market ? null : <TodaysPicks");
-    expect(read("pages", "Today.tsx")).toContain("learn={!market}");
-    expect(read("pages", "Teams.tsx")).toContain("learn={!market}");
+    expect(read("pages", "Today.tsx")).toContain("market={market}");
+    expect(read("pages", "Teams.tsx")).toContain("market={market}");
     expect(read("Explore.tsx")).toContain('const showPrice = lens === "market";');
     expect(read("Lens.tsx")).toContain("Market screen");
   });
@@ -391,7 +397,8 @@ describe("round 2: one no-prices view, switches in the profile menu, the termina
 
   it("a player named in a game card on home or Teams has a photo with the team colour on its edge", () => {
     const today = read("pages", "Today.tsx");
-    expect((today.match(/<Avatar name=\{p\.name\} team=\{p\.team\}/g) ?? []).length).toBe(2);
+    expect(readFileSync(join(dir, "PropLine.tsx"), "utf8")).toMatch(/<Avatar name=\{p\.name\} team=\{props\.team\}/);
+    expect(today).toContain("<PropLineRow");
     expect(read("Avatar.tsx")).toContain("--av");
   });
 });

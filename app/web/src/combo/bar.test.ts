@@ -64,7 +64,7 @@ describe("terminal counts and photos", () => {
   });
   it("a row whose photo cannot load shows initials: the Avatar always draws the initials under the remote photo", () => {
     const face = Face({ name: "Damian Lillard", team: "POR", playerId: 203081, size: "lg" }) as unknown as VNode<{ children: VNode<AvatarProps> }>;
-    const o = face.props.children;
+    const o = face.props.children as VNode<AvatarProps> & { props: AvatarProps };
     expect(o.type).toBe(Avatar);
     expect(o.props.remote).toBe(true); // the Avatar draws its own initials under the photo and falls back to them when it fails
     expect(o.props.team).toBe("POR");

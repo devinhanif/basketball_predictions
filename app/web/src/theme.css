@@ -1,6 +1,20 @@
 /* Fonts are self-hosted (SIL OFL 1.1; licences beside the files in ./fonts). No font service is contacted. */
 @font-face {
   font-family: "Manrope";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/manrope-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/manrope-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope";
   font-weight: 700;
   font-style: normal;
   font-display: swap;

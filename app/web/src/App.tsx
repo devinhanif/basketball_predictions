@@ -3,6 +3,7 @@ import { Shell } from "./Shell";
 import { useRoute } from "./router";
 import { Game } from "./pages/Game";
 import { Leg } from "./pages/Leg";
+import { PlayerCard } from "./pages/PlayerCard";
 import { ParlayPage } from "./pages/Parlay";
 import { Picks } from "./pages/Picks";
 import { ComboPage } from "./pages/Combo";
@@ -60,6 +61,9 @@ export function App() {
           onStale={setStale}
         />
       );
+      break;
+    case "player":
+      page = <PlayerCard key={`${route.gameId}-${route.playerId.toString()}`} gameId={route.gameId} playerId={route.playerId} stat={route.stat} side={route.side} script={route.script} onStale={setStale} />;
       break;
     case "swipe":
       page = <Swipe date={route.date} onStale={setStale} />;
