@@ -17,6 +17,7 @@ import { useLoad } from "../useLoad";
 import { closedSentence } from "../combo/Bits";
 import { scriptPrior } from "../combo/engine";
 import { playerCard, type CardProp, type Side } from "../combo/playerCard";
+import { dotplot } from "../combo/dots";
 import { ScriptBars } from "../combo/ScriptBars";
 import { hasTipped, scriptSampleRange, scriptWords, SCRIPT_NAME } from "../combo/script";
 import type { ComboGame, ComboShared, ComboStat, ScriptName } from "../combo/types";
@@ -46,8 +47,13 @@ function PropBlock(props: {
   gp: PropView | undefined;
   analyst: boolean;
   highlight: string | null;
+  playerId: number;
 }) {
   const { stat, prop, side, game, shared, gp, analyst } = props;
+  const grid = game.players.find((p) => p.player_id === props.playerId)?.stats[stat];
+  // The dotplot only when its over count is round(20 x the chance shown): the same grid gives both, so a disagreement means no plot.
+  const plot = grid ? dotplot(grid, prop.line, prop.now.over) : null;
+  const dots = plot !== null && (side === "over" || Math.round(20 * prop.now.under) === 20 - plot.over) ? { plot, side } : null;
   const now = prop.now[side];
   const by = Object.fromEntries(SCRIPTS.map((s) => [s, prop.script[s][side]])) as Record<ScriptName, { p: number; change: number }>;
   const what = `${STAT_LABEL[stat]} ${side} ${lineText(prop.line)}`;
@@ -61,6 +67,7 @@ function PropBlock(props: {
             what={`Chance of the ${side} for ${what}`}
             range={usually(gp, stat)}
             sure={sureWords(gp?.model_p_source ?? "line_cal", gp?.extrapolated ?? false)}
+            dots={dots}
           />
           <InfoTap what={what} fields={infoFor(gp, game.made_at, null, "calibrated")} />
         </span>
@@ -96,7 +103,7 @@ function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side }) {
   );
 }
 
-function Body(props: { gd: GameDetail; combo: { game: ComboGame; shared: ComboShared; clock: string } | null; playerId: number; stat: string | null; side: Side; script: string | null }) {
+export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame; shared: ComboShared; clock: string } | null; playerId: number; stat: string | null; side: Side; script: string | null }) {
   const { gd, combo, playerId } = props;
   const analyst = useMode() === "analyst";
   const [side, setSide] = useState<Side>(props.side);
@@ -160,7 +167,7 @@ function Body(props: { gd: GameDetail; combo: { game: ComboGame; shared: ComboSh
         const cp = card?.props.find((p) => p.stat === stat);
         const gp = pv?.props[stat];
         if (cp && combo && !tipped) {
-          return <PropBlock key={stat} stat={stat} prop={cp} side={side} game={combo.game} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} />;
+          return <PropBlock key={stat} stat={stat} prop={cp} side={side} game={combo.game} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} playerId={playerId} />;
         }
         if (!cp && gp && !(combo && tipped)) return <FallbackBlock key={stat} stat={stat} gp={gp} side={side} />;
         return null;
@@ -197,7 +204,7 @@ export function PlayerCard(props: { gameId: string; playerId: number; stat: stri
         const env = co?.kind === "ok" ? co.data : null;
         const cg = env?.combo.games.find((g) => g.game_id === gd.game_id) ?? null;
         const combo = env && cg ? { game: cg, shared: env.combo.shared, clock: env.clock_utc } : null;
-        return <Body gd={gd} combo={combo} playerId={props.playerId} stat={props.stat} side={props.side} script={props.script} />;
+        return <PlayerCardBody gd={gd} combo={combo} playerId={props.playerId} stat={props.stat} side={props.side} script={props.script} />;
       }}
     </View>
   );

@@ -235,8 +235,8 @@ function WpBar(props: { homeP: number; home: Team; away: Team; label?: string })
   const clash = colorsClash(home.abbr, away.abbr);
   return (
     <div class="wp-bar" role="img" aria-label={`${props.label ?? "Our model"}: ${away.abbr} ${pct(1 - homeP)}, ${home.abbr} ${pct(homeP)}`}>
-      <i class="wp-away" style={{ flexGrow: 1 - homeP, background: teamColor(away.abbr) }} />
-      <i class={`wp-home${clash ? " hatch" : ""}`} style={{ flexGrow: homeP, background: teamColor(home.abbr) }} />
+      <i class="wp-away" style={{ flexGrow: 1 - homeP, backgroundColor: teamColor(away.abbr) }} />
+      <i class={`wp-home${clash ? " hatch" : ""}`} style={{ flexGrow: homeP, backgroundColor: teamColor(home.abbr) }} />
     </div>
   );
 }

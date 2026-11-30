@@ -45,12 +45,15 @@ export function infoLines(f: InfoFields): { label: string; value: string }[] {
   ];
 }
 
-/** "usually 18–27 pts" from stored quartiles; null when either is missing. */
+/**
+ * A labelled range from stored quartiles: "half his nights 18\u201327 pts". Never an unlabelled "18-27", which reads as the lowest and
+ * highest (UX playbook U2). Null when either quartile is missing.
+ */
 export function usuallyText(q25: number | null | undefined, q75: number | null | undefined, unit: string): string | null {
   if (typeof q25 !== "number" || typeof q75 !== "number" || !Number.isFinite(q25) || !Number.isFinite(q75)) return null;
   const a = Math.round(q25);
   const b = Math.round(q75);
-  return `usually ${a === b ? a.toString() : `${a.toString()}–${b.toString()}`} ${unit}`;
+  return `half his nights ${a === b ? a.toString() : `${a.toString()}\u2013${b.toString()}`}${unit === "" ? "" : ` ${unit}`}`;
 }
 
 /** How sure we are, in plain words, from the number's source and whether it was clipped at the edge of the checked range. */

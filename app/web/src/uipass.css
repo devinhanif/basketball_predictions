@@ -1,0 +1,670 @@
+/* The 2026-11-30 UI pass, loaded last. Three things live here:
+   1. the type roles (Unbounded headlines / team abbreviations / big numbers, Martian Mono numbers / labels / chrome, Manrope sentences
+      and player names), the same in both looks;
+   2. the two looks as tokens on html[data-mode]: SIMPLE (rounded, a little glow on the active colour, larger type, honesty notes quiet)
+      and ANALYST (the sharp terminal in terminal.css: square, flat, no glow, mono heavier);
+   3. the new pieces: the typed briefing, "worth a look", compact games, the game-card chips, one prop row, the tap-for-range and "i"
+      popovers, the player card with its four script bars, the early-guess note.
+   Colour as navigation is untouched (the job tokens in colour.css); every colour below is a token. */
+
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- 1. type roles ---- */
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font);
+}
+.num,
+.tabular,
+.kicker,
+.eyebrow,
+.tab,
+.label,
+.cal-tag,
+.tip,
+th,
+.jt,
+.jt-word,
+.job-title,
+.dataline,
+.game-state,
+.wb-end,
+.wp-ends,
+.wp-lab,
+.tile-l,
+.kbd,
+.pop-k,
+.early-tag,
+.chip-link,
+.door-name,
+.seg-btn {
+  font-family: var(--mono);
+}
+.team,
+.team.big,
+.big-num,
+.tile-v,
+.brand,
+.pc-now .pop-btn-chance,
+.home-door-name {
+  font-family: var(--display);
+}
+/* a sentence that sits inside a number's box stays in the sentence face */
+.pl-say,
+.worth-text,
+.ol-say,
+.prop-say,
+.pc-name,
+.pl-name,
+.mb-name {
+  font-family: var(--font);
+}
+
+/* ---- 2a. SIMPLE: rounded, larger, a little glow on the active colour, quiet honesty notes ---- */
+html[data-mode="simple"] {
+  --radius: 16px;
+  --radius-sm: 12px;
+  --radius-xs: 8px;
+  --radius-2xs: 8px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --pill: 999px;
+  --glow: 0 0 0 1px color-mix(in srgb, var(--job-ink) 50%, transparent), 0 0 20px color-mix(in srgb, var(--job-ink) 34%, transparent);
+}
+html[data-mode="simple"] body {
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+html[data-mode="simple"] .panel,
+html[data-mode="simple"] .game,
+html[data-mode="simple"] .cgame,
+html[data-mode="simple"] .worth-item {
+  border-radius: var(--radius);
+  border-color: var(--line);
+}
+html[data-mode="simple"] .jobtabs .jt[aria-current="page"],
+html[data-mode="simple"] .tab[aria-current="true"],
+html[data-mode="simple"] .seg-btn[aria-pressed="true"],
+html[data-mode="simple"] .btn.primary,
+html[data-mode="simple"] .chip-link:hover,
+html[data-mode="simple"] .chip-link:focus-visible {
+  box-shadow: var(--glow);
+}
+html[data-mode="simple"] .early,
+html[data-mode="simple"] .quiet-note,
+html[data-mode="simple"] .legend-line {
+  color: var(--muted);
+  font-size: var(--fs-s);
+}
+html[data-mode="simple"] .tab,
+html[data-mode="simple"] .seg-btn,
+html[data-mode="simple"] .chip-link {
+  border-radius: var(--pill);
+}
+
+/* ---- 2b. ANALYST: the terminal, mono heavier, every count shown ---- */
+html[data-mode="analyst"] .num,
+html[data-mode="analyst"] .kicker,
+html[data-mode="analyst"] .tab,
+html[data-mode="analyst"] th,
+html[data-mode="analyst"] .tip,
+html[data-mode="analyst"] .wb-end {
+  font-weight: 600;
+}
+html[data-mode="analyst"] .briefing::before {
+  content: "> ";
+  color: var(--job-ink);
+}
+html[data-mode="analyst"] .early-tag {
+  border-radius: 0;
+}
+
+/* ---- 3. the one-line data notice, on every screen ---- */
+.kbanner.dataline {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-block: 6px;
+}
+.kbanner.dataline .kbanner-text {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- 4. the briefing, typed like a terminal ---- */
+h1.briefing {
+  font-family: var(--mono);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.5;
+  min-height: 3em;
+}
+.caret {
+  display: inline-block;
+  width: 0.6ch;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.18em;
+  background: var(--job-ink);
+  animation: ph-blink 1s steps(2, start) infinite;
+}
+@keyframes ph-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* ---- 5. worth a look, compact games ---- */
+.worth {
+  display: grid;
+  gap: 10px;
+}
+.worth-list,
+.cgames,
+.pl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.worth-item,
+.cgame {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.worth-item:hover,
+.cgame:hover,
+.worth-item:focus-visible,
+.cgame:focus-visible {
+  border-color: var(--job-ink);
+}
+.worth-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.worth-change {
+  color: var(--up);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.cgame {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.cgame-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.wb {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.wb-end {
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.wb .wp-bar,
+.wp .wp-bar {
+  margin-top: 0;
+  height: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-3);
+}
+.wp .wp-bar {
+  margin-top: 4px;
+  height: 14px;
+}
+.wp-bar > i {
+  min-width: 3px;
+}
+.wp-bar > i.hatch {
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bg) 55%, transparent) 0 3px, transparent 3px 7px);
+}
+.quiet-note,
+.more-leagues {
+  margin: 0;
+}
+
+/* ---- 6. one game card: the top is a link, the rows are links, the chips are links ---- */
+.game {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.game-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.game-chips {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.chip-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--to-ink);
+  color: var(--to-ink);
+  background: transparent;
+  text-decoration: none;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.chip-link:hover {
+  background: color-mix(in srgb, var(--to-fill) 12%, transparent);
+}
+.chip-link:focus-visible {
+  outline: 3px solid var(--to-ink);
+  outline-offset: 2px;
+}
+
+/* ---- 7. one prop row ---- */
+.pl-list {
+  gap: 0;
+  margin-top: 8px;
+}
+.pl {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.pl-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.pl-name {
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.pl-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.pl-name:focus-visible {
+  outline: none;
+}
+.pl-name:focus-visible::after {
+  outline: 3px solid var(--job-ink);
+  outline-offset: -2px;
+}
+.pl-team {
+  font-weight: 500;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.pl-say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.pl-q {
+  font-family: var(--mono);
+  flex-basis: 100%;
+}
+.prop-rows {
+  display: none;
+}
+
+/* ---- 8. the two popovers: tap a chance for its range; the thin "i" ---- */
+.pop {
+  position: static;
+  display: inline-flex;
+  vertical-align: middle;
+}
+.pop-btn {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+.pop-btn-chance {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--ink);
+}
+.pop-btn-chance > * {
+  border-bottom: 1px dashed var(--job-ink);
+}
+.pop-btn-chance {
+  background-image: linear-gradient(var(--job-ink), var(--job-ink));
+  background-repeat: no-repeat;
+  background-size: calc(100% - 12px) 1px;
+  background-position: 6px calc(100% - 12px);
+}
+.pop-btn-info {
+  color: var(--muted);
+}
+.pop-btn:hover,
+.pop-btn[aria-expanded="true"] {
+  color: var(--job-ink);
+}
+.pop-btn:focus-visible {
+  outline: 3px solid var(--job-ink);
+  outline-offset: -2px;
+}
+.info-glyph {
+  display: block;
+}
+.pl,
+.pc-prop,
+.early {
+  position: relative;
+}
+.pop-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% - 4px);
+  left: 8px;
+  right: 8px;
+  max-width: 24rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--job-ink);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.45;
+  box-shadow: 0 8px 28px #00000055;
+}
+.pop-panel.end {
+  left: auto;
+}
+.pop-title {
+  font-weight: 800;
+}
+.pop-k {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-right: 4px;
+}
+
+/* ---- 9. the player card ---- */
+.pc-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.pc-who {
+  min-width: 0;
+}
+.pc-name {
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pc-meta,
+.pc-play {
+  margin: 4px 0 0;
+}
+.pc-side {
+  align-self: flex-start;
+}
+.pc-prop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.pc-prop-title {
+  font-family: var(--font);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  margin: 0;
+}
+.pc-now {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.pc-now .pop-btn-chance {
+  font-size: 1.7rem;
+  font-weight: 800;
+  min-height: 52px;
+}
+.pc-sub {
+  margin: 0 0 8px;
+}
+.pc-links {
+  gap: 16px;
+}
+.mb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.mb-row {
+  display: grid;
+  grid-template-columns: 5.4rem minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 2px 0;
+}
+.mb-row.on .mb-name {
+  color: var(--job-ink);
+}
+.mb-name {
+  font-weight: 700;
+  font-size: var(--fs-md);
+}
+.mb {
+  position: relative;
+  display: block;
+  height: 16px;
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+}
+.mb-fill,
+.mb-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transition:
+    width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    left 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mb-fill {
+  left: 0;
+  background: color-mix(in srgb, var(--job-ink) 38%, transparent);
+}
+.mb-seg.up {
+  background: var(--up);
+}
+.mb-seg.down {
+  background: var(--down);
+}
+.mb-tick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.mb-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+  min-width: 6.5rem;
+  text-align: right;
+}
+.mb-end b {
+  font-size: var(--fs-lg);
+}
+.mb-delta {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.mb-delta.up {
+  color: var(--up);
+}
+.mb-delta.down {
+  color: var(--down);
+}
+.mb-rule {
+  grid-column: 1 / -1;
+}
+html[data-mode="simple"] .mb {
+  border-radius: 8px;
+  overflow: visible;
+}
+html[data-mode="simple"] .mb-fill {
+  border-radius: 7px 0 0 7px;
+}
+html[data-mode="simple"] .mb-end b {
+  font-size: 1.15rem;
+}
+
+/* ---- 10. the early-guess note ---- */
+.early {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--muted);
+}
+.early-tag {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid var(--line-strong);
+  padding: 1px 8px;
+  border-radius: var(--pill);
+}
+
+/* ---- 11. avatars: the photo stack is the same size as the initials it sits on ---- */
+.avatar-stack.sm {
+  width: 32px;
+  height: 32px;
+}
+.avatar-stack.md {
+  width: 44px;
+  height: 44px;
+}
+
+/* ---- 12. motion: nothing moves for a visitor who asked for less ---- */
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    display: none;
+  }
+  .mb-fill,
+  .mb-seg {
+    transition: none;
+  }
+}
+@media (max-width: 599px) {
+  .mb-row {
+    grid-template-columns: 4.6rem minmax(0, 1fr) auto;
+  }
+  .mb-end {
+    min-width: 5.2rem;
+  }
+  .pc-now .pop-btn-chance {
+    font-size: 1.45rem;
+  }
+}
+
+/* ---- 13. the range popover's dotplot: the big number sits beside the plot, on the line's row ---- */
+.pop-dots {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dotplot {
+  flex: 1;
+  min-width: 0;
+  display: block;
+}
+.dotplot .dot {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+.dotplot .dot.on {
+  fill: var(--job-ink);
+  stroke: var(--job-ink);
+}
+.dotplot .dot-line {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 2;
+}
+.dotplot .dot-tick {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 7px;
+}
+.pop-big {
+  flex: none;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 800;
+}

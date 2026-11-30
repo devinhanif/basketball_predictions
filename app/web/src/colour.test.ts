@@ -377,22 +377,30 @@ describe("round 2: one no-prices view, switches in the profile menu, the termina
     expect(script).toContain("const H = 812;");
   });
 
-  it("the terminal look: self-hosted mono and display faces, sharp corners, no shadows, a prompt heading", () => {
+  it("the Analyst terminal look: self-hosted mono and display faces, sharp corners, no shadows, a prompt heading; Manrope for sentences", () => {
     const t = read("terminal.css");
     expect(t).toContain('font-family: "Martian Mono"');
     expect(t).toContain('font-family: "Unbounded"');
     expect(t).not.toMatch(/https?:\/\//);
-    expect(t).toMatch(/border-radius: 0 !important/);
+    expect(t).toMatch(/html\[data-mode="analyst"\] \*,[\s\S]*border-radius: 0 !important/);
     expect(t).toMatch(/box-shadow: none !important/);
-    expect(t).toMatch(/\.page-heading-title::before \{\s*content: "> "/);
-    expect(t).toMatch(/--font: "Martian Mono", ui-monospace/);
+    expect(t).toMatch(/html\[data-mode="analyst"\] \.page-heading-title::before \{\s*content: "> "/);
+    expect(t).toMatch(/--font: "Manrope"/);
+    expect(t).toMatch(/--mono: "Martian Mono"/);
+    // the two looks: Simple is rounded with a glow, and neither look is forked into other components
+    const u = read("uipass.css");
+    expect(u).toMatch(/html\[data-mode="simple"\] \{[^}]*--radius: 16px/);
+    expect(u).toContain("--glow:");
+    expect(read("theme.css")).toMatch(/font-weight: 400;[\s\S]*manrope-latin-400-normal/);
+    expect(read("theme.css")).toContain("manrope-latin-500-normal");
+    expect(read("theme.css")).not.toMatch(/https?:\/\//);
     for (const f of ["martian-mono-latin-400-normal", "martian-mono-latin-600-normal", "unbounded-latin-600-normal", "unbounded-latin-800-normal"]) {
       expect(readFileSync(join(dir, "fonts", `${f}.woff2`)).length, f).toBeGreaterThan(5000);
     }
     expect(readFileSync(join(dir, "fonts", "OFL-Martian-Mono.txt"), "utf8")).toContain("SIL Open Font License");
     // no text under 12px: the smallest type token
     expect(readFileSync(join(dir, "theme.css"), "utf8")).toContain("--fs-xs: 0.75rem;");
-    expect(read("main.tsx")).toContain('import "./terminal.css";');
+    expect(read("main.tsx")).toContain('import "./terminal.css";\nimport "./uipass.css";');
   });
 
   it("a player named in a game card on home or Teams has a photo with the team colour on its edge", () => {

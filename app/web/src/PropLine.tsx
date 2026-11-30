@@ -1,6 +1,6 @@
 // One row format for every player with a prop on a game card, the Props screen and Tonight:
 //   with a line:     "Points over 22.5 · 49%"   (the 49% is a button: tap for the usual range; the thin "i" says which model, when and how sure)
-//   without a line:  "31 pts · usually 26–37"
+//   without a line:  "31 pts · half his nights 26–37"
 // The whole row opens the player card (a stretched link; the buttons sit above it). Sorted by distance from 50%, most interesting first.
 import { Avatar } from "./Avatar";
 import { ChanceTap, InfoTap } from "./Chance";
@@ -19,7 +19,7 @@ export function byInterest(rows: readonly KeyProp[]): KeyProp[] {
 
 export function propLineText(p: KeyProp): string {
   return p.line_source === "reference"
-    ? `${num(p.q50, 0)} ${STAT_SHORT[p.stat]} · ${usuallyText(p.q25, p.q75, "")?.trim() ?? "usually not recorded"}`
+    ? `${num(p.q50, 0)} ${STAT_SHORT[p.stat]} \u00b7 ${usuallyText(p.q25, p.q75, "") ?? "range not recorded"}`
     : `${STAT_LABEL[p.stat]} over ${lineText(p.line)}`;
 }
 
