@@ -197,8 +197,10 @@ def test_avg_row_in_the_same_run_does_not_collapse_the_extension(tmp_path: Path)
     assert _by_run(bundle)[("r1", G1, 1000)] == [10.5, 11.5]  # still through r3
 
 
-def test_cal_rows_keep_the_old_rule(tmp_path: Path) -> None:
-    """B2: build._read_lines hands rung_cal / line_cal rows cut at each row's own made_at."""
+def test_cal_rows_are_the_extended_rows(tmp_path: Path) -> None:
+    """B2 superseded (2026-11-30): build._read_lines returns one bundle, paired through the newest
+    covering run; rung_cal / line_cal cut at each run's ``paired_through`` (tests/export/
+    test_cal_pairing.py), so the newest quote below that cutoff is the one they need."""
     from nba.export.build import _read_lines
 
     src = _src(tmp_path)
@@ -212,13 +214,12 @@ def test_cal_rows_keep_the_old_rule(tmp_path: Path) -> None:
         props = forward_predictions(con, Window(D2, 1)).prop_grids
     finally:
         con.close()
-    lines, cal = _read_lines(props, Window(D2, 1), odds, None)
-    assert all(r["snapshot_ts"] <= r["made_at"] for r in cal.rows)
-    assert all(r["paired_through"] == r["made_at"] for r in cal.rows)
-    r1_cal = [r for r in cal.rows if r["run_id"] == "r1" and r["player_id"] == 1000]
-    assert [r["price_american"] for r in r1_cal] == [-110]  # the pre-made_at quote survives
+    lines = _read_lines(props, Window(D2, 1), odds, None)
+    assert isinstance(lines, LinesBundle)
     r1_new = [r for r in lines.rows if r["run_id"] == "r1" and r["player_id"] == 1000]
     assert [r["price_american"] for r in r1_new] == [-150]  # prop_lines shows the newer one
+    assert all(r["paired_through"] == TIP1 - timedelta(minutes=60) for r in r1_new)
+    assert all(r["snapshot_ts"] <= r["paired_through"] for r in lines.rows)
 
 
 def test_player_out_on_the_report_is_not_extended(tmp_path: Path) -> None:

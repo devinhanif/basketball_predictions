@@ -19,7 +19,7 @@ Exactness (for the same production row and the same DraftKings line, the card eq
 - The persisted 199-point grid is only a reproduction check (it must reproduce the row's `p_ge_full` exactly, else `grid_mismatch`); its
   quantiles differ from the 19-point grid by up to about 0.005, so it is not the median/spread source here (it is for `rung_cal`).
 - Built from the production row (`props_context_residual`) only, even when the displayed primary is AVG; AVG grids are never used.
-- One value per (game, player, stat), computed from the PRODUCTION row's own run and made_at (quote received at or before that made_at, `<=`, and before tip) and copied to every row of the prop, so a later row (t15, int, AVG) never carries a line newer than the forecast whose P(over) is used. `main_line`/`price_at`: the newest two-sided non-alternate DraftKings pair under that cutoff.
+- One value per (game, player, stat), computed from the PRODUCTION row's own run (quote received at or before, `<=`, that run's `prop_lines.paired_through`, and strictly before tip) and copied to every row of the prop. `paired_through` is the production row's made_at or, when that row is the latest and unchanged at a later pretip run of its model that covered the game before tip, that run's made_at (amended 2026-11-30, `docs/DESIGN_EXPORT_LINE_PAIRING.md`; before, the cutoff was the row's own made_at). The forecast whose P(over) is used is therefore unchanged at the cutoff. `main_line`/`price_at`: the newest two-sided non-alternate DraftKings pair under that cutoff.
 - `map_sha8`/`fit_through` are read from the loaded map file (its sha is verified on load; a fit after 2025-06-30 is refused).
 
 Fixed null reasons (counted in `manifest.line_cal.null_reasons`, and written per row in `line_cal_null_reason`): `no_book_line`,
@@ -32,7 +32,8 @@ The producer's other leg filters (p_play floor, price present) are offer rules, 
 The app labels it "calibrated (T493)"; when NULL it names `line_cal_null_reason`.
 
 Known non-parity with the panel (the value can differ or be absent on a leg the panel builds, or the reverse):
-(a) the producer takes every line in the newest board snapshot per (book, market, game) at or before production's made_at, and a player the
+(a) the producer takes every line in the newest board snapshot per (book, market, game) at or before production's made_at (since 2026-11-30
+the export's cutoff can be a later covering run, so the card can show a line the panel does not have), and a player the
 newest board dropped has no leg; the export takes the newest two-sided pair per player, so it can still show an older line;
 (b) the producer compares `<=` for the board snapshot; the export's `<=` applies to the pair timestamp of the player's own quotes;
 (c) the export requires a persisted 199-point grid reproducing `p_ge_full` (deliberate integrity check); a recency-routed row is a panel leg

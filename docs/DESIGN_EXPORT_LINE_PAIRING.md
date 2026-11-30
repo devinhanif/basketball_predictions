@@ -39,11 +39,18 @@ Guards added after the adversary review (`docs/reviews/export_pairing_2026-11-10
 * **AVG rows (B1).** The AVG shadow shares the production `run_id` but is another table: its rows keep
   `lines_through = made_at` and never lower a production key's cutoff in `pair_quotes`. An AVG primary
   card shows the production run's quotes (`lines_run_id`), so it shows the extended prices too.
-* **Calibration fields (B2).** `rung_cal` and `line_cal` are computed from a second pairing with the old
-  rule (`lines_through = made_at` for every row), because they keep only the newest quote below
-  `made_at`; feeding them the extended rows would overwrite the quote they need. `build._read_lines`
-  returns `(lines, cal_lines)`. `nba/parlay/top_source.py` keeps its own cut at `prod.made_at`, so a
-  parlay leg price can be older than the card price (accepted, not aligned here).
+* **Calibration fields (B2, superseded 2026-11-30).** Until 2026-11-30 `rung_cal` and `line_cal` came from a
+  second, old-rule pairing (`lines_through = made_at`). Since then (`docs/reviews/cal_pairing_2026-11-30.md`,
+  DECISIONS 2026-11-30 14:55) they read the same rows as `prop_lines`: `build._read_lines` returns one bundle, and
+  `rung_cal_fields.main_line` cuts at the `paired_through` of the run whose quotes it reads
+  (`rung_cal_fields.paired_cutoff`): `book_main_line` / `rung_cal` strictly before it (`<`, as before), `line_cal`
+  at or before it (`<=`, as before), both strictly before the tip. That cutoff is the cutoff the quotes were
+  paired through, so the B2 problem (the newest quote per line and side kept by the pairing lies after the
+  field's own cutoff, and the older one it needed is gone) cannot occur. An AVG primary row reads its production
+  counterpart's run (`lines_run_id`), so it takes that run's cutoff; an AVG-only run keeps its own `made_at`. The
+  calibration inputs are unchanged (the newest production row's grid, `p_ge_full`, `starter_rate`).
+  `nba/parlay/top_source.py` keeps its own cut at `prod.made_at`, so a parlay leg can now lack a line the card
+  shows, or carry an older one (accepted, not aligned here).
 
 ## "Newest pretip run that covered the game"
 

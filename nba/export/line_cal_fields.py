@@ -66,8 +66,9 @@ def attach(
         by_run[(q["run_id"], q["game_id"], int(q["player_id"]), q["stat"])].append(q)
     prod = rcf._production_rows(props)
     why: dict[str, int] = dict.fromkeys(REASONS, 0)
-    # ONE value per (game, player, stat), from the PRODUCTION row's own run and made_at (the producer's
-    # cutoff: a quote received at or before production's made_at, `<=`), copied to every row of the prop
+    # ONE value per (game, player, stat), from the PRODUCTION row's own run, with quotes received at or
+    # before (`<=`) the cutoff that run's quotes were paired through (production's made_at, or for a
+    # latest row the newest covering pretip run; rcf.paired_cutoff), copied to every row of the prop
     done: dict[tuple[str, int, str], tuple[dict[str, Any] | None, str | None]] = {}
     for pk in {(p["game_id"], int(p["player_id"]), p["stat"]) for p in props}:
         done[pk] = _one(prod.get(pk), grids.get(pk), pk, by_run, m, sha8, meta)
@@ -105,8 +106,9 @@ def _one(
     if row is None:
         return None, "no_production_row"
     key = (row.get("lines_run_id") or row["run_id"], pk[0], pk[1], pk[2])
+    quotes = by_run.get(key, [])
     got = rcf.main_line(
-        by_run.get(key, []), row["made_at"] + timedelta(microseconds=1), row["tipoff"]
+        quotes, rcf.paired_cutoff(quotes, row["made_at"]) + timedelta(microseconds=1), row["tipoff"]
     )
     if isinstance(got, str):
         return None, got

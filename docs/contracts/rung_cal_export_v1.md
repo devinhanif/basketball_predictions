@@ -1,7 +1,8 @@
 # rung_cal export fields v1 (nba/parlay -> nba/export -> app)
 
 Per prop row in the app export (pts, reb, ast, fg3m), two OPTIONAL fields:
-- `book_main_line`: number | null, the newest pre-tip two-sided main line (DraftKings preferred, else FanDuel), stamped before made_at; null when none.
+- `book_main_line`: number | null, the newest pre-tip two-sided main line (DraftKings preferred, else FanDuel), stamped before made_at; null when none. (Amended 2026-11-30: "made_at" is the cutoff the row's run quotes were
+  paired through, `prop_lines.paired_through`: made_at, or the newest covering pretip run for a latest unchanged row; always strictly before tip.)
 - `rung_cal`: null, or `{"book": "draftkings", "main_line": 24.5, "price_at": "<ISO Z>", "map_version": "rung_cal_map_v1", "map_sha8": "<8 hex>",
    "lines": [{"line": 19.5, "p_over": 0.83}, ...]}`: one entry per half-point line from the prop's 5th to 95th model percentile (rounded
    outward to .5), p_over = the frozen CAL-rung map applied to the model's own P(over) at that line, with the rung's distance from the book
