@@ -65,6 +65,16 @@ EXCHANGES = frozenset({
     "matchbook", "limitless",
 })  # fmt: skip
 
+#: Sportsbooks by allow-list: the 33 bookmaker keys seen in season 2026's capture (2026-12-01).
+#: Only these enter the consensus; a key on neither list is ``unknown`` (see ``book_type``).
+SPORTSBOOKS = frozenset({
+    "betanysports", "betclic_fr", "betmgm", "betonlineag", "betrivers", "betsson", "betus",
+    "bovada", "circasports", "codere_it", "coolbet", "draftkings", "everygame", "fanatics",
+    "fanduel", "gtbets", "leovegas_se", "lowvig", "marathonbet", "mybookieag", "nordicbet",
+    "onexbet", "pinnacle", "pmu_fr", "sport888", "tipico_de", "unibet_fr", "unibet_nl",
+    "unibet_se", "williamhill", "williamhill_us", "winamax_de", "winamax_fr",
+})  # fmt: skip
+
 #: Second-half markets are posted pre-game by very few books (DraftKings and FanDuel in season
 #: 2026); the real 2nd-half market opens at halftime and is not captured.
 FEW_BOOKS_PERIODS = frozenset({"h2"})
@@ -72,6 +82,8 @@ FEW_BOOKS_PERIODS = frozenset({"h2"})
 #: Polymarket prices beyond this are a no-bid placeholder (nba.export.reader, the same floor).
 POLYMARKET_FLOOR = -1000
 UNUSABLE_PM = "polymarket_placeholder"
+#: the other side(s) of a pairing that holds a placeholder: not a live two-sided price either
+PARTNER_PM = "partner_placeholder"
 
 CONSENSUS_BOOK = "consensus"
 
@@ -82,7 +94,7 @@ COLUMNS: list[tuple[str, str]] = [
     ("period", "VARCHAR"),  # game | h1 | h2
     ("market_kind", "VARCHAR"),  # moneyline | moneyline_3way | spread | total
     ("book", "VARCHAR"),  # vendor book key, or 'consensus'
-    ("book_type", "VARCHAR"),  # sportsbook | exchange | consensus
+    ("book_type", "VARCHAR"),  # sportsbook | exchange | unknown | consensus
     ("side", "VARCHAR"),  # home | away | draw | over | under
     ("point", "DOUBLE"),  # as stored: spread from this side's view; total line; NULL moneyline
     ("pair_point", "DOUBLE"),  # spreads: the HOME side's point; totals: the line; else NULL
@@ -106,8 +118,11 @@ COLUMNS: list[tuple[str, str]] = [
 @dataclass(frozen=True)
 class GameLinesBundle:
     rows: list[dict[str, Any]]
-    excluded_post_tip: int  # quotes of these games/markets received at/after tip or vendor start
+    #: quotes of these games/markets received at/after tip: by the capture's own stamps (SQL) plus
+    #: those our own scheduled-tip gate drops
+    excluded_post_tip: int
     status: str  # ok | absent | no_table | locked | not_requested | disabled | error:<type>
+    excluded_after_made_at: int = 0  # pre-tip quotes received after the export's made_at
 
 
 def american_to_prob(price: int) -> float:
@@ -124,7 +139,23 @@ def devig(raw: Sequence[float]) -> list[float] | None:
 
 
 def book_type(book: str) -> str:
-    return "exchange" if book in EXCHANGES else "sportsbook"
+    """``exchange`` / ``sportsbook`` by the two allow-lists; any other key is ``unknown`` (kept as
+    a row, never pooled into the consensus, counted in the manifest): a new vendor key fails
+    closed (adversary m2, 2026-12-01)."""
+    if book in EXCHANGES:
+        return "exchange"
+    if book in SPORTSBOOKS:
+        return "sportsbook"
+    return "unknown"
+
+
+def unknown_books(rows: Sequence[dict[str, Any]]) -> dict[str, int]:
+    """Rows per book key on neither list (manifest ``game_lines.unknown_books``)."""
+    out: dict[str, int] = defaultdict(int)
+    for r in rows:
+        if r["book_type"] == "unknown":
+            out[r["book"]] += 1
+    return dict(sorted(out.items()))
 
 
 def unusable_reason(book: str, price: int) -> str | None:
@@ -186,17 +217,27 @@ def build_rows(
     raw: Sequence[tuple[Any, ...]],
     tips: dict[str, datetime],
     made_at: datetime,
+    gate: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     """Book rows and consensus rows from :func:`fetch_raw` rows. ``tips``: our real tip per game
-    (the export's ``games.tipoff``); a game not in ``tips`` is dropped. No database access."""
+    (the export's ``games.tipoff``); a game not in ``tips`` is dropped. ``gate`` (optional) gets
+    the counts this function's own known-at gate drops: ``tip_gate`` (at/after our tip or the
+    row's own tip/start stamps) and ``after_made_at`` (pre-tip, after the export's made_at).
+    No database access."""
+    counts = gate if gate is not None else {}
+    counts.setdefault("tip_gate", 0)
+    counts.setdefault("after_made_at", 0)
     # newest quote per (game, market, book, side, point, kind), within the known-at cutoff
     newest: dict[tuple[Any, ...], tuple[Any, ...]] = {}
     for r in raw:
         gid, market, book, side, point, price, recv, kind, _lu, tip, start = r
         if gid not in tips or market not in MARKETS:
             continue
-        cut = min(tips[gid], made_at)
-        if not (recv < tips[gid] and recv < tip and recv < start and recv <= cut):
+        if not (recv < tips[gid] and recv < tip and recv < start):
+            counts["tip_gate"] += 1
+            continue
+        if recv > made_at:
+            counts["after_made_at"] += 1
             continue
         if side not in SIDES[MARKETS[market][1]]:
             continue
@@ -251,7 +292,12 @@ def _fill_devig(rows: list[dict[str, Any]]) -> None:
     for grp in groups.values():
         need = SIDES[grp[0]["market_kind"]]
         sides = [g["side"] for g in grp]
-        if len(sides) != len(need) or set(sides) != need or any(g["unusable"] for g in grp):
+        if any(g["unusable"] for g in grp):
+            for g in grp:  # adversary m3: a placeholder's partner is not a live price either
+                if not g["unusable"]:
+                    g["unusable"], g["unusable_reason"] = True, PARTNER_PM
+            continue
+        if len(sides) != len(need) or set(sides) != need:
             continue
         p = devig([g["implied_prob_raw"] for g in grp])
         if p is None:

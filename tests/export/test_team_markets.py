@@ -35,7 +35,7 @@ def _build(src: Path, out: Path, *, now: datetime = NOW, **kw: Any) -> dict[str,
     )  # fmt: skip
 
 
-def _odds_db(path: Path, quotes: list[tuple[Any, ...]]) -> Path:
+def _odds_db(path: Path, quotes: list[tuple[Any, ...]], stamp_tip: datetime | None = None) -> Path:
     """Capture store with the real DDL; quotes: (game, market, book, side, point, price, recv, kind)
     with tipoff = commence_time = TIP (G_LIVE) or TIP - 1 day (G_PREV)."""
     from nba.odds import live_close as lc
@@ -44,6 +44,7 @@ def _odds_db(path: Path, quotes: list[tuple[Any, ...]]) -> Path:
     con.execute(lc.DDL)
     for g, market, book, side, point, price, recv, kind in quotes:
         tip = TIP if g == G_LIVE else TIP - timedelta(days=1)
+        tip = stamp_tip or tip  # a store whose own tip/start stamps lie (later than the real tip)
         con.execute(
             "INSERT INTO live_book_odds VALUES ('the_odds_api_live', ?, ?, ?, ?, ?, ?, ?, 'ev', "
             "?, ?, 'N', NULL, NULL, ?, ?, ?, NULL, NULL, NULL, 'raw')",
@@ -251,7 +252,7 @@ def test_book_rows_are_devigged_within_book_and_snapshot(src: Path, tmp_path: Pa
         out, "SELECT side, unusable, unusable_reason, p_devig FROM game_lines "
         "WHERE book = 'polymarket' ORDER BY side"
     )  # fmt: skip
-    assert pm == [("over", False, None, None), ("under", True, gl.UNUSABLE_PM, None)]
+    assert pm == [("over", True, gl.PARTNER_PM, None), ("under", True, gl.UNUSABLE_PM, None)]
     assert _rows(
         out, "SELECT DISTINCT book_type FROM game_lines WHERE book IN ('kalshi', 'polymarket')"
     ) == [("exchange",)]
@@ -443,3 +444,124 @@ def test_season_rows_sum_counts_not_rates() -> None:
     assert len(rows) == 1 and rows[0]["n_games"] == 2
     assert rows[0]["efg_pct"] == pytest.approx(10 / 100)  # not the mean of 1.0 and 0.0
     assert rows[0]["poss_source"] == "mixed"
+
+
+# ------------------------------------------------------------------- after review (2026-12-01)
+
+
+def test_one_open_of_the_store_lines_and_game_lines_lock_together(
+    src: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M1: the capture store is opened once; a lock leaves BOTH reads 'locked'."""
+    import nba.export.build as build_mod
+
+    odds = _odds_db(tmp_path / "market_asof.duckdb", _quotes())
+    real = build_mod.reader.open_odds_read_only
+    calls: list[Any] = []
+
+    def counting(*a: Any, **k: Any) -> Any:
+        calls.append(a)
+        return real(*a, **k)
+
+    monkeypatch.setattr(build_mod.reader, "open_odds_read_only", counting)
+    m = _build(src, tmp_path / "ok", odds_db=odds)
+    assert len(calls) == 1
+    assert m["lines"]["status"] == "ok" and m["game_lines"]["status"] == "ok"
+
+    def locked(*a: Any, **k: Any) -> Any:
+        raise duckdb.IOException("IO Error: Could not set lock on file: Conflicting lock")
+
+    monkeypatch.setattr(build_mod.reader, "open_odds_read_only", locked)
+    m = _build(src, tmp_path / "locked", odds_db=odds)
+    assert m["lines"]["status"] == "locked" and m["game_lines"]["status"] == "locked"
+    assert m["row_counts"]["prop_lines"] == 0 and m["row_counts"]["game_lines"] == 0
+
+
+@pytest.mark.parametrize(
+    ("target", "attr", "status_key"),
+    [
+        (gl, "fetch_raw", "game_lines"),
+        (gl, "build_rows", "game_lines"),
+        (tf, "read", "team_game_factors"),
+    ],
+)
+def test_a_raising_new_step_never_fails_the_export(
+    src: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    target: Any,
+    attr: str,
+    status_key: str,
+) -> None:
+    """M1 test: each new step raising leaves the export complete, its table empty, the manifest
+    saying error:RuntimeError, and every other table (prop_lines included) as before."""
+    _box(src)
+    odds = _odds_db(tmp_path / "market_asof.duckdb", _quotes())
+    base = tmp_path / "base"
+    m0 = _build(src, base, odds_db=odds)
+
+    def boom(*a: Any, **k: Any) -> Any:
+        raise RuntimeError("planted")
+
+    monkeypatch.setattr(target, attr, boom)
+    out = tmp_path / "boom"
+    m = _build(src, out, odds_db=odds)
+    assert m[status_key]["status"] == "error:RuntimeError"
+    table = "game_lines" if status_key == "game_lines" else "team_game_factors"
+    assert m["row_counts"][table] == 0
+    assert m["lines"] == m0["lines"]
+    keep = [t for t in TABLES if t != table]
+    a, b = _canonical_all(base, keep), _canonical_all(out, keep)
+    assert a == b
+
+
+def _canonical_all(out: Path, tables: list[str]) -> dict[str, list[tuple[Any, ...]]]:
+    con = duckdb.connect(str(out / DB_NAME), read_only=True)
+    try:
+        return {
+            t: con.execute(f'SELECT * FROM "{t}" ORDER BY ALL').fetchall()  # noqa: S608
+            for t in tables
+        }
+    finally:
+        con.close()
+
+
+def test_unknown_books_fail_closed(src: Path, tmp_path: Path) -> None:
+    """m2: a key on neither list is kept as 'unknown', never pooled, counted in the manifest."""
+    extra = [
+        (G_LIVE, "h2h", "newbook_xx", "home", None, -900, T60, "t60"),
+        (G_LIVE, "h2h", "newbook_xx", "away", None, 600, T60, "t60"),
+    ]
+    odds = _odds_db(tmp_path / "market_asof.duckdb", _quotes() + extra)
+    out = tmp_path / "out"
+    m = _build(src, out, odds_db=odds)
+    assert _rows(out, "SELECT DISTINCT book_type FROM game_lines WHERE book = 'newbook_xx'") == [
+        ("unknown",)
+    ]
+    assert _rows(
+        out, "SELECT n_books FROM game_lines WHERE market = 'h2h' AND book = 'consensus' "
+        "AND side = 'home'"
+    ) == [(4,)]  # fmt: skip
+    assert m["game_lines"]["unknown_books"] == {"newbook_xx": 2}
+    assert gl.book_type("pinnacle") == "sportsbook" and gl.book_type("kalshi") == "exchange"
+    assert len(gl.SPORTSBOOKS) == 33 and not gl.SPORTSBOOKS & gl.EXCHANGES
+
+
+def test_excluded_counters_cover_every_gate(src: Path, tmp_path: Path) -> None:
+    """m4: excluded_post_tip = capture-stamp drops + our own tip gate; after_made_at separate."""
+    lying = [  # stamps say tip is 3 h later; the quote arrived 30 min after the real tip
+        (G_LIVE, "h2h", "fanduel", "home", None, -700, TIP + timedelta(minutes=30), "t60"),
+    ]
+    odds = _odds_db(tmp_path / "a.duckdb", _quotes())
+    _odds_lying = _odds_db(tmp_path / "b.duckdb", lying, stamp_tip=TIP + timedelta(hours=3))
+    con = duckdb.connect(str(odds))
+    con.execute(f"ATTACH '{_odds_lying}' AS b (READ_ONLY)")
+    con.execute("INSERT INTO live_book_odds SELECT * FROM b.live_book_odds")
+    con.close()
+    m = _build(src, tmp_path / "late", odds_db=odds)
+    assert m["game_lines"]["excluded_post_tip"] == 3  # 2 by the capture's stamps + 1 by our tip
+    assert m["game_lines"]["excluded_after_made_at"] == 0
+    assert -700 not in {r[0] for r in _rows(tmp_path / "late", "SELECT price_american "
+                                                                 "FROM game_lines")}  # fmt: skip
+    m = _build(src, tmp_path / "early", odds_db=odds, now=TIP - timedelta(minutes=30))
+    assert m["game_lines"]["excluded_after_made_at"] == 2  # the betmgm T-10 pair

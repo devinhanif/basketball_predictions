@@ -579,43 +579,69 @@ def _factors_stage(
     }  # fmt: skip
 
 
-def _game_lines_stage(
-    games: list[dict[str, Any]],
-    made_at: datetime,
-    odds_db: Path | None,
-    odds_con: duckdb.DuckDBPyConnection | None,
-    enabled: bool,
-) -> game_lines.GameLinesBundle:
-    """``game_lines`` from the capture store (read-only, one filtered read, then closed); can
-    never fail the export: a missing store, a lock or any error leaves the table empty and the
-    manifest says why."""
-    if not enabled:
-        return game_lines.GameLinesBundle([], 0, "disabled")
-    tips = {str(g["game_id"]): g["tipoff"] for g in games if g.get("tipoff") is not None}
+def _open_odds_once(
+    odds_db: Path | None, odds_con: duckdb.DuckDBPyConnection | None
+) -> tuple[duckdb.DuckDBPyConnection | None, bool, str | None]:
+    """The capture store, opened ONCE for both the prop-lines and the game-lines reads, so the two
+    succeed or lock together (adversary M1, 2026-12-01). Returns (connection or None, whether we
+    own it, a status that short-circuits both reads or None). An absent file gives (None, False,
+    None): ``fetch_*`` then report ``absent``."""
+    if odds_con is not None:
+        return odds_con, False, None
+    if odds_db is None:
+        return None, False, "not_requested"
     try:
-        if odds_con is not None:
-            raw, post, status = game_lines.fetch_raw(odds_con, tips)
-        elif odds_db is None:
-            return game_lines.GameLinesBundle([], 0, "not_requested")
-        else:
-            try:
-                con = reader.open_odds_read_only(odds_db)
-            except duckdb.IOException as exc:
-                from nba.db.connect import is_lock_error
+        con = reader.open_odds_read_only(odds_db)
+    except duckdb.IOException as exc:
+        from nba.db.connect import is_lock_error
 
-                if not is_lock_error(exc):
-                    raise
-                return game_lines.GameLinesBundle([], 0, "locked")
-            try:
-                raw, post, status = game_lines.fetch_raw(con, tips)
-            finally:
-                if con is not None:
-                    con.close()
-        if status != "ok":
-            return game_lines.GameLinesBundle([], 0, status)
-        return game_lines.GameLinesBundle(game_lines.build_rows(raw, tips, made_at), post, "ok")
+        if not is_lock_error(exc):
+            raise
+        return None, False, "locked"
+    return con, con is not None, None
+
+
+def _game_lines_fetch(
+    con: duckdb.DuckDBPyConnection | None,
+    games: list[dict[str, Any]],
+    enabled: bool,
+    pre: str | None,
+) -> tuple[list[tuple[Any, ...]], int, str]:
+    """The game-lines read on the shared connection; never raises (except a holdout refusal)."""
+    if not enabled:
+        return [], 0, "disabled"
+    if pre is not None:
+        return [], 0, pre
+    try:
+        return game_lines.fetch_raw(con, _tips(games))
     except guard.ExportRefused:
         raise
+    except Exception as exc:
+        logging.getLogger(__name__).warning("game_lines skipped: %s: %s", type(exc).__name__, exc)
+        return [], 0, f"error:{type(exc).__name__}"
+
+
+def _tips(games: list[dict[str, Any]]) -> dict[str, datetime]:
+    return {str(g["game_id"]): g["tipoff"] for g in games if g.get("tipoff") is not None}
+
+
+def _game_lines_stage(
+    raw: list[tuple[Any, ...]],
+    post: int,
+    status: str,
+    games: list[dict[str, Any]],
+    made_at: datetime,
+) -> game_lines.GameLinesBundle:
+    """``game_lines`` rows from the fetched quotes (in memory, store already closed); can never
+    fail the export: any error leaves the table empty and the manifest says why."""
+    if status != "ok":
+        return game_lines.GameLinesBundle([], 0, status)
+    try:
+        gate: dict[str, int] = {}
+        rows = game_lines.build_rows(raw, _tips(games), made_at, gate)
+        return game_lines.GameLinesBundle(
+            rows, post + gate.get("tip_gate", 0), "ok", gate.get("after_made_at", 0)
+        )
     except Exception as exc:
         logging.getLogger(__name__).warning("game_lines skipped: %s: %s", type(exc).__name__, exc)
         return game_lines.GameLinesBundle([], 0, f"error:{type(exc).__name__}")
@@ -706,11 +732,24 @@ def build_export(
     for prow in fwd.prop_grids:
         tid, how = teams_of.get((prow["game_id"], prow["player_id"]), (None, None))
         prow["team_id"], prow["team_source"] = tid, how
-    lines = _read_lines(fwd.prop_grids, window, odds_db, odds_con)
+    # one open of the capture store for both reads (adversary M1): they succeed or lock together;
+    # held only for the two filtered reads, closed before any pairing
+    ocon, own_odds, pre = _open_odds_once(odds_db, odds_con)
+    try:
+        quotes = reader.fetch_quotes(ocon, fwd.prop_grids, window) if pre is None else None
+        g_raw, g_post, g_status = _game_lines_fetch(ocon, fwd.games, team_markets, pre)
+    finally:
+        if own_odds and ocon is not None:
+            ocon.close()
+    lines = (
+        reader.pair_quotes(fwd.prop_grids, quotes)
+        if quotes is not None
+        else reader.LinesBundle([], 0, pre or "absent")
+    )
     rung = rung_cal_fields.attach(fwd.prop_grids, lines.rows, grids)
     line_cal = line_cal_fields.attach(fwd.prop_grids, lines.rows, grids)
     parlay = parlay_of_day(parlay_dir or REPO_ROOT / "reports" / "parlay", day.isoformat())
-    glines = _game_lines_stage(fwd.games, made_at, odds_db, odds_con, team_markets)
+    glines = _game_lines_stage(g_raw, g_post, g_status, fwd.games, made_at)
 
     players, teams = _names(
         (_ids(fwd.prop_grids, "player_id") | _ids(box, "player_id") | _ids(report, "player_id")
@@ -794,6 +833,8 @@ def build_export(
         "line_cal": line_cal,
         "game_lines": {"status": glines.status, "n_rows": len(glines.rows),
                        "excluded_post_tip": glines.excluded_post_tip,
+                       "excluded_after_made_at": glines.excluded_after_made_at,
+                       "unknown_books": game_lines.unknown_books(glines.rows),
                        "markets": game_lines.summary(glines.rows)},
         "team_game_factors": factors_info,
         "teammate_sits": sits_info,

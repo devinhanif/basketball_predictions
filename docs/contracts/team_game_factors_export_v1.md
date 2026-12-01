@@ -29,7 +29,7 @@ into an "expected pace tonight" number. That would be a raw model number, and it
 - **Game rows**: a game is included once it is final (both scores stored in `games`) and dated **before** the export day.
   A game played earlier on the export day appears in the next day's export.
 - **Season-to-date rows**: for each date `D` that has season-2026 games, up to and including the export day, a team's
-  row sums that team's final games dated **strictly before** `D`. It is what was knowable on the morning of `D`. A team
+  row sums that team's final games dated **strictly before** `D`. It is the current data's view of games before `D`: a later stat correction rewrites past season-to-date rows. That is a revision, not a leak. A team
   with no earlier game has no row for `D`.
 
 ## Definitions
@@ -55,8 +55,15 @@ Season-to-date rates are computed from **summed counts**, never as an average of
 
 Known limitations:
 
-- Team turnovers (shot-clock and 8-second violations charged to the team) and team rebounds are not credited to a
-  player, so they are not in these sums. TOV% and ORB% run slightly low against NBA.com.
+- Team turnovers (shot-clock and 8-second violations charged to the team) are not credited to a player, so they are
+  not in `tov`. In season 2026 they average 0.8 per team-game (up to 4). TOV% therefore runs about 0.6 pp low on average
+  (up to about 3 pp, about 5% relative) against a box score's total turnovers. Measured on 570 team-games against the
+  locally stored ESPN boxes, adversary review 2026-12-01.
+- Rebound counts match that public box score (player sums on both sides), so ORB% is not affected. The NBA.com figure
+  was not compared (no network).
+- Pace uses play-by-play possession counts. These run about 2.8 per team-game below the box formula
+  FGA + 0.44 x FTA - OREB + TOV (with total turnovers), so pace is about 3% below formula-based paces such as
+  Basketball-Reference's.
 - A game where any player row lacks shooting counts is skipped. So is a game where one team has no box rows.
 
 ## Columns

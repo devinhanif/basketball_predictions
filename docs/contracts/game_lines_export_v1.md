@@ -43,8 +43,13 @@ A quote enters only if all three hold:
 2. `received_at < commence_time` (the vendor's start time).
 3. `received_at <= paired_through`, where `paired_through = min(export made_at, tip)`.
 
-The export never shows a price that arrived after the export was made or after tip. Quotes of these games and markets
-received at or after tip are counted in `manifest.game_lines.excluded_post_tip` and never exported.
+The export never shows a price that arrived after the export was made or after tip. Dropped quotes are counted in two
+manifest counters and never exported:
+
+- `manifest.game_lines.excluded_post_tip`: quotes received at or after tip. This counts both the quotes the capture's own
+  stamps exclude (gates 1 and 2 on the store's `tipoff` / `commence_time`) and those only our scheduled-tip gate catches
+  (a store whose stamps are later than the real tip).
+- `manifest.game_lines.excluded_after_made_at`: pre-tip quotes received after the export's `made_at` (gate 3).
 
 ## Rows
 
@@ -57,8 +62,19 @@ pre-tip history, one row per snapshot. `is_latest` marks the rows of each (game,
 screen that shows "the current price" filters `is_latest`.
 
 **Consensus rows** (`book = 'consensus'`, `book_type = 'consensus'`): one row per side per (game, market), from
-**sportsbooks only**. Exchanges and prediction markets are never pooled; they keep their own rows. The exchanges are
-kalshi, polymarket, polymarket_us, novig, prophetx, betopenly, betfair_ex_eu, matchbook and limitless (`game_lines.EXCHANGES`).
+**sportsbooks only**. Exchanges and prediction markets are never pooled; they keep their own rows. Both lists are
+allow-lists in the code:
+
+- Exchanges (`game_lines.EXCHANGES`): kalshi, polymarket, polymarket_us, novig, prophetx, betopenly, betfair_ex_eu,
+  matchbook, limitless.
+- Sportsbooks (`game_lines.SPORTSBOOKS`, the 33 keys seen in season 2026): betanysports, betclic_fr, betmgm,
+  betonlineag, betrivers, betsson, betus, bovada, circasports, codere_it, coolbet, draftkings, everygame, fanatics,
+  fanduel, gtbets, leovegas_se, lowvig, marathonbet, mybookieag, nordicbet, onexbet, pinnacle, pmu_fr, sport888,
+  tipico_de, unibet_fr, unibet_nl, unibet_se, williamhill, williamhill_us, winamax_de, winamax_fr.
+- A key on neither list gets `book_type = 'unknown'`. It is kept as a row, never pooled into the consensus, and counted
+  per key in `manifest.game_lines.unknown_books`. A new vendor key fails closed; adding it to a list is a reviewed code
+  change.
+- Clone books (the Kambi group, winamax_de/fr) each count once in the median.
 
 How the consensus is built. This is the same construction as the props consensus in
 `nba.forward.scorecard.load_closing_lines`, with one difference noted after the steps.
@@ -97,7 +113,7 @@ Timestamps are naive UTC.
 | `period` | VARCHAR | `game` / `h1` / `h2` | |
 | `market_kind` | VARCHAR | `moneyline` / `moneyline_3way` / `spread` / `total` | |
 | `book` | VARCHAR | vendor book key, or `consensus` | e.g. `pinnacle`, `draftkings`, `kalshi` |
-| `book_type` | VARCHAR | `sportsbook` / `exchange` / `consensus` | |
+| `book_type` | VARCHAR | `sportsbook` / `exchange` / `unknown` / `consensus` | by allow-list; `unknown` is never pooled |
 | `side` | VARCHAR | `home` / `away` / `draw` / `over` / `under` | |
 | `point` | DOUBLE | points | spread from this side's view (home -3.5, away +3.5); total line; NULL for moneylines |
 | `pair_point` | DOUBLE | points | the point both sides share: the home spread (so the away +3.5 row has -3.5) or the total line; NULL for moneylines |
@@ -113,17 +129,21 @@ Timestamps are naive UTC.
 | `n_books` | INTEGER | count | consensus rows: books with every side at the consensus point; NULL on book rows |
 | `few_books_pregame` | BOOLEAN | | true for every `h2` row |
 | `unusable` | BOOLEAN | | the quote is not a real price |
-| `unusable_reason` | VARCHAR | `polymarket_placeholder` | Polymarket prices beyond -1000 are no-bid placeholders (same floor as `prop_lines`) |
+| `unusable_reason` | VARCHAR | `polymarket_placeholder` / `partner_placeholder` | Polymarket prices beyond -1000 are no-bid placeholders (same floor as `prop_lines`); the other side(s) of the same book, snapshot and pairing are `partner_placeholder`, because without a live opposite side that price is not a two-sided market either. Neither is de-vigged or pooled. The -1000 floor would also flag a genuine Polymarket heavy-favourite moneyline; none was seen in season 2026. |
 | `paired_through` | TIMESTAMP | UTC | the known-at cutoff used: `min(export made_at, tip)` |
 
 ## Manifest block `game_lines`
 
 - `status`: `ok` / `absent` (no capture file) / `no_table` / `locked` (lock outlasted the retry) / `not_requested`
   (no `--odds-db`) / `disabled` (`--no-team-markets`) / `error:<Type>`. Only `ok` has rows.
-- `n_rows`, `excluded_post_tip`.
+- `n_rows`, `excluded_post_tip`, `excluded_after_made_at` (see Known-at rule).
+- `unknown_books`: rows per book key on neither allow-list.
 - `markets`: for each market, `{games, books (latest snapshot), consensus_games}`.
 
-The stage can never fail the export. Any problem leaves the table empty and the status says why.
+The stage can never fail the export. Any problem leaves the table empty and the status says why. The capture store is
+opened **once** for both `prop_lines` and `game_lines`, so a lock affects both together (`lines.status` and
+`game_lines.status` are both `locked`). The app-export swap guard, which checks `lines.status`, then covers both. A
+`game_lines`-only failure (`error:<Type>`) is not yet guarded; the follow-up is in the build note.
 
 ## Which screens may show it
 

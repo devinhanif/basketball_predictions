@@ -147,6 +147,42 @@ model chance for spreads or totals; anything under `app/`.
 These tables are for display. The market beats our winner model, and spread, total and half markets have no checked
 model at all. Nothing here is a pick, and no stake is suggested.
 
+## After review (adversary SURVIVES / APPROVED, 580646f5 on agent/adversary-game-lines-export)
+
+All five findings applied on this branch, narrowly:
+
+- **M1: one open of the capture store.**
+  - `build_export` opens `market_asof.duckdb` once (`_open_odds_once`) and runs both filtered reads on that connection
+    (`reader.fetch_quotes` for prop lines, `game_lines.fetch_raw`). It closes the store before any pairing.
+  - Prop lines and game lines now succeed or lock together, so the existing swap guard on `lines.status` covers a
+    locked store for both.
+  - Prop-line behaviour is unchanged: the same `fetch_quotes` / `pair_quotes` and the same statuses. The existing
+    absent / no_table / locked test still passes.
+  - New tests: the store is opened exactly once, a lock gives `locked` for both, and making `game_lines.fetch_raw`,
+    `game_lines.build_rows` or `team_factors.read` raise leaves the export complete, the manifest at
+    `error:RuntimeError`, `lines` unchanged and every other table identical.
+  - **Follow-up (separate live-path branch, `nba/ops`, not done here):** in `nba/ops/app_export.py` `lines_regression`,
+    also refuse a stage whose `manifest.game_lines.status != "ok"` over a same-day export whose `game_lines.status == "ok"`.
+    Until then, a `game_lines`-only `error:<Type>` is silent apart from the manifest and a WARNING.
+- **m1: four-factors contract.**
+  - TOV% gap quantified: team turnovers average 0.8 per team-game, so TOV% runs about 0.6 pp low (up to about 3 pp).
+  - The claim that ORB% runs low is removed: rebound counts match the stored public box.
+  - Pace from counted possessions runs about 3% below a formula pace.
+  - "Knowable on the morning of D" now reads "the current data's view of games before D" (stat corrections revise it).
+- **m2: sportsbooks by allow-list.**
+  - `game_lines.SPORTSBOOKS` holds the 33 keys and is named in the contract.
+  - Any other key is `book_type = 'unknown'`: kept as a row, never pooled, counted in `manifest.game_lines.unknown_books`.
+- **m3: placeholder partners.** When a pairing holds a Polymarket placeholder, its other side(s) get
+  `unusable = true, unusable_reason = 'partner_placeholder'`. Neither side is de-vigged or pooled.
+- **m4: exclusion counters.**
+  - `excluded_post_tip` now counts the capture-stamp drops plus those our own scheduled-tip gate drops.
+  - A new `excluded_after_made_at` counts pre-tip quotes after the build time.
+  - Code and contract agree; a test plants a lying-stamp quote (counted, not exported) and a post-build quote.
+
+The additive test still passes: every pre-existing table is identical with the stage on and off, and
+`parlay_of_day.json` is byte-identical. The replay closure is unchanged (nothing outside `nba/export`, `tests/export` and
+`docs/` touched), so the oracle is still expected IDENTICAL 89889f6d.
+
 ## Drafted rows (not appended; the main session decides)
 
 DECISIONS (draft):
