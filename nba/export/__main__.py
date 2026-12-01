@@ -73,6 +73,11 @@ def main(argv: list[str] | None = None) -> int:
         default=REPO_ROOT / "data" / "parlay" / "joint_model.json",
         help="the engine's game model (five numbers, seasons <= 2024) for the scripts step",
     )
+    b.add_argument(
+        "--no-team-markets",
+        action="store_true",
+        help="leave game_lines and team_game_factors empty (additive tables; on by default)",
+    )
     b.add_argument("--parlay-dir", type=Path, default=REPO_ROOT / "reports" / "parlay")
     a = ap.parse_args(argv)
     try:
@@ -82,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
             parlay_dir=a.parlay_dir, odds_db=a.odds_db, roster_dir=a.roster_dir,
             sits_model_root=None if a.no_sits else a.sits_model_root,
             scripts=not a.no_scripts, kalshi_db=a.kalshi_db, paper_db=a.paper_db,
-            game_model=a.game_model,
+            game_model=a.game_model, team_markets=not a.no_team_markets,
         )  # fmt: skip
     except guard.ExportRefused as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
