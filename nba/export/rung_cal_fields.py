@@ -12,7 +12,13 @@ displayed primary is an AVG row; AVG grids are never used. The grid must reprodu
 persisted has no grid (``no_production_grid``).
 
 ``book_main_line``: the newest two-sided (over and under) non-alternate DraftKings quote of the row's
-slate run, received strictly before the row's ``made_at`` and the tip.
+slate run (``lines_run_id``), received strictly before the tip and strictly before the cutoff the
+export paired that run's quotes through (``prop_lines.paired_through``, :func:`paired_cutoff`): the
+row's own ``made_at``, or, for a latest row, the ``made_at`` of the newest pretip run of its model that
+covered the game before tip (write-on-change: the forecast is unchanged there;
+docs/DESIGN_EXPORT_LINE_PAIRING.md). An AVG primary row reads its production counterpart's run, so it
+takes that run's cutoff. The calibration inputs stay the production row's own (grid, ``p_ge_full``,
+``starter_rate``).
 """
 
 from __future__ import annotations
@@ -46,6 +52,14 @@ REASONS = (
 
 def _iso_z(ts: datetime) -> str:
     return ts.replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+def paired_cutoff(quotes: list[dict[str, Any]], made_at: datetime) -> datetime:
+    """The cutoff one run's quotes were paired through (``reader.pair_quotes`` stamps every quote of a
+    (run, game, player, stat) key with the same ``paired_through``, capped at the tip); ``made_at``
+    when no quote carries it (no quotes, or rows built without the pairing)."""
+    cuts = [q["paired_through"] for q in quotes if q.get("paired_through") is not None]
+    return min(cuts) if cuts else made_at
 
 
 def main_line(
@@ -117,7 +131,8 @@ def attach(
     for p in props:
         p["book_main_line"], p["rung_cal"] = None, None
         key = (p.get("lines_run_id") or p["run_id"], p["game_id"], int(p["player_id"]), p["stat"])
-        got = main_line(by_run.get(key, []), p["made_at"], p["tipoff"])
+        qs = by_run.get(key, [])
+        got = main_line(qs, paired_cutoff(qs, p["made_at"]), p["tipoff"])
         if isinstance(got, str):
             why[got] += 1
             continue
