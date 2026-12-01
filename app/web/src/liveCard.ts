@@ -228,7 +228,5 @@ export function playerWord(n: number): string {
   return `${n.toString()} ${n === 1 ? "player" : "players"}`;
 }
 
-/** The step-2 line, built only from the payload: the exact label, the model's chance, and how old it is. */
-export function inGameText(m: InGame): string {
-  return `${m.label}: ${Math.round(m.chance * 100).toString()}% (model as of ${m.as_of}, ${agoText(m.age_s)})`;
-}
+/** Devin, 2026-12-01: the in-game model is not calibrated, so no percent from it reaches the screen, in either lens or mode. */
+export const NO_IN_GAME_CHANCE = "No checked in-game chance yet.";

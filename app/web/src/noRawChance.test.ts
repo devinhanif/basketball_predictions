@@ -7,6 +7,10 @@ import { LineSlider } from "./CardDetail";
 import { Lab } from "./Explore";
 import { Body as DistributionBody } from "./Distribution";
 import { legWords } from "./combo/Bits";
+import { CardRowView } from "./LiveCardParts";
+import { emptyBook, type CardRow, type LiveCard } from "./liveCard";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Ladder, ModelPanel } from "./pages/LegHistory";
 import { resetPrefsCache, setPref } from "./prefs";
 import { withMainLine } from "./combo/engine";
@@ -218,5 +222,35 @@ describe("N8: Swipe and Explore word a prop with no calibrated line anywhere on 
     const off = card(true);
     const moved = { ...off, dist: { ...off.dist, p_ge: PGE }, line: 4.5 };
     expect(render(h(LineSlider, { card: moved }))).toContain("Step back to the calibrated line");
+  });
+});
+
+describe("Devin 2026-12-01: the live card prints no percent from the in-game model", () => {
+  const r = {
+    key: "1|pts", player_id: 1, name: "Synthetic Star", team: "HOM", side: "home", stat: "pts", line: 24.5, cur: 18, need: 7, cleared: false,
+    minutes: 28, fouls: 2, starter: true, status: "playing", reason: null, chance: null, chance_source: null, price: null,
+    in_game: { chance: 0.62, label: "Experimental, not yet tested", known_at: "", age_s: 90, as_of: "Q3 3:39" },
+  } as unknown as CardRow;
+  const lc = { game_id: "g", date: "2024-11-12", state: "in", regulation_left_min: 14.2, overtime: false, status: { period: 3, clock: "4:12", detail: "", elapsed_min: 33.8 } } as unknown as LiveCard;
+  for (const mode of ["simple", "analyst"] as const) {
+    for (const lens of ["base", "market"] as const) {
+      {
+        it(`${mode}, ${lens}: no percent chance, plain sentence, score and pace kept`, () => {
+          resetPrefsCache();
+          setPref("mode", mode);
+          setPref("lens", lens);
+          const out = render(h(CardRowView, { r, card: lc, book: emptyBook(), bookKey: "g", now: 0 }));
+          expect(chances(out)).toEqual([]);
+          expect(out).not.toContain("62");
+          expect(out).toContain("No checked in-game chance yet");
+          expect(out).toContain("18 of 24.5 points");
+        });
+      }
+    }
+  }
+  it("the checkpoint panel source never reads p_model", () => {
+    const src = readFileSync(join(__dirname, "LiveParts.tsx"), "utf8").replace(/\/\/.*$/gm, "");
+    expect(src).not.toContain("p_model");
+    expect(src).toContain("NO_IN_GAME_CHANCE");
   });
 });

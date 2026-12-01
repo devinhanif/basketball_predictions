@@ -53,3 +53,16 @@ Source: `agent/adversary-app-fixround-2:docs/reviews/app_fixround_rereview2_2026
 Left alone by decision: N3' (the whole-percent rule stays strict).
 
 Open (Devin decides, not touched): `TodaysPicks.tsx:48` desk picks; `LiveParts.tsx:403` in-game model; Explore's minutes what-if scaled chance (`Explore.tsx:279`); `LegContext.tsx:224` "Edge after fees" (prints "Model NN% vs ask" from stored parlay records). Also still open: m6, m7. Not run: the n6 check on the real export (this worktree does not open it); no screen reader run for N7.
+
+## Addendum 3, 2026-12-01 (Devin's decisions on the open items)
+
+Decided by Devin on 12-01. App-only changes under `app/web`.
+
+| Item | Decision | Change | Pinned by |
+|---|---|---|---|
+| In-game model chance on the live card (`LiveParts.tsx:403`, and `LiveCardParts.tsx` where the same `in_game` number was printed) | HIDE. The model is not calibrated, so no percent from it appears in either lens, in Simple or Analyst, switch off or on. | The checkpoint panel no longer lists `p_model` rows; it keeps its UNPROVEN label and checkpoint line and says "No checked in-game chance yet." The live score card row prints the same sentence instead of `inGameText` (removed; `NO_IN_GAME_CHANCE` in `liveCard.ts`). Score, pace, progress, minutes and fouls are unchanged. | `noRawChance.test.ts`: a card row carrying an in-game value (0.62) prints no `\d+%` chance and no "62", in both modes and both lenses; the panel source never reads `p_model`. `liveCard.test.ts` step-2 test now pins the sentence. |
+| Desk picks (`TodaysPicks.tsx:48`) | KEEP unchanged. | none | n/a |
+| "Edge after fees" (`LegContext.tsx:224`) | KEEP unchanged. | none | n/a |
+| Explore minutes what-if (`Explore.tsx:279`) | KEEP unchanged. | none | n/a |
+
+Still open: m6, m7. The checkpoint panel itself is not rendered by a test (it loads in an effect); its source is checked instead.

@@ -9,7 +9,7 @@ import {
   asOfText,
   bar,
   emptyBook,
-  inGameText,
+  NO_IN_GAME_CHANCE,
   isRecent,
   minutesText,
   noteChanges,
@@ -166,9 +166,9 @@ describe("freshness", () => {
 });
 
 describe("step 2 line", () => {
-  it("carries the exact label, the stored chance and its age, and nothing else", () => {
-    const s = inGameText({ chance: 0.62, label: "Experimental, not yet tested", known_at: "", age_s: 90, as_of: "Q3 3:39" });
-    expect(s).toBe("Experimental, not yet tested: 62% (model as of Q3 3:39, about 2 min ago)");
+  it("is a plain sentence with no number (Devin, 2026-12-01)", () => {
+    expect(NO_IN_GAME_CHANCE).toBe("No checked in-game chance yet.");
+    expect(NO_IN_GAME_CHANCE).not.toMatch(/\d/);
   });
 });
 

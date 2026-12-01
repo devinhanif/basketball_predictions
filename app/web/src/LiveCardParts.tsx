@@ -1,8 +1,8 @@
 // The live score card: one board per game, and a slate view of every tracked player across tonight's games.
 // Facts only: the count so far against the stored line, minutes, fouls, and one plain sentence of arithmetic. No chance
 // is computed here. Where the export stored a calibrated pre-game chance the server passes it on (and withholds it where a
-// display lock applies); a raw number never reaches this file. The in-game model's chance (step 2) renders only if the
-// payload carries it, under its own label, and nothing here keeps a score of it.
+// display lock applies); a raw number never reaches this file. The in-game model's chance is never shown (Devin, 2026-12-01): a plain
+// sentence says there is no checked one yet.
 import "./liveCard.css";
 import { useMemo, useState } from "preact/hooks";
 import { Avatar } from "./Avatar";
@@ -15,7 +15,7 @@ import {
   asOfText,
   bar,
   gameLabel,
-  inGameText,
+  NO_IN_GAME_CHANCE,
   isRecent,
   paceSentence,
   playerWord,
@@ -102,7 +102,7 @@ export function CardRowView(props: { r: CardRow; card: LiveCard; book: ChangeBoo
           {price.book ? ` (${bookName(price.book)})` : ""}. Not live.
         </p>
       ) : null}
-      {r.in_game ? <p class="lcd-model small num">{inGameText(r.in_game)}</p> : null}
+      {r.in_game ? <p class="lcd-model small num">{NO_IN_GAME_CHANCE}</p> : null}
     </li>
   );
 }

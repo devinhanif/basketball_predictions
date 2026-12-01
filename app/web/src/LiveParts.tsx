@@ -3,6 +3,7 @@ import { api, type LiveCheckpoint } from "./api";
 import { Avatar } from "./Avatar";
 import { CalTag } from "./components";
 import { pctBounded, tipTime } from "./format";
+import { NO_IN_GAME_CHANCE } from "./liveCard";
 import {
   ATTRIBUTION,
   CHECKPOINT_LABEL,
@@ -395,15 +396,9 @@ export function CheckpointPanel(props: { eventId: string; state: GameState }) {
         <b>{CHECKPOINT_LABEL}</b>
       </p>
       <p class="small muted num">
-        Checkpoint at {ck.checkpoint} game minutes (read at {ck.e_used?.toFixed(1)}), {ck.support}. Chance of reaching the number, from the model.
+        Checkpoint at {ck.checkpoint} game minutes (read at {ck.e_used?.toFixed(1)}), {ck.support}.
       </p>
-      <ul class="plain small num">
-        {ck.rows.slice(0, 40).map((r) => (
-          <li key={`${r.player}|${r.stat}|${r.k.toString()}`}>
-            {r.player}: {r.k}+ {r.stat === "fg3m" ? "3PM" : r.stat} <b>{Math.round(r.p_model * 100)}%</b> (has {r.cur}, {r.minutes} min, {r.fouls} fouls)
-          </li>
-        ))}
-      </ul>
+      <p class="small">{NO_IN_GAME_CHANCE}</p>
     </section>
   );
 }
