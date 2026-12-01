@@ -1,0 +1,7 @@
+{
+ "recommended": "kmeans_3",
+ "best_stable_U": 0.007193640688563763,
+ "best_stable": "kmeans_8",
+ "earns_keep_over_C9": false,
+ "n_stable": 17
+}

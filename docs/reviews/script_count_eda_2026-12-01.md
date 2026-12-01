@@ -244,3 +244,193 @@ usefulness as well as on size.
 - P(some k > 4 beats the four on (c)) = 0.35. **Did not happen.**
 - P(predictable pre-game beyond base rates) = 0.80. **Happened** for the recommended labels (k-means 4: CI upper -0.048).
 - P(c') keeps more than a third of the oracle gain) = 0.15. **Did not happen** (about 0).
+
+---
+
+## FOLLOW-UP STEP 0 (written Tue 2026-12-01 14:09 CST from `date`, before any follow-up feature or cluster was computed)
+
+Devin, via the coordinator: the ONE follow-up to this EDA. The question: does clustering on **expectation-relative** features
+beat the current four (C9)? This line is closed after it, whatever it shows. It is exploratory, makes no ledger claim and
+changes nothing served. Script: `research/scratch/script_count_eda_followup.py`. It reuses the first script's stages unchanged,
+with the feature list swapped. Outputs go to `reports/script_count_eda_2026-12-01/followup/`.
+
+**Disclosure.** 2024 has already been used once for this question (the first run above). A win here is a **lead to test, not a
+result**. Seasons 2025 and 2026 are never read.
+
+### Expectations (known before tip only; one construction for every season, 2013-2024)
+- I am **not** refitting the app's mu_t model on 2013-21. Every expectation comes from a single **as-of ratings** construction
+  built inside each season from that season's earlier games only (strictly earlier dates). Each team's season-to-date means are
+  shrunk toward the league's season-to-date mean with a prior weight of 8 games (the app's `prior_k`).
+  - Offense: points per 100 possessions.
+  - Defense: points allowed per 100.
+  - Pace: possessions per team per 48.
+  - Game three-point attempt rate (FG3A/FGA), free-throw rate (FTA/FGA) and turnover rate (TOV per possession), each taken from
+    the team's own games, both sides combined.
+  - League home edge in points per 100: the season-to-date mean of home minus away points per 100, shrunk toward 0 with a weight
+    of 100 games.
+- **How the expected values are built:**
+  - Expected pace = pace_home + pace_away - league pace.
+  - Expected home points per 100 = off_home + def_away - league + edge/2.
+  - Expected away points per 100 = off_away + def_home - league - edge/2.
+  - Expected points = expected pace x points per 100 / 100.
+  - Expected total = the sum of the two. Expected margin = home minus away.
+  - Expected rates = the mean of the two teams' norms.
+- Because this works the same way in every season, the fit can use all of 2013-2023.
+- **Games dropped:** any game where either team has played fewer than 3 games that season (every season, fit and judge alike).
+- **No market lines as inputs** to the features: lines are stored only for 2022-24, not for every season.
+- **Counts:** the player-shift window stays 2022-23 for every arm (the same rows as the first run), so the cell counts are those of
+  the first run, minus the few early-season games. C9 still uses the app's own mu_t, and it is scored on exactly the same games
+  as the clusters (only games that have a label).
+
+### Features (12; each z-scored within its season, as before)
+1. total_rel = final total - expected total.
+2. fav_surprise = (final home margin - expected home margin) x sign(expected home margin). Positive means the expected favourite
+   did better than expected.
+3. abs_margin_rel = |final home margin - expected home margin|.
+4. abs_margin = |final margin|. Kept on purpose: resting starters responds to the actual score, not to the surprise.
+5. pace_rel = pace - expected pace.
+6. fg3a_rel, 7. ft_rel, 8. tov_rel: the game rate minus the two teams' mean season-to-date norm.
+9. decided_min, 10. lead_changes, 11. n_ot, 12. garbage_share: within-game shape, as in the first run.
+- **Each team's points relative to its expectation are not added as separate columns.** Favourite = (total_rel + fav_surprise)/2
+  and underdog = (total_rel - fav_surprise)/2 exactly, so 1-2 already hold them; adding them would only double-weight them.
+- **Dropped from the first run:**
+  - bench minutes share: it is the player-minutes outcome itself, not a game shape;
+  - largest lead: redundant with the margin features.
+
+### Unchanged from STEP 0
+- **Methods:** GMM (full covariance, n_init 5) and k-means (n_init 10), k = 2..12, seed 20261201. Stability refits: 20
+  bootstraps, as in the first run.
+- **Criteria:**
+  - (a) held-out fit: GMM log-likelihood, k-means prediction strength;
+  - (b) stability: mean ARI >= 0.70;
+  - (c) usefulness against C9 with a game-clustered CI (B 2,000) and BH over the 22 cluster sets;
+  - (c') the pre-game mixture;
+  - pre-game predictability (the same logistic and inputs, fit on 2022-23, judged on 2024);
+  - the cell gate (>= 2,000 player-games per cell, >= 100 games per script per season).
+- **Decision rule:** the same. "Beats the four" needs U - U(C9) >= +0.005 with the CI lower bound > 0 and BH p < 0.05.
+  - Also reported, because the coordinator asked: whether any set has U - U(C9) with its CI above zero at any size.
+- **Split:** fit on 2013-2023, judge on 2024.
+
+### Priors (stated before running)
+- P(some expectation-relative cluster set beats C9 on held-out usefulness with a CI above zero, any size) = **0.30**.
+  P(it also clears the +0.005 floor) = **0.05**.
+- P(its pre-game mixture gain is above zero with a CI above zero) = **0.07**. The features are surprises by construction, so
+  little of them should be predictable before tip.
+- Expected size: the best set minus C9 between -0.002 and +0.002 (variance share). The pre-game mixture is about 0
+  (|U'| < 0.0005).
+
+---
+
+## FOLLOW-UP RESULT (run 14:10:44-14:13:20 CST under FOLLOW-UP STEP 0; tables in `reports/script_count_eda_2026-12-01/followup/`)
+
+**Does anything beat the four? No.** No expectation-relative cluster set, at any k from 2 to 12, by either method, explains as
+much player surprise as the current four (C9). Every set is behind C9 with a 95% CI below zero.
+**Does anything make script shifts useful BEFORE tip? No.** The best pre-game mixture is 0.0000 [-0.0002, +0.0002], and C9's
+own pre-game mixture is slightly harmful. The line is closed.
+
+### Data
+- Games: 13,776 of 14,350 kept. Dropped: games where either team had fewer than 3 games that season.
+- Select: 12,594 games (2013-2023). Judge: 1,182 games (2024).
+- Usefulness rows are exactly the first run's: 1,158 games and 23,528 player-games. The usefulness filter (>= 5 prior player
+  games) already excluded every dropped early-season game, so C9 is again 0.0108.
+- Expectation check (`expectation_check.csv`):
+  - the as-of expected total correlates 0.28-0.43 with the final total, and the expected margin 0.31-0.46 with the final
+    margin, by season;
+  - the expected total runs 0.3-5.5 points under the final total (it is a 48-minute expectation, and OT points are not in it).
+    The within-season z-score removes that offset.
+- Seasons 2025 and 2026 were never read.
+
+### Fit and stability (`fit_stability.csv`)
+- The GMM held-out log-likelihood improves up to k = 10 (-5.22 per game against -8.12 at k = 4). It is stable (ARI >= 0.70) at
+  every k except 4 (0.64).
+- k-means prediction strength is >= 0.8 at k = 2, 3 and 5 (0.99, 0.92, 0.86) and 0.78-0.79 at k = 4, 6 and 7. It is unstable
+  from k = 9.
+- 17 of the 22 sets are eligible.
+
+### Usefulness against C9 (oracle; 2024; game-clustered bootstrap B 2,000; BH over the 22 sets)
+| labelling | U | U minus C9 | 95% CI |
+|---|---|---|---|
+| C9 (current four combined) | 0.0108 | 0 | |
+| best stable set: k-means 8 | 0.0072 | -0.0036 | [-0.0052, -0.0019] |
+| k-means 9 (stable? no, ARI 0.69) | 0.0073 | -0.0035 | [-0.0050, -0.0019] |
+| k-means 12 (largest U; unstable, ARI 0.62) | 0.0075 | -0.0033 | [-0.0049, -0.0016] |
+| rule's pick: k-means 3 | 0.0064 | -0.0043 | [-0.0057, -0.0030] |
+| GMM 9-10 (best GMM) | 0.0055 | -0.0053 | [-0.0071, -0.0036] |
+| GMM 4 | 0.0048 | -0.0060 | [-0.0077, -0.0044] |
+
+- Every set has a BH-adjusted p of 1.00, and no CI reaches above zero. The Gaussian log score agrees (C9 +0.0076 per row; best
+  set +0.0048).
+- The relative features did **not** close the gap. They do slightly worse than the first run's season-relative clusters (best
+  0.0086).
+- My reading, not tested: C9's two sharp cuts (total 12 off the expected total; margin 5 or 15) sit on exactly the two axes that
+  move players. Clusters spread their attention over 12 axes, most of which (lead changes, shooting mix, turnovers, overtime)
+  do not move a player's line. In every cluster the shooting-mix and turnover features sit near their expected values.
+
+### The best stable set (k-means 8) in plain words, with one 2024-25 example each (nearest to the centre)
+| shape | share of 2024 games | what happens | starters, pts vs trailing mean (2022-23) | example |
+|---|---|---|---|---|
+| Low-scoring grind | 16% | 16 points under the expected total, slow | -0.7 | Thunder 104-97 Heat, 2024-12-20 |
+| Back-and-forth | 12% | 17 lead changes, decided at the end | +0.7 | Pistons 123-114 Raptors, 2025-01-11 |
+| Underdog rout | 8% | the expected underdog wins by about 21 | -1.1 | 76ers 111-96 Pistons, 2024-11-30 |
+| Favourite wins comfortably | 14% | margin about 17, decided by the 2nd quarter | -0.3 | Grizzlies 124-107 76ers, 2024-11-02 |
+| Overtime thriller | 5% | OT, 22 over the expected total | +2.2 | Pistons 123-121 Heat (OT), 2024-11-12 |
+| Ordinary, slow | 18% | pace 3.5 under expectation, total as expected | +0.4 | Cavaliers 122-111 Trail Blazers, 2025-03-25 |
+| Favourite rout | 12% | margin about 31, decided by minute 13 | -2.0 (bench +1.2) | Mavericks 137-101 Wizards, 2024-12-05 |
+| Fast and high-scoring | 16% | 14 over expected, pace +3 | +1.2 | Warriors 120-117 Mavericks, 2024-11-12 |
+
+The rule's pick, k-means 3, is low-scoring (45%) / rout (23%) / high-scoring and close (32%). Examples:
+- Pacers 115-102 Rockets, 2025-03-04;
+- Warriors 126-102 Mavericks, 2025-02-23;
+- Spurs 125-118 Raptors, 2025-04-13.
+
+### Pre-game predictability (logistic on the T-60 total line, |spread|, injury-Elo, mu_t; fit 2022-23, judged on 2024, n = 1,177 games)
+- k-means 8: -0.045 [-0.064, -0.027] (base 2.019).
+- k-means 3: -0.019 [-0.032, -0.007].
+- C9: -0.041 [-0.061, -0.020].
+- Close alone: -0.005 [-0.011, +0.001]. Not shown to beat its base rate.
+
+### Pre-game mixture of shifts (c')
+| labelling | U' | 95% CI |
+|---|---|---|
+| k-means 8 | 0.0000 | [-0.0002, +0.0002] |
+| k-means 3 | -0.0003 | [-0.0005, -0.0001] |
+| GMM 4 | -0.0000 | [-0.0002, +0.0001] |
+| C9 | -0.0014 | [-0.0019, -0.0010] |
+
+None is above zero.
+
+### Cell sizes (2022-23 shift window; gate: >= 2,000 player-games per cell, >= 100 games per script per season)
+| labelling | smallest cell | cells below 2,000 | smallest script, games per season | gate |
+|---|---|---|---|---|
+| k-means 8 | 1,150 (overtime starters) | 3 | 63 | fails |
+| k-means 3 | 4,353 | 0 | 247.5 | passes |
+| GMM 4 | 1,183 | 2 | 65 | fails |
+| C9 | 1,355 | 6 | 74.5 | fails |
+
+### A frozen test
+Not needed, because nothing beat C9. Had something won, 2024 is spent and 2025 is the holdout, so the only season left to
+confirm it on would be the 2026-27 forward log. That would mean a forward rule, frozen before the look.
+
+### Limits
+- The expectations are weaker than the market's: correlation with the final score is only 0.3-0.45, because these are as-of team
+  ratings without injuries. Noisy expectations push the relative features toward the raw ones, and that can create a null
+  (MODEL_PLAYBOOK question 3).
+- C9's own expectation (the app's mu_t) is no sharper for the total, and C9 still wins on usefulness.
+- A market-line expectation exists only for 2022-24, so it could not be used for every fit season (FOLLOW-UP STEP 0).
+
+### Run time (Devin's speed question)
+- The whole follow-up took **2.6 minutes** wall time on 2 threads:
+  - building the expectations: under 1 s (as-of ratings, no refit of the app's mu_t model, so no refit time to report);
+  - clustering with 20 bootstrap refits: 2.5 minutes;
+  - usefulness and pre-game stages: under 2 s.
+- The slow step is the GMM bootstrap refits at k 8-12 (16-18 s per k).
+- **I did not parallelise it.** At 2.6 minutes the gain is under 2 minutes, and a joblib version would need its own
+  seeded-equivalence proof. It peaked well under 1 GB and finished before 14:15 CST.
+
+### Priors scored (stated in FOLLOW-UP STEP 0)
+- P(some set beats C9 with a CI above zero) = 0.30. **Did not happen** (the best is -0.0036 [-0.0052, -0.0019]).
+- P(beats C9 by the +0.005 floor) = 0.05. **Did not happen.**
+- P(pre-game mixture gain above zero with a CI above zero) = 0.07. **Did not happen** (the best is 0.0000 [-0.0002, +0.0002]).
+- Expected size: best set minus C9 in [-0.002, +0.002]. **Missed low** (-0.0036). The pre-game mixture of about 0 was right.
+
+**Closed.** No further script-count variants (the one follow-up is used).

@@ -1,0 +1,9 @@
+cluster,game_id,date,home_pts,away_pts,pace,decided_min,lead_changes,garbage_share,n_ot,home,away
+0,0022400375,2024-12-20,97,104,96.0,47.3,5.0,0.0,0.0,Miami Heat,Oklahoma City Thunder
+1,0022400534,2025-01-11,123,114,99.5,45.8,16.0,0.0,0.0,Detroit Pistons,Toronto Raptors
+2,0022400301,2024-11-30,96,111,98.0,24.2,0.0,0.06,0.0,Detroit Pistons,Philadelphia 76ers
+3,0022400142,2024-11-02,107,124,100.0,27.0,2.0,0.053,0.0,Philadelphia 76ers,Memphis Grizzlies
+4,0022400002,2024-11-12,123,121,95.1,53.0,6.0,0.0,1.0,Detroit Pistons,Miami Heat
+5,0022401051,2025-03-25,111,122,96.5,42.5,7.0,0.0,0.0,Portland Trail Blazers,Cleveland Cavaliers
+6,0022400326,2024-12-05,101,137,103.0,9.8,2.0,0.14,0.0,Washington Wizards,Dallas Mavericks
+7,0022400007,2024-11-12,120,117,102.5,48.0,9.0,0.0,0.0,Golden State Warriors,Dallas Mavericks

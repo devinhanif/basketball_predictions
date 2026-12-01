@@ -1,0 +1,5 @@
+cluster,game_id,date,home_pts,away_pts,pace,decided_min,lead_changes,garbage_share,n_ot,home,away
+0,0022400007,2024-11-12,120,117,102.5,48.0,9.0,0.0,0.0,Golden State Warriors,Dallas Mavericks
+1,0022400882,2025-03-04,115,102,96.0,41.5,7.0,0.0,0.0,Indiana Pacers,Houston Rockets
+2,0022400002,2024-11-12,123,121,95.1,53.0,6.0,0.0,1.0,Detroit Pistons,Miami Heat
+3,0022400812,2025-02-23,126,102,100.5,6.1,1.0,0.13,0.0,Golden State Warriors,Dallas Mavericks
