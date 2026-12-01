@@ -97,13 +97,25 @@ export interface TeamMarginLeg {
   team: number;
   gt: number;
 }
+/**
+ * "Team X wins". In the copula this is a threshold on the margin latent (the home team's margin), set from the CHECKED win chance of
+ * the game (`p_home`, the number the game page shows), never from the combo file's mu_m and sd_m. The stored own_margin
+ * correlations still say how each player's stat moves with it. Cannot be mixed with a team_margin leg of the same game.
+ */
+export interface TeamWinLeg {
+  kind: "team_win";
+  game_id: string;
+  team: number;
+  /** The checked chance that the HOME team wins this game, strictly between 0 and 1. */
+  p_home: number;
+}
 export interface TotalLeg {
   kind: "total";
   game_id: string;
   line: number;
   side: "over" | "under";
 }
-export type Leg = PlayerLeg | TeamMarginLeg | TotalLeg;
+export type Leg = PlayerLeg | TeamMarginLeg | TeamWinLeg | TotalLeg;
 
 export interface ComboResult {
   p_joint: number;

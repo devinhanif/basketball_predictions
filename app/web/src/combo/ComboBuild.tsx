@@ -1,20 +1,20 @@
 // Framing 4, build your own, as a search (Devin, 2026-12-01): type a player or a team, tap a line chip to put the leg on the slip, flip a leg
 // over or under on the slip itself. Every offered line has a checked chance: the book's own line and the Kalshi-grid rungs the export covers.
 // Legs in one game are tied together by the model; legs in different games are independent (the file stores no link between games).
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { ALT_LABEL, nPlus, onKalshiGrid, rungMap } from "../altLines";
-import { api } from "../api";
 import { useMode } from "../prefs";
 import type { GameDetail, Stat } from "../types";
+import { useEffect } from "preact/hooks";
 import { Card } from "../ui";
 import { CLOSED_SENTENCE, Face, Faces, HowToRead, teamName, OUT_OF_RANGE_NOTE, ResultBlock, legWords, matchup, pc, type Ctx } from "./Bits";
 import { searchRank, teamWords } from "./buildSearch";
 import { PlayNights } from "./PlayNights";
-import { withBookLines } from "./bookLines";
-import { evaluateCombo, intervalProb, lineToBounds, statEntries } from "./engine";
-import { SCRIPT_TITLE, STAT_NAME, hasTipped, offerableLines, scriptGeneric } from "./script";
-import { MAX_SLIP_LEGS, dropGames, removeLeg, setSide, toggleLeg, useSlip, sameLeg, clearSlip } from "./slipStore";
-import { SCRIPTS, type ComboGame, type ComboPlayer, type PlayerLeg, type ScriptName } from "./types";
+import { evaluateCombo, evaluateGiven, intervalProb, lineToBounds, pWin, statEntries } from "./engine";
+import { winLegsOf, useNight } from "./useCandidates";
+import { SCRIPT_TITLE, STAT_NAME, offerableLines, scriptGeneric } from "./script";
+import { MAX_SLIP_LEGS, dropGames, removeLeg, removeWin, setSide, toggleGiven, toggleLeg, toggleWin, useSlip, useWins, sameLeg, clearSlip } from "./slipStore";
+import { SCRIPTS, type ComboGame, type ComboPlayer, type Leg, type PlayerLeg, type ScriptName, type TeamWinLeg } from "./types";
 
 const STATS = ["pts", "reb", "ast", "fg3m"] as const;
 const isStat = (s: string): s is Stat => (STATS as readonly string[]).includes(s);
@@ -81,42 +81,16 @@ function ChipButton(props: { chip: Chip; on: boolean; analyst: boolean; onTap: (
   );
 }
 
-export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
+export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => void }) {
   const { ctx } = props;
   const analyst = useMode() === "analyst";
-  const open = useMemo(() => ctx.payload.games.filter((g) => !hasTipped(g, ctx.clock)), [ctx]);
-  const closed = ctx.payload.games.length - open.length;
+  const { open, closed, details, loaded, cands } = useNight(ctx);
   const legs = useSlip();
+  const { wins, given } = useWins();
   const [q, setQ] = useState("");
-  const [details, setDetails] = useState<Record<string, GameDetail | null>>({});
-  const openIds = open.map((g) => g.game_id).join(",");
   useEffect(() => {
     dropGames(new Set(open.map((g) => g.game_id)));
-    let live = true;
-    for (const g of open) {
-      api.game(g.game_id).then(
-        (r) => {
-          if (live) setDetails((d) => ({ ...d, [g.game_id]: r.data }));
-        },
-        () => {
-          if (live) setDetails((d) => ({ ...d, [g.game_id]: null }));
-        },
-      );
-    }
-    return () => {
-      live = false;
-    };
-  }, [openIds]);
-  const loaded = open.every((g) => g.game_id in details);
-  const cands = useMemo(
-    () =>
-      open.flatMap((g) => {
-        const d = details[g.game_id] ?? null;
-        const pg = d === null ? g : withBookLines(g, d, ctx.payload.shared);
-        return candidatesOf(ctx, g, pg, d);
-      }),
-    [open, details, ctx],
-  );
+  }, [open]);
   const hits = useMemo(() => {
     if (q.trim() !== "") return searchRank(q, cands.map((c) => ({ ...c, name: c.player.name, teams: c.searchTeams })));
     // nothing typed: a few players per game, so the screen is not empty
@@ -129,24 +103,51 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
       })
       .map((c) => ({ ...c, name: c.player.name, teams: c.searchTeams }));
   }, [q, cands]);
+  const teamRows = useMemo(() => {
+    if (q.trim() === "") return [];
+    const items = open.flatMap((g) =>
+      winLegsOf(g, details[g.game_id] ?? null).map((w) => {
+        const abbr = teamName(ctx, w.team);
+        return { w, g, abbr, name: teamWords(abbr)[0] ?? abbr, teams: [abbr] };
+      }),
+    );
+    return searchRank(q, items);
+  }, [q, open, details, ctx]);
   const groups = open.map((g) => ({ g, rows: hits.filter((h) => h.game.game_id === g.game_id) })).filter((x) => x.rows.length > 0);
 
   const [scriptSel, setScript] = useState<ScriptName | "">("");
   const hasAlt = legs.some((l) => l.p_checked !== undefined);
+  const hasWin = wins.length > 0;
   // The script model is checked at the book's line only: with an alt-line leg on the slip there is no script (no conditional ladder is invented).
-  const script: ScriptName | "" = hasAlt ? "" : scriptSel;
+  const script: ScriptName | "" = hasAlt || hasWin ? "" : scriptSel;
   const gamesById = useMemo(() => Object.fromEntries(open.map((g) => [g.game_id, g])), [open]);
   const live = legs.filter((l) => gamesById[l.game_id]?.players.some((p) => p.player_id === l.player_id && statEntries(p).some(([st]) => st === l.stat)) === true);
+  const liveWins = wins.filter((w) => gamesById[w.game_id] !== undefined);
   const result = useMemo(() => {
-    if (live.length === 0) return null;
+    const all: Leg[] = [...live, ...liveWins];
+    if (all.length === 0) return null;
     try {
-      return evaluateCombo(live, gamesById, ctx.payload.shared, script === "" ? null : script);
+      return evaluateCombo(all, gamesById, ctx.payload.shared, script === "" ? null : script);
     } catch {
       return null;
     }
-  }, [live, gamesById, ctx.payload.shared, script]);
-  const sameGame = new Set(live.map((l) => l.game_id)).size <= 1;
+  }, [live, liveWins.length, wins, gamesById, ctx.payload.shared, script]);
+  const sameGame = new Set([...live, ...liveWins].map((l) => l.game_id)).size <= 1;
   const full = legs.length >= MAX_SLIP_LEGS;
+
+  const gameOptions = [...new Set(live.map((l) => l.game_id))].flatMap((id) => {
+    const g = gamesById[id];
+    return g === undefined ? [] : [{ g, ws: winLegsOf(g, details[id] ?? null) }];
+  }).filter((x) => x.ws.length > 0);
+  const givenNow = given.filter((w) => live.some((l) => l.game_id === w.game_id));
+  const givenResult = useMemo(() => {
+    if (givenNow.length === 0 || live.length === 0) return null;
+    try {
+      return evaluateGiven(live, gamesById, ctx.payload.shared, givenNow);
+    } catch {
+      return null;
+    }
+  }, [live, givenNow.length, given, gamesById, ctx.payload.shared]);
 
   if (open.length === 0) {
     return (
@@ -166,7 +167,33 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
         </label>
         {rungsExist ? <p class="small muted">{ALT_LABEL}</p> : null}
         {!loaded ? <p class="small muted" role="status">Loading the book's lines...</p> : null}
-        {groups.length === 0 ? (
+        {teamRows.length > 0 ? (
+          <section class="cb-sgroup" aria-label="Teams">
+            <h3 class="cb-sgroup-h">Teams</h3>
+            <ul class="plain cb-sresults">
+              {teamRows.map((t) => {
+                const on = wins.some((x) => x.game_id === t.w.game_id && x.team === t.w.team);
+                const p = pWin(t.w, t.g);
+                return (
+                  <li class="cb-sres" key={`${t.w.game_id}|${t.w.team.toString()}`}>
+                    <div class="cb-sres-who">
+                      <span>
+                        <strong>{t.name}</strong> <span class="muted small">{matchup(ctx, t.g)}</span>
+                      </span>
+                    </div>
+                    <span class="cb-chips">
+                      <button type="button" class="cb-linechip" aria-pressed={on} disabled={full && !on} onClick={() => { toggleWin(t.w); }} aria-label={`${on ? "Remove" : "Add"} ${t.name} to win, chance ${pc(p, analyst ? 1 : 0)}`}>
+                        <b class="num">to win</b>
+                        <span class="num small">{pc(p, analyst ? 1 : 0)}</span>
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+        {groups.length === 0 && teamRows.length === 0 ? (
           <p class="small" role="status">
             {q.trim() === "" ? "No player in tonight's games has a line with a checked chance yet." : `Nobody matches "${q.trim()}". Check the spelling, or try a team's three-letter code.`}
           </p>
@@ -201,11 +228,19 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
         )}
         {q.trim() === "" && cands.length > hits.length ? <p class="small muted">A few players per game are shown. Type a name or a team to find the rest.</p> : null}
         {full ? <p class="small muted">Eight legs is the most.</p> : null}
+        {props.onFinder !== undefined ? (
+          <p class="small">
+            Not sure what to pick?{" "}
+            <button type="button" class="linklike" onClick={props.onFinder}>
+              Find a parlay for a team you think wins
+            </button>
+          </p>
+        ) : null}
       </section>
 
       <section class="panel" aria-labelledby="cb-legs-h">
         <h3 id="cb-legs-h">Your slip</h3>
-        {legs.length === 0 ? (
+        {legs.length === 0 && wins.length === 0 ? (
           <p class="small muted">No legs yet. Tap a line above.</p>
         ) : (
           <ul class="plain cb-legs">
@@ -237,7 +272,27 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
             })}
           </ul>
         )}
-        {legs.length > 0 ? (
+        {liveWins.length > 0 ? (
+          <ul class="plain cb-legs">
+            {liveWins.map((w) => {
+              const g = gamesById[w.game_id] as ComboGame;
+              return (
+                <li key={`win|${w.game_id}`} class="cb-leg cb-leg2">
+                  <span class="cb-legline">
+                    {teamWords(teamName(ctx, w.team))[0] ?? teamName(ctx, w.team)} to win <span class="muted small">({matchup(ctx, g)}, {pc(pWin(w, g), 0)})</span>
+                  </span>
+                  <span class="cb-legtools">
+                    <button type="button" class="btn small" onClick={() => { removeWin(w.game_id); }} aria-label={`Remove ${teamName(ctx, w.team)} to win`}>
+                      Remove
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        {liveWins.length > 0 ? <p class="small muted">A team to win uses the same win chance as the game page. It is tied to the players in its game; other games stay independent.</p> : null}
+        {legs.length + wins.length > 0 ? (
           <p class="small">
             <button type="button" class="linklike" onClick={clearSlip}>
               Clear the slip
@@ -263,10 +318,54 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
         {live.length > 1 && !sameGame ? <p class="small muted">Legs in different games are treated as independent: the file stores no link between games.</p> : null}
       </section>
 
+      {live.length > 0 && gameOptions.length > 0 ? (
+        <section class="panel" aria-labelledby="cb-given-h">
+          <h3 id="cb-given-h">If a team wins</h3>
+          <p class="small muted">Pick a team to see every leg in its game again, given that team wins. This is a what-if, not a leg.</p>
+          {gameOptions.map(({ g, ws }) => (
+            <div class="field" key={g.game_id}>
+              <span class="small">{matchup(ctx, g)}</span>
+              <span class="seg" role="group" aria-label={`If a team wins, ${matchup(ctx, g)}`}>
+                {ws.map((w) => (
+                  <button key={w.team} type="button" class="seg-btn" aria-pressed={given.some((x) => x.game_id === w.game_id && x.team === w.team)} onClick={() => { toggleGiven(w); }}>
+                    If {teamName(ctx, w.team)} wins
+                  </button>
+                ))}
+              </span>
+            </div>
+          ))}
+          {givenResult !== null ? (
+            <div class="cb-given" role="status">
+              <ul class="plain">
+                {live.map((l, i) => {
+                  const r = givenResult.legs[i];
+                  const g = gamesById[l.game_id];
+                  if (r === undefined || g === undefined) return null;
+                  const moved = given.some((x) => x.game_id === l.game_id);
+                  return (
+                    <li key={`${l.game_id}|${l.player_id.toString()}|${l.stat}`} class="small">
+                      {legWords(l, g)}: <span class="num">{pc(r.p, analyst ? 1 : 0)}</span>
+                      {moved ? (
+                        <>
+                          {" "}then <span class="num">{pc(r.p_given_win, analyst ? 1 : 0)}</span> if {teamName(ctx, (given.find((x) => x.game_id === l.game_id) as TeamWinLeg).team)} wins
+                        </>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p>
+                All legs: <span class="num">{pc(givenResult.p_joint, analyst ? 1 : 0)}</span> overall, <span class="num">{pc(givenResult.p_given, analyst ? 1 : 0)}</span> given the win{given.length > 1 ? "s" : ""} you picked.
+              </p>
+              <p class="small muted">Legs in other games do not move: games are treated as independent.</p>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
       {result !== null ? (
         <Card title="The combined chance" tone="verdict">
           <ResultBlock r={result} sameGame={sameGame} />
-          <PlayNights legs={live} gamesById={gamesById} shared={ctx.payload.shared} script={script} pJoint={result.p_joint} pIndependent={result.p_independent} />
+          {liveWins.length > 0 ? null : <PlayNights legs={live} gamesById={gamesById} shared={ctx.payload.shared} script={script} pJoint={result.p_joint} pIndependent={result.p_independent} />}
         </Card>
       ) : null}
       <HowToRead ctx={ctx}>

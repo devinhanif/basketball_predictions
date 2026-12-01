@@ -13,6 +13,7 @@ import { propsHref, topHref } from "../router";
 import type { ComboResultState } from "../api";
 import { closedSentence, matchup, noLinesSentence, type Ctx } from "../combo/Bits";
 import { BuildTab } from "../combo/ComboBuild";
+import { FinderTab } from "../combo/ComboFinder";
 import { LiftTab } from "../combo/ComboLift";
 import { ScriptTab, type Sub } from "../combo/ComboScript";
 import { TargetTab } from "../combo/ComboTarget";
@@ -21,7 +22,7 @@ import { withBookLines } from "../combo/bookLines";
 import type { ComboGame, ComboShared } from "../combo/types";
 import type { GameDetail } from "../types";
 
-type TabKey = "script" | "lift" | "target" | "build";
+type TabKey = "script" | "lift" | "target" | "build" | "finder";
 
 /** The two faces of the combo file: EXPLORE (the scripts and the target search) and SLIP (lines that move together, and your own build). */
 export type ComboView = "explore" | "slip";
@@ -33,6 +34,7 @@ const TABS_BY_VIEW: Record<ComboView, { key: TabKey; label: string }[]> = {
   slip: [
     { key: "lift", label: "Together" },
     { key: "build", label: "Build" },
+    { key: "finder", label: "Finder" },
   ],
 };
 const FIRST_TAB: Record<ComboView, TabKey> = { explore: "script", slip: "lift" };
@@ -189,7 +191,9 @@ function Body(props: { night: Night; view: ComboView }) {
       <Tabs label={view === "slip" ? "Slip check views" : "Combo mode views"} tabs={TABS_BY_VIEW[view]} value={tab} onChange={setTab} idBase="cb" class="cb-tabs" />
       <TabPanel idBase="cb" value={tab}>
         {tab === "build" ? (
-          <BuildTab ctx={ctx} game={game} />
+          <BuildTab ctx={ctx} game={game} onFinder={() => { setTab("finder"); }} />
+        ) : tab === "finder" ? (
+          <FinderTab ctx={ctx} />
         ) : tipped ? (
           <Card tone="empty">
             <p role="note">{closedSentence(matchup(ctx, game))}</p>

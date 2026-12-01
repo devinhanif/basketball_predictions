@@ -279,7 +279,7 @@ describe("fix round 1: slip landing, leg back door, no stray hues", () => {
     expect(jobOfRoute({ name: "combo", date: null })).toBe("explore");
     expect(jobOfRoute({ name: "parlay", date: null })).toBe("slip");
     const page = read("pages", "Combo.tsx");
-    expect(page).toMatch(/slip: \[\s*\{ key: "lift", label: "Together" \},\s*\{ key: "build", label: "Build" \},\s*\]/);
+    expect(page).toMatch(/slip: \[\s*\{ key: "lift", label: "Together" \},\s*\{ key: "build", label: "Build" \},\s*\{ key: "finder", label: "Finder" \},\s*\]/);
     expect(page).toMatch(/explore: \[\s*\{ key: "script", label: "Scripts" \},\s*\{ key: "target", label: "Target" \},\s*\]/);
     expect(page).toContain('slip: "lift"');
     // No lens gate: every visitor reaches the tabs (the walk visits #/slip on fixtures).

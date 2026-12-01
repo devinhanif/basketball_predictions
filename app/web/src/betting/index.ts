@@ -11,6 +11,7 @@ import { AddToSlip } from "./AddToSlip";
 import { ComparePage } from "./Compare";
 import { HedgePage } from "./Hedge";
 import { SlipPage, SlipPanel } from "./Slip";
+import { FinderPrices } from "./FinderPrices";
 import { IdeasPage } from "./Ideas";
 import { AnalysisPage } from "./Analysis";
 import { BET_PREFIX, type BetRoute, type BettingModule, type BettingNavEntry, type BettingRouteDef } from "./seam";
@@ -80,6 +81,7 @@ export const BETTING_MODULE: BettingModule = {
   nav: NAV,
   AddToSlip: (props) => h(AddToSlip, props),
   ShellPanel: () => h(SlipPanel, null),
+  FinderPrices: (props) => h(FinderPrices, props),
 };
 
 /** An id segment a screen with `param` takes: plain letters, digits and - _ . : (local ids are uuids). */

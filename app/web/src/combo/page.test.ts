@@ -49,7 +49,7 @@ describe("a game that has tipped is closed (the tip rule)", () => {
     expect(page).toContain("hasTipped(game, ctx.clock)");
     expect(page).toContain("closedSentence(matchup(ctx, game))");
     expect(page).toContain("noLinesSentence(matchup(ctx, game))");
-    expect(read("combo/ComboBuild.tsx")).toMatch(/filter\(\(g\) => !hasTipped\(g, ctx\.clock\)\)/);
+    expect(read("combo/useCandidates.ts")).toMatch(/filter\(\(g\) => !hasTipped\(g, ctx\.clock\)\)/);
   });
   it("the clock comes from the API's answer, not from a guess in the browser", () => {
     expect(read("pages/Combo.tsx")).toContain("env.clock_utc");

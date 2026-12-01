@@ -7,6 +7,7 @@
 import type { ComponentChildren, FunctionComponent } from "preact";
 import type { IconName } from "../icons";
 import type { Side } from "../legTypes";
+import type { PlayerLeg } from "../combo/types";
 
 /** Every betting address starts with this path segment: #/bet, #/bet/compare, #/bet/slip, ... */
 export const BET_PREFIX = "bet";
@@ -66,4 +67,6 @@ export interface BettingModule {
   AddToSlip: FunctionComponent<AddToSlipProps>;
   /** Rendered once by the shell beside the page (through BetShellPanel in ../BetSlots). Returns null until built. */
   ShellPanel: FunctionComponent<ShellPanelProps>;
+  /** Kalshi asks for a finder parlay's legs and an estimated combined price. */
+  FinderPrices: FunctionComponent<{ legs: readonly PlayerLeg[] }>;
 }

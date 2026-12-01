@@ -38,6 +38,7 @@ export const teamName = (ctx: Ctx, id: number): string => ctx.teams.get(id) ?? T
 export const matchup = (ctx: Ctx, g: ComboGame): string => `${teamName(ctx, g.away_team)} at ${teamName(ctx, g.home_team)}`;
 
 export function legWords(leg: Leg, g: ComboGame): string {
+  if (leg.kind === "team_win") return "team to win";
   if (leg.kind !== "player") return leg.kind === "total" ? `total ${leg.side} ${leg.line.toString()}` : "margin leg";
   const name = playerOf(g, leg.player_id).name;
   if (leg.p_checked !== undefined) {

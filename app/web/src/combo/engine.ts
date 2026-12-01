@@ -10,6 +10,7 @@ import type {
   Leg,
   PlayerLeg,
   RankedCombo,
+  TeamWinLeg,
   StatGrid,
   TargetCombo,
   TargetResult,
@@ -26,8 +27,8 @@ export const QMC_POINTS = 1500;
 export const QMC_SHIFTS = 8;
 export const SIMPSON_N = 2000;
 const RHO_MAX = 0.9999;
-const SCREEN_BIV_N = 120;
-const SCREEN_QMC: readonly [number, number] = [150, 4];
+export const SCREEN_BIV_N = 120;
+export const SCREEN_QMC: readonly [number, number] = [150, 4];
 export const TESTED_P_MAX = 0.75;
 export const TESTED_RAW_MAX = 0.8;
 export const TARGET_P_MIN = 0.35;
@@ -159,6 +160,8 @@ function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
   const acc = new Map<string, [number, number]>();
   const ents = new Map<string, Entity>();
   const checked = new Map<string, number>();
+  const winP = new Map<string, number>(); // margin entity -> checked P(home wins), when a team_win leg is present
+  const marginKinds = new Set<string>();
   const seen = new Map<string, number>();
   const g = game.game;
   for (const leg of legs) {
@@ -174,8 +177,25 @@ function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
         if (leg.side !== "over" || !(leg.p_checked > 0 && leg.p_checked < 1)) throw new Error("an alt-line leg is an over leg with a chance strictly between 0 and 1");
         checked.set(entKey(e), leg.p_checked);
       }
+    } else if (leg.kind === "team_win") {
+      e = { kind: "margin", player_id: 0, stat: "" };
+      if (!(leg.p_home > 0 && leg.p_home < 1)) throw new Error("a team-win leg needs a checked win chance strictly between 0 and 1");
+      const prev = winP.get(entKey(e));
+      if (prev !== undefined && prev !== leg.p_home) throw new Error("two different win chances for one game");
+      winP.set(entKey(e), leg.p_home);
+      marginKinds.add("win");
+      // the event is a threshold on the margin latent z (standard normal): home wins iff z > Phi^-1(1 - p_home); away wins iff z <= it
+      const t = normPpf(1 - leg.p_home);
+      if (leg.team === game.home_team) {
+        loF = t;
+        hiF = INF;
+      } else if (leg.team === game.away_team) {
+        loF = -INF;
+        hiF = t;
+      } else throw new Error("team is not in the game");
     } else if (leg.kind === "team_margin") {
       e = { kind: "margin", player_id: 0, stat: "" };
+      marginKinds.add("margin");
       let gt = leg.gt;
       if (Math.abs(gt - Math.round(gt)) < 1e-9) gt += 0.5; // integer margin: "wins by more than 6" is M > 6.5
       if (leg.team === game.home_team) {
@@ -197,6 +217,7 @@ function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
         hiF = x;
       }
     }
+    if (marginKinds.has("win") && marginKinds.has("margin")) throw new Error("a team-win leg cannot be combined with a margin leg in one game");
     const key = entKey(e);
     ents.set(key, e);
     seen.set(key, (seen.get(key) ?? 0) + 1);
@@ -230,6 +251,14 @@ function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
         a = INF;
         b = -INF;
       }
+    } else if (e.kind === "margin" && winP.has(entKey(e))) {
+      // latent bounds already; the chance is the checked one exactly, never read from mu_m or sd_m
+      const ph = winP.get(entKey(e)) as number;
+      a = loF;
+      b = hiF;
+      if (hiF === INF && loF > -INF) p = loF === normPpf(1 - ph) ? ph : Math.max(0, 1 - normCdf(loF));
+      else if (loF === -INF && hiF < INF) p = hiF === normPpf(1 - ph) ? 1 - ph : Math.max(0, normCdf(hiF));
+      else p = Math.max(0, normCdf(b) - normCdf(a));
     } else if (e.kind === "margin") {
       [a, b, p] = normIntervalLatent(g.mu_m, g.sd_m, loF, hiF);
     } else {
@@ -569,6 +598,94 @@ export function evaluateCombo(
   });
   return { ...res, above_tested_range: parts.flatMap((r) => r.above_tested_range) };
 }
+
+// ---------------------------------------------------------------- "if X wins": a condition on the win event
+
+export interface WinConditional {
+  /** the checked chance that the team wins (the game page's number, exactly) */
+  p_win: number;
+  /** P(all the legs and the win) */
+  p_joint_and_win: number;
+  /** P(all the legs | the win) = p_joint_and_win / p_win */
+  p_given_win: number;
+  /** P(all the legs) with the win not assumed */
+  p_joint: number;
+  /** each leg on its own: P(leg) and P(leg | the win) */
+  legs: { p: number; p_given_win: number }[];
+}
+
+/** P(team wins) from the checked chance: the home number, or one minus it for the away team. Throws for a team not in the game. */
+export function pWin(win: TeamWinLeg, game: ComboGame): number {
+  if (win.team === game.home_team) return win.p_home;
+  if (win.team === game.away_team) return 1 - win.p_home;
+  throw new Error("team is not in the game");
+}
+
+/**
+ * The legs of ONE game given that `win`'s team wins: P(legs and win) / P(win), from the same copula (the win is a threshold on the margin latent,
+ * set from the checked win chance). Legs in other games are not touched by this: games are independent, so their chances do not move.
+ */
+export function conditionalOnWin(
+  legs: readonly Leg[],
+  game: ComboGame,
+  shared: ComboShared,
+  win: TeamWinLeg,
+  qmc: readonly [number, number] = [QMC_POINTS, QMC_SHIFTS],
+  bivN: number = SIMPSON_N,
+): WinConditional {
+  const pw = pWin(win, game);
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const both = evaluateGameLegs([...legs, win], game, shared, null, qmc, bivN);
+  const alone = evaluateGameLegs(legs, game, shared, null, qmc, bivN);
+  const per = legs.map((l) => {
+    const one = evaluateGameLegs([l], game, shared, null, qmc, bivN);
+    const two = evaluateGameLegs([l, win], game, shared, null, qmc, bivN);
+    return { p: one.p_joint, p_given_win: clamp(two.p_joint / pw) };
+  });
+  return { p_win: pw, p_joint_and_win: both.p_joint, p_given_win: clamp(both.p_joint / pw), p_joint: alone.p_joint, legs: per };
+}
+
+export interface SlipGiven {
+  /** all legs hit, nothing assumed (games multiply) */
+  p_joint: number;
+  /** all legs hit given every stated win; the games without a stated win are untouched */
+  p_given: number;
+  /** each leg, in the order given: its chance alone and its chance given the win stated for its game (equal where none is stated) */
+  legs: { p: number; p_given_win: number }[];
+}
+
+/** A slip's legs (player legs, any games) given some teams win (one per game). Legs in a game with no stated win do not move: games are independent. */
+export function evaluateGiven(legs: readonly PlayerLeg[], games: Readonly<Record<string, ComboGame>>, shared: ComboShared, wins: readonly TeamWinLeg[]): SlipGiven {
+  const winBy = new Map(wins.map((w) => [w.game_id, w]));
+  const ids = [...new Set(legs.map((l) => l.game_id))].sort(cmpStr);
+  const per = new Map<string, { p: number; p_given_win: number }>();
+  let pJoint = 1;
+  let pGiven = 1;
+  for (const id of ids) {
+    const g = games[id];
+    if (g === undefined) throw new Error(`game ${id} is not in the payload`);
+    const here = legs.filter((l) => l.game_id === id);
+    const w = winBy.get(id);
+    if (w === undefined) {
+      const r = evaluateGameLegs(here, g, shared);
+      pJoint *= r.p_joint;
+      pGiven *= r.p_joint;
+      for (const l of here) {
+        const one = evaluateGameLegs([l], g, shared).p_joint;
+        per.set(legId(l), { p: one, p_given_win: one });
+      }
+    } else {
+      const c = conditionalOnWin(here, g, shared, w);
+      pJoint *= c.p_joint;
+      pGiven *= c.p_given_win;
+      here.forEach((l, i) => {
+        per.set(legId(l), c.legs[i] as { p: number; p_given_win: number });
+      });
+    }
+  }
+  return { p_joint: pJoint, p_given: pGiven, legs: legs.map((l) => per.get(legId(l)) as { p: number; p_given_win: number }) };
+}
+const legId = (l: PlayerLeg): string => `${l.game_id}|${l.player_id.toString()}|${l.stat}|${l.line.toString()}|${l.side}`;
 
 // ---------------------------------------------------------------- script priors
 
