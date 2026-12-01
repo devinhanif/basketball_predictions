@@ -16,7 +16,7 @@ this defect; the code is unchanged), and the API pin test for the one book line 
 
 Verdict: BLOCKED
 
-(merge of app/ after the blocker fix and Devin's phone look; see "May it merge" at the end.)
+(merge of app/ after the blocker fixes and Devin's phone look; see "May it merge" at the end.)
 
 ## Data and servers used
 
@@ -25,8 +25,11 @@ Verdict: BLOCKED
   (410 posted props here, 407 in the builder's note).
 - A local API on the real export **started** this time (port 8377, branch code; port 8378, base e08dfe4d code, same snapshot,
   both `read_only`, GET only). So items 2, 3 and 4 were measured through the API itself, old against new, not only recomputed.
-- Never loaded season 2025 rows for any attack (the export's box_history carries 2025 for the app's history panels; no attack
-  read them). DuckDB opened `read_only=True` only.
+- Season 2025, stated plainly: the export's `box_scores` carry seasons 2022 to 2026 (manifest `box_history_seasons`) for the
+  app's history panels, so the two API processes I started loaded those rows into memory exactly as the app does. No attack
+  query selected, counted or scored a 2025 row: every number here is from tonight's 2026-12-01 slate, its props, the combo file
+  and Kalshi lines. If this counts as a touch, it is the app's own load path, not a model evaluation. DuckDB opened
+  `read_only=True` only.
 
 ## Per-check table
 
