@@ -162,7 +162,7 @@ is published**; S12 anchor presence by played / DNP and by `p_play` < 0.9 (pulle
 of K and LINE_CAL at Pinnacle t60 main x.5 lines (share of legs within 0.01; S4 of the review).
 
 ## 7. Minimum-data gate and sizing (non-negotiable 8), forecasts and counts only
-**Counts, measured on Tue 2026-12-01 between 13:39:58 (rev 0 commit) and 13:59 CST**, script `gate_counts.py` (scratchpad; no `y`,
+**Counts, measured on Tue 2026-12-01 during rev 0, before its commit at 13:39:58 CST (no clock reading was taken at the time)**, script `gate_counts.py` (scratchpad; no `y`,
 `minutes`, `over`, `status` value selected; `_dnp` only to keep played legs):
 
 | check | measured (2023 / 2024) | bar | pass |
