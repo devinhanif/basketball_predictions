@@ -873,6 +873,14 @@ Morning job (`local.nba.daily-morning`, 07:00 CDT = 08:00 ET), in order: `ingest
 `fetch_tracking`, `fetch_hustle`, `fetch_officials`, `fetch_matchups`, `postgame_load`, **`stints_nightly`**, `data_snapshot`, `data_diff`,
 `data_check`, backup, Drive copies.
 
+* **Checkpoint copies (2026-12-01).** Two steps. `backup_checkpoints_drive` copies the look snapshots with
+  `rclone copy --immutable --exclude /checkpoint_log.jsonl`: a snapshot changed after its first upload fails rc 6.
+  `backup_checkpoint_log_drive` copies the append-only `checkpoint_log.jsonl` with `copyto --backup-dir
+  gdrive:nba_backups/checkpoint_log_history --suffix -<timestamp>`: a changed log replaces the remote one only after the
+  old remote version has been moved into the history folder, so a truncated local log cannot erase it. Before this,
+  the log rode in the `--immutable` copy and failed rc 6 every morning from 2026-11-20 (the second look appended to it).
+  Review: `docs/reviews/backup_checkpoints_fix_2026-12-01.md`.
+
 * **Why** (Devin, 2026-10-21: "can we not do an early morning version that says why?"): the forecast and the briefing
   must not wait behind the slow post-game fetches. `early_forecast` is the pretip predict call with the same flags
   (`--roster-source "$ROSTER"` from `ops/roster_source.sh`, int and lower-tail variants, the pplay, full, avg and combo
