@@ -1,3 +1,27 @@
+# HANDOFF 2026-12-01 15:5x CST (session 11-30 17:08 -> 12-01 16:00; START A FRESH SESSION; read this block first)
+
+**Phone summary for Devin:**
+1. **Merged to main today (both oracle IDENTICAL 89889f6d, holdout rows logged first):** 4a calibration pairing (caf0d942) and the team-markets + four-factors export tables (7d762d93; first live run 15:35 CST clean: game_lines 93,572 rows / 50 games, team_game_factors 1,780 rows). Reverts: `git revert -m 1 <sha>`.
+2. **App, NOT merged:** agent/app-play-nights at 36de4c49. On it: your six phone fixes (slip builder as a search with chips; covered lines only; one book line; Kalshi-grid alt lines; tappable recency dots; no duplicate lists), the parlay finder (belief optional, "if X wins", team-win legs from the checked win chance), and the fixes for the last review's two blockers. The fix commit be07915f and the finder 68f9e1cf are NOT reviewed yet. Last commit is WIP (an unwired data module for team markets and four factors).
+3. **Not built yet:** four factors and pace on game pages, the team markets view, Kalshi's ask at every rung, the record file ("how right have these numbers been": held for the LINE_CAL_LIVE look), typed questions (needs Ollama).
+4. **Parked:** DIST_RECAL (the whole-forecast calibration rule). **Closed:** more than four game scripts (two runs, both say keep four).
+5. **Yours to answer:** (a) add a named "regular game" to GAME_SCRIPTS_FORWARD before it freezes, relabel scripts in fan words, label per-script shifts as "if this happens" views; (b) the LINE_CAL_LIVE look go when the count reaches 200 games (see ops note below first).
+6. **Ops, tonight:** plug the Mac in (watchdog has asked all day; runs stopped 10:50 to 12:40 on battery).
+
+**Next session, in order:**
+1. Adversary diff review of 228c7f61..be07915f (finder 68f9e1cf + fixes be07915f): the finder's maths and ranking rule, B1 fit range at the API and web, B2 (no raw chance and no hit count beside a chance in API-written text), M1, M2. Reviewers have been allowed local servers on the real export; builders have not.
+2. Finish minors m2, m3, m4, m6 from docs/reviews/app_round1_adversary_2026-12-01.md (agent/adversary-app-round1 043b3063).
+3. Devin's phone check: `bash ~/Downloads/nba-scratch-1201/stage_link.sh` (prints a same-Wi-Fi link first, then tries a Cloudflare tunnel 3 times; rebuild app/web first with `env -u VITE_PH_BETTING npm run build` in ~/Downloads/nba-wt-play-nights after `git pull --ff-only`). Move that script into app/scripts on the next app commit.
+4. Merge the app stack (app/ only) on Devin's go.
+5. App round 2 from the WIP: exact next step is in docs/reviews/app_parlay_finder_2026-12-01.md on the branch (wire TeamData into ExportStore, fill market_home from the consensus row, three GET routes, fixtures, screens). Order: four factors, team markets (market lens only; no model chance on spread, total, halves), Kalshi rung asks. Contracts on main: docs/contracts/game_lines_export_v1.md, team_game_factors_export_v1.md.
+6. Design note to Devin before building: plain-language reasons why; screens organised around questions; the eight game types as an explainer; combo mode around the copula with a named regular game.
+7. Pipeline follow-up (own branch, oracle, go): nba/ops lines_regression should guard game_lines.status.
+8. Roadmap phases 2 and 3 (docs/ROADMAP_CLEAR_AND_ASK.md): facts layer, then the local question box that fills the finder's form (8 GB Mac: 3-4B model; Devin installs Ollama).
+
+**Ops findings 12-01 (none caused by the merges; not chased):** daily-morning exited rc=6 at 08:16 because backup_checkpoints_drive failed (Drive backup; check the rclone Google client, flagged for retirement in the 11-17 block) and data_check_advisory returned 3; pretip predict failed rc=5 at 12:42 and no pretip ran 10:50 to 12:40 (on battery); coverage for 12-01 says roster_files 0/16 slate teams (data/rosters/2026-12-01), though predict ran clean at 15:20 after both merges; Kalshi snapshots 3 to 22 a day instead of 96 on 11-25..11-30; data/kalshi/raw 3.2 of 5 GB; 39 unmatched Kalshi names (142 asks dropped). LINE_CAL_LIVE's look needs the daily ingest green for the 3 days before it: 11-29 and the 12-01 12:42 failure sit in that window; decide with Devin what counts.
+
+**Records:** DECISIONS rows of 11-30 and 12-01; PREDICTIONS_LEDGER (five rows scored today); retro docs/reviews/retro_2026-12-01.md (seven incidents, a proposed rule each: test "never show X" at the API boundary; read the ledger before naming a cause; run a harness before a pre-freeze read; start a timer for any time window). Scratch for Devin to delete: ~/Downloads/nba-scratch-1201 (about 9 GB, holds stage_link.sh: copy it out first), -1117, -1118; reports/prereg_dist_recal/model_rows_20261201 (37 MB) stays while DIST_RECAL is parked. Worktrees made today: nba-wt-{skill-map,dist-recal,script-count,team-markets-survey,game-lines-export,adv-fixround,adv-app-round1,adv-game-lines} and .claude/worktrees/adversary-dist-recal-prefreeze.
+
 # UPDATE 2026-12-01 13:5x CST (time corrected; first written as a guess): roadmap, Devin's app list, three lanes running (read this first)
 
 **UPDATE 12-01 14:3x CST (time corrected; first written as a guess) (supersedes rows of the block below where they differ):**
