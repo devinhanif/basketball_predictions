@@ -1,270 +1,335 @@
 # DIST_RECAL: one honest forecast. Can the stored integer-grid distribution of production props be recalibrated so that every chance at any line, every band and every simulated joint is read from it and is honest? (pre-registration)
 
-Status: **DRAFT, revision 0, written by the modeler Tue 2026-12-01 13:37-14:30 CST (clock read by `date`), branch
-`agent/modeler-dist-recal` off main `abe0a94b`. Not frozen. No map fitted, no outcome read, no row scored. Not reviewed by the adversary.**
-- **How it becomes the rule:** the main session commits `prereg(DIST_RECAL): <sha256>` of everything above `=== RESULTS BELOW ===`
-  (`awk '/^=== RESULTS BELOW ===$/{exit} {print}' docs/prereg/DIST_RECAL.md | shasum -a 256`) after (1) LINE_CAL_LIVE's one look has
-  returned a word (section 9), (2) Devin settles section 12, (3) a harness exists with the identity, planted-future and synthetic tests of
-  section 7, and (4) an adversary pre-freeze read returns READY (a hard stop, BEST_PRACTICES 2026-10-12). The file is renamed
-  `DIST_RECAL.md` in the freeze commit.
-- **Origin:** Devin, 2026-12-01, through the main session: "every app screen reads numbers from one honest forecast". **Follows advice in
-  part** (the CALIBRATION_EVERYWHERE plan and the 11-17 calibration program asked for whole-distribution calibration, item 3a), **and is
-  partly against my evidence** (section 1: the market-free version of this idea has already lost once, T339). I flag that before drafting.
-- **Prior work:** `docs/reviews/dist_recal_prior_work_2026-12-01.md` (what was tried, how it ended, what is closed).
-- **Season labels:** `games.season`. Stage 1: 2023 (select) and 2024 (report), stored out-of-fold rows only. Stage 2a: season 2025, one
-  logged touch, only on Devin's yes (section 5). Stage 2b: season 2026 live rows after LINE_CAL_LIVE's look. Nothing else.
+Status: **DRAFT, revision 1. Not frozen. No map fitted, no outcome read, no row scored.** Branch `agent/modeler-dist-recal`.
+- Revision 0: commit `978c0d4c`, committer time 2026-12-01 13:39:58 CST (read with `git log`). Its "written at" times were not clock
+  readings and are withdrawn (review M9).
+- Revision 1: started after `date` read Tue Dec 1 13:59:24 CST 2026; its commit time is the authoritative stamp. It applies the adversary
+  pre-freeze read NOT_READY (`docs/reviews/dist_recal_prefreeze_2026-12-01.md` on `agent/adversary-dist-recal-prefreeze`, bc3c4f95): B1,
+  M1-M9 and S1-S6 (what was taken and how: section 15).
+- **Freeze order (M8).** Revision 1 is committed before LINE_CAL_LIVE's `run` executes (at 13:59 CST its run had not happened: no result
+  commit on main). The freeze may happen before or after that look; **no fit of any kind runs before LINE_CAL_LIVE's word is committed**
+  (a run condition, not a freeze condition). If the freeze commit comes after the look, it lists which LINE_CAL_LIVE numbers its author saw,
+  and any section edited after seeing them gets a fresh adversary read.
+- **How it becomes the rule:** the main session commits the freeze as `prereg(DIST_RECAL): <sha256>` of everything above
+  `=== RESULTS BELOW ===` (`awk '/^=== RESULTS BELOW ===$/{exit} {print}' docs/prereg/DIST_RECAL.md | shasum -a 256`), renaming the file to
+  `DIST_RECAL.md`, after (1) a harness exists with the identity, planted-future, rebuild and sizing checks of section 7, and (2) a second
+  adversary pre-freeze read returns READY (a hard stop).
+- **Origin:** Devin, 2026-12-01: "every app screen reads numbers from one honest forecast". Follows advice in part (calibration program item
+  3a); partly against my evidence (the market-free form lost once, T339), flagged before drafting.
+- **Prior work:** `docs/reviews/dist_recal_prior_work_2026-12-01.md`.
+
+## Devin's choices (all five CONFIRMED by Devin 2026-12-01, "yes" to each, relayed by the coordinator)
+| # | choice | setting | status |
+|---|---|---|---|
+| 1 | where the claim comes from | a **pooled live claim at 200 games** (stage 2); **no 2025 touch**; per-stat and per-stat x side cells are labels at stage 2 | CONFIRMED by Devin 2026-12-01 |
+| 2 | arm M | **per stat** (no cells; honours T339's "no per-tier maps") | CONFIRMED by Devin 2026-12-01 |
+| 3 | edge screens | **keep RAW, labelled**; plus "anchored to the books' line; not an edge" wherever a K chance sits beside a price (alt lines, slip, Play 20 nights); label S11 | CONFIRMED by Devin 2026-12-01 |
+| 4 | anchor book list | **sportsbooks only** (the frozen 2023-24 list, section 3) | CONFIRMED by Devin 2026-12-01 |
+| 5 | LADDER_CAL | **folded in**, with guard G2b | CONFIRMED by Devin 2026-12-01 |
 
 ## 0. Exposure (honest)
-Seen by me before writing: every ledger row on calibration and spread (T136-T159, T339, T474, T477, T489-T497, T524), the CALIBRATED_GRID
-results, the LADDER_CAL / CAL_BY_TIME drafts, and the headline of the 11-30 skill map (2026 RAW at consensus lines: lean hit 0.543 vs
-stated 0.600, n 13,984 legs / 270 games, worse at high stated chances; a stat x side base-rate rule beats RAW on log loss). No CAL number
-on any 2026 row; no LINE_CAL_LIVE window number. 2023 and 2024 are exposed several times (T339, T477, T491, T493, T494, T497), so
-**stage 1 is selection only; a claim can only come from stage 2.** Season 2025 never loaded.
+Seen by me: every ledger row on calibration and spread (T136-T159, T339, T474, T477, T489-T497, T524), the CALIBRATED_GRID results, the
+LADDER_CAL / CAL_BY_TIME drafts, the headline of the 11-30 skill map (2026 RAW at consensus lines: lean hit 0.543 vs stated 0.600, n 13,984
+legs / 270 games), the pre-freeze review, and the key list of one live forecast payload (no outcome). No CAL number on any 2026 row; no
+LINE_CAL_LIVE window number. 2023-24 are exposed several times, so **stage 1 is selection only; the claim is stage 2.** Season 2025 never
+loaded and never touched by this rule.
 
-## 1. Why this rule looks the way it does (the evidence in five lines)
-1. **Width is not the main problem.** Unconditionally the grid is nearly calibrated (80% coverage 0.77-0.79, T339; PIT q.10 0.10-0.13,
-   T136-T159). Temperature and Platt on the whole grid made CRPS worse and moved the 70%+ bins by nothing (0.74 claimed, 0.56 realised,
-   before and after; T339). Symmetric widening is about 0 on CRPS; lower-only widening -0.0027 pts (T474).
-2. **The overconfidence sits at the book's line, and the line is information.** At a posted line, a confident claim means the model
-   disagrees with the book, and the book is usually closer. A label-shuffled temperature beat every learned map at lines (T339): generic
-   shrinkage, not learned calibration. Maps that use the book's line as an input passed: LINE_CALIBRATION (T493, z = line vs median),
-   the rung map (T494, 92% of the gain is the book main line).
-3. **The centre is low.** P(Y > book line) 0.479 vs P(Y > A0 median) 0.536 (T494); P(over) 4.3 pp low at the line (T477); a per-minutes
-   fix of the median helped CRPS only -0.0021 and overshot two cells (T497).
-4. **Tails are unstable.** Tail-only fixes over- and under-corrected in alternate seasons (T496); raw ladders are underconfident at 50-70%
-   and overconfident at 80-90% (T491).
-5. **Line-local maps make screens disagree.** LINE_CAL applied off the main line flattens the ladder ("56% for 18+, 44% for 32+",
-   NEXT_SESSION 11-17); the 11-30 range panel drew bands from a calibrated curve that is flat outside its range (DECISIONS 11-30 14:30).
+## 1. Why this rule looks the way it does
+1. **Width is not the main problem.** The grid is nearly calibrated overall (80% coverage 0.77-0.79, T339). Temperature and Platt on the
+   grid made CRPS worse and moved the 70%+ bins by nothing (T339); symmetric widening about 0 (T474).
+2. **The overconfidence sits at the book's line, and the line is information.** A label-shuffled temperature beat every learned map at
+   lines (T339). Maps using the book's line passed (T493; T494, 92% of the gain is the main line).
+3. **The centre is low** (P(Y > line) 0.479 vs P(Y > median) 0.536, T494; P(over) 4.3 pp low, T477).
+4. **Tails do not stay fixed** (T491, T495, T496).
+5. **Line-local maps make screens disagree** (flat ladder off the main line, NEXT_SESSION 11-17; bands vs chances, DECISIONS 11-30 14:30).
 
-So the draft tests Devin's idea in the two forms the evidence allows, and the "simple" alternative beside them:
-- **K, anchored distribution (my recommendation):** a location-scale map of each row's whole latent distribution, using the book's main
-  point as information. One coherent pmf; every screen reads it.
-- **M, market-free PIT/quantile recalibration by role x minutes cell:** Devin's literal idea, and the one follow-up CALIBRATED_GRID's kill
-  clause allows ("one follow-up at most"). If it fails, market-free grid recalibration is closed for good.
-- **P, Platt per stat x side at the line:** the simple alternative. Line-only (no bands, no joint), a comparator, never a candidate.
+Arms: **K**, an anchored location-scale distribution (recommended; the win must come from the book's line, guard G5); **M**, a per-stat
+market-free PIT/quantile map (Devin's literal idea; CALIBRATED_GRID's one follow-up); **P**, Platt per stat x side at the line (comparator,
+never a candidate).
 
 ## 2. Hypotheses
-- **H1 (K).** Recentring and rescaling each row's latent distribution toward the book's main point gives an integer pmf whose P(over) at the
-  main line is honest by stat and side, whose ladder is honest within +-3 spreads, whose 19 quantiles cover at their nominal levels, and
-  whose integer CRPS is no worse than RAW in any stat.
-- **H2 (M).** The same honesty and no-harm conditions, without the book's line, from a per-(stat, role x minutes cell) PIT map.
-- **Null.** Neither arm is honest at the line in every stat x side cell without CRPS harm; line honesty needs a line-local map (P or
-  LINE_CAL), and the screens cannot all read one distribution.
-- **Not claimed either way:** an edge. An anchored forecast is pulled toward the book by construction (section 10).
+- **H1 (K).** Recentring and rescaling each row's latent distribution toward the sportsbook consensus main point gives an integer pmf that
+  is honest at the line by side and by stated-chance bin, honest along the ladder, covers at its 19 quantile levels, does no CRPS harm in
+  any stat, and gets its line gain from the anchor (not from per-cell location).
+- **H2 (M).** The same honesty and no-harm conditions from a per-stat PIT map, with no market input.
+- **Null.** Neither arm is honest without harm; only a line-local map (P or LINE_CAL) is honest at the line.
+- **Not claimed:** an edge. K leans toward the book by construction (section 10).
 
-## 3. The object
-**Rows (stage 1).** `reports/odds_history/model_rows_{2023,2024}.parquet`: production `props_context_residual` monthly-block out-of-fold
-forecasts, played rows only (no DNP), 199-point integer grid `p_ge`, latent centre `c` and scale `s`, `starter10`, `min10`. These reproduce
-production exactly (meta `a0_ok`, CRPS diff 0.0 for all 8 stat-seasons). Data version: the 2026-10-10 rows (commit a2e7609b); 2024 differs
-from today's production by one data commit (d872dc7, 118 rows; T493-T496 note). **Lines:** `data/ops/model_clv_pairs/pairs_{2023,2024}.parquet`,
-snapshot `t60`, x.5 lines, played legs. Anchor book = `consensus` main point (section 12.2, default), DraftKings and Pinnacle as labelled
-rows.
+## 3. The object (fixed for history and live alike)
+**Forecast grid (M6).** The common object is the 19-point continuous quantile grid `q_grid` at tau = 0.05, 0.10, ..., 0.95.
+- History: rebuilt from the OOF rows' `c`, `s` with production's `zq_to_quantiles` at the 19 levels (as LINE_CALIBRATION built its fit legs).
+- Live: the stored `q_grid` of the forecast row (present in every `props_context_residual` payload read; the harness counts coverage).
+- 199-point quantile function: monotone piecewise-linear interpolation in tau through the 19 points, linear extrapolation of the end
+  segments to tau = 0.5/199 and 1 - 0.5/199, floor 0, then production's `to_integer_support` (`nba/props/context_residual.py:65`).
+- **A0'** = that rebuild with no map. Every arm is compared with A0' (so the rebuild error cannot favour an arm). The stored grid A0 is a
+  label. Rebuild check (section 7): on 2024 OOF rows, |P_A0'(over) - P_A0(over)| at the anchor <= 0.002 on >= 99% of legs; else stop.
+- **Centre and scale for K:** c* = q_grid at 0.50; s* = max((q_0.85 - q_0.15) / 2.073, 0.5). From the grid only, identical in fit and
+  live; the model's internal components are never used.
 
-**Cells (fixed now, from pre-tip fields only).** Role: starter iff `starter10` >= 0.5. Minutes band from `min10` (recent-minutes average):
-`<15`, `15-25`, `>=25`. Five cells (starter `<15` has 7 / 15 rows a season and merges into starter `<25`): **B<15, B15, B25, S<25, S25.**
-Live only (2b): minutes-uncertain iff served `p_play` < 0.9 (not stored historically; the OOF rows are played rows).
+**Rows.** Stage 1: `reports/odds_history/model_rows_{2023,2024}.parquet` (production monthly-block OOF forecasts, played rows; data version
+of 2026-10-10, commit a2e7609b). Stage 2: the latest `props_context_residual` row with `made_at < tipoff` (the `forward_scores`
+convention, m3), played, scored; the count of rows whose latest `made_at` is after the anchor's `received_at` is reported.
 
-**Arms (all on the same rows, all scored on the same 199-point integer support).**
-- **A0 RAW:** the stored pmf.
-- **M (market-free PIT map).** Per stat x cell: the empirical CDF G of the randomised PIT of RAW over the fit window (row order game_id,
-  player_id, stat; seed 0), isotonic, clipped to [0.5/199, 1 - 0.5/199]; recalibrated quantile q'(tau) = q_RAW(G^-1(tau)) on the continuous
-  latent grid, then the production integer rounding. Identity for a cell with fewer than 1,000 fit rows (counted, section 7).
-- **K (anchored location-scale).** On the continuous latent grid before integer rounding: q'(tau) = c + s (a + (q(tau) - c)/s * exp(b)),
-  with a = a0[stat, cell] + a1[stat] zm and b = b0[stat, cell] + b1[stat] |zm|, zm = (anchor point - c)/s clipped to [-5, 5]. Rows with no
-  anchor use a = a0, b = b0 (the anchor-free part of K is reported as K0; it is not a separate candidate). Fit by minimising mean integer
-  CRPS over the fit window, ridge 1.0 on a1, b1 and on cell deviations from the stat mean; L-BFGS, tolerance 1e-9.
-- **P (line-local Platt, comparator).** At the anchor line only: sigmoid(p0[stat, side] + p1[stat, side] logit RAW P(over)), side by RAW
-  lean. No pmf, no bands, no joint.
-- **L (LINE_CALIBRATION walk-forward, comparator).** The frozen LINE_CALIBRATION harness's own month-block fits (each 2024 month fit on
-  2023 plus earlier 2024 months), DraftKings and Pinnacle main lines. Never the served map on its own fit rows.
-- **Controls.** S-K and S-M: K and M fitted on within-date label-shuffled windows (K 20 shuffles each). B: base rate per stat x side
-  (T493's C0; the skill map's dumb rule).
+**Anchor (M2).** `research/eval/odds_history_eval.consensus_rows` applied to t60 quotes, over the frozen sportsbook list: fanduel,
+draftkings, betonlineag, mybookieag, williamhill_us, betrivers, betmgm, bovada, pinnacle, fanatics, unibet_us, pointsbetus, barstool,
+wynnbet. Excluded always: prophetx, novig, polymarket, kalshi, betopenly, circasports. History: the `odds_history` t60 snapshot; the
+2023-24 consensus is rebuilt with this list (2024 holds novig / prophetx / betopenly quotes) and the harness prints how many anchors change
+against the stored pairs. Live: `live_book_odds` snapshot `t60`, newest quote per (book, side, point) with `received_at < tipoff`. x.5
+points only. **Stop unscored if the live construction differs from this text.** DraftKings and Pinnacle main lines are labels (S3) and the
+books of the comparators.
 
-**Fit windows.** Walk-forward by calendar month; never by row; a game never straddles fit and score. 2023 (select): each month fit on
-earlier 2023 months; identity at the stat level until the window holds >= 3,000 rows (Oct and Nov 2023 are identity; counted in section
-7). 2024 (report): each month fit on all of 2023 plus earlier 2024 months. Weights 0.5 ** (age_days / 365).
+**Cells (pre-tip only).** Role: starter iff `starter10` >= 0.5. Minutes band from `min10`: `<15`, `15-25`, `>=25`. Five cells B<15, B15,
+B25, S<25, S25 (starter <15 merges into S<25). `starter10`, `min10` come from `nba.props.context_residual.build_features` (exponentially
+weighted, half-life 10 played games, box scores strictly before the game date), the function the OOF rows came from; at stage 2 recomputed
+from `player_game_stats` as of the slate date, never `starter_rate` (12.80% flip, LINE_CAL_LIVE section 0). Harness check: the recompute
+equals the stored OOF `min10`, `starter10` on 2024 exactly. Live only: minutes-uncertain iff served `p_play` < 0.9.
 
-## 4. Metrics, floors, CIs, multiplicity
-All CIs: paired percentile bootstrap over **games** (B 2,000, seed 0); a date-clustered CI printed beside each line metric (same-night
-line moves); the game CI binds. n (rows or legs, and games) printed with every number.
+**Arms (same rows, same 199-point integer support).**
+- **A0'** as above.
+- **M (per stat, market-free).** Empirical CDF G of the randomised PIT of A0' over the fit window per stat (row order game_id, player_id,
+  stat; seed 0), isotonic, clipped to [0.5/199, 1 - 0.5/199]; q'(tau) = q_A0'(G^-1(tau)), then the integer rounding.
+- **K (anchored location-scale).** q'(tau) = c* + a s* + exp(b) (q(tau) - c*), a = a0[stat, cell] + a1[stat] zm, b = b0[stat, cell] +
+  b1[stat] |zm|, zm = (anchor - c*)/s* clipped to [-5, 5]. Rows without an anchor use a = a0, b = b0 (K0: bands only, never a chance).
+  Fit: minimise mean integer CRPS over the fit window; ridge 1.0 on a1, b1 and on cell deviations from the stat mean; L-BFGS, tol 1e-9.
+  Monotone in k by construction (exp(b) > 0); G-mono is counted and must be 0.
+- **K_noz (knockout for G5).** K with a1 = b1 = 0, fit the same way.
+- **P (comparator).** At the anchor line: sigmoid(p0[stat, side] + p1[stat, side] logit P_A0'(over)), side by A0' lean. Line only.
+- **L (comparator).** LINE_CALIBRATION's own walk-forward month-block fits at DraftKings and Pinnacle main lines (never the served map on
+  its fit rows). **R (comparator).** T494's walk-forward `CAL_rung` at DraftKings alt rungs (`reports/alt_rung_cal/arrays_draftkings.npz`).
+- **B (base rate).** Per stat x side over the fit window.
 
-| id | metric | pass (per arm, per season) | family |
-|---|---|---|---|
-| **C1 line calibration by stat x side** | at the anchor main x.5 line: realised over rate minus mean stated P(over), in each of 8 cells (4 stats x RAW-lean side) | every cell's 95% CI inside [-0.03, +0.03] | intersection (no BH) |
-| **C2 reliability by stated-chance bin** | lean-side realised minus stated, pooled over stats, bins [0.5, 0.6), [0.6, 0.7), [0.7, 1.0] per side | every bin's CI inside [-0.03, +0.03] | intersection |
-| **C3 line Brier** | Brier(arm) - Brier(A0) at the anchor line, legs equally weighted | <= **-0.0015**, CI upper < 0, BH q < 0.05 | F2: {K, M, P} x 4 stats = 12 per season |
-| **D1 integer CRPS no-harm** | CRPS(arm) - CRPS(A0), every row, per stat | point <= 0 and CI upper <= +0.001 in all 4 stats | intersection |
-| **D2 integer CRPS gain (word only)** | same | <= **-0.005**, CI upper < 0, BH q < 0.05 | F1: {K, M} x 4 = 8 per season |
-| **D3 PIT coverage** | randomised PIT (fixed order) coverage at the 19 stored levels 0.05..0.95, per stat | max abs(coverage - tau) <= 0.02 | intersection |
-| **D4 ladder** | threshold-averaged Brier over every integer k within +-3 spreads of the anchor point (LADDER_CAL P1), arm - A0 | <= -0.0015, CI upper < 0 | intersection |
-| **G1 control** | S-K, S-M: C3 pooled | the real arm beats its shuffled control by >= 0.0015 in 19 of 20 shuffles | guard |
-| **G2 no loss to the tested map** | Brier(arm) - Brier(L) at DraftKings and Pinnacle main lines | point <= +0.0005 | guard |
-| **G3 slices** | D1 and C1 by role (starter / bench) and minutes band (5 cells) | no slice x stat with CRPS CI lower > 0; no slice x side point gap beyond +-0.05 | guard |
-| **G4 base rate** | Brier(arm) - Brier(B) pooled at the line | CI upper < 0 | guard |
+**Fit windows.** Walk-forward by calendar month; a game never straddles fit and score. 2023: each month fit on earlier 2023 months;
+identity at the stat level until the window holds >= 3,000 rows (Oct-Nov 2023 identity, 20% of 2023 rows); K cell deviations shrink to
+the stat mean (no cell identity needed). 2024: each month fit on 2023 plus earlier 2024 months. Weight 0.5 ** (days before the scored
+block's first day / 365) (m1). Stage 2 uses one map per arm fit on all of 2023-24, written with its sha before the window opens.
 
-Why these floors: -0.0015 Brier is LINE_CAL_LIVE's floor (the Brier value of a 4 pp bias near p 0.45), carried; +-0.03 is LINE_CAL_LIVE's
-side band and LADDER_CAL's bin band; -0.005 CRPS is the project floor (reported as a word, not required, because the aim is honesty without
-harm, and T339 showed maps that widen cost CRPS); +0.001 no-harm is a fifth of the floor. The top bin is [0.7, 1.0], not [0.8, 0.9]: 2024
-holds 334 DraftKings legs at 0.8+ (half-width about 0.045, wider than the band), so 0.8+ is a label (section 6), never a pass check.
+## 4. Checks: what each covers, at each stage (S3)
+CIs: paired percentile bootstrap over **games** (B 2,000, seed 0); date-clustered CI printed beside line metrics; the game CI binds. n
+(legs or rows, and games) with every number. "Pooled" = all four stats together, legs equally weighted.
 
-**Verdict words (per arm, per season).** HONEST_DIST: C1-C3, D1, D3, D4 and G1-G4 pass. HONEST_DIST_SHARPER: HONEST_DIST and D2.
-LINE_ONLY: some arm's C1-C3 pass but D1, D3 or D4 fails (honest at lines, not as a distribution). NOT_FIXED: C3 fails.
+| id | metric | stage 1 (each of 2023, 2024) | stage 2 (200-game look) | P(pass given a calibrated arm), section 7 |
+|---|---|---|---|---|
+| **C1** line calibration | over rate minus mean stated P(over) at the anchor, side by A0' lean | per stat x side (8 cells): 95% CI inside [-0.03, +0.03] | **pooled by side** (2 cells): point within +-0.03 and 95% CI inside [-0.035, +0.035]; per stat x side = label | 0.925 / 0.945; 2b 0.98 |
+| **C2** reliability | lean-side realised minus stated, bins of the arm's own lean-side chance [0.5, 0.6), [0.6, 0.7), [0.7, 1.0], **pooled over sides and stats** | 95% CI inside [-0.03, +0.03] per bin | point within +-0.03 per bin | 1.00 / 1.00; 2b 0.96 |
+| **C3** line Brier | Brier(arm) - Brier(A0') at the anchor | pooled: <= -0.0015, CI upper < 0; per stat BH (F2) = label | pooled: <= -0.0015, CI upper < 0 | superiority (power, section 7) |
+| **D1** CRPS no-harm (S1) | integer CRPS(arm) - CRPS(A0'), every row | per stat: 99% CI lower <= 0 (no stat shows harm) | same, all played production rows | about 0.98 (analytic) |
+| **D2** CRPS gain (word only) | same | <= -0.005, CI upper < 0, BH q < 0.05 (F1) | label | n/a (not required) |
+| **D3** PIT coverage | randomised PIT coverage at the 19 levels, per stat | max abs(coverage - tau) <= 0.02 | max abs(coverage - tau) <= **0.03** | 1.00 / 1.00; 2b 0.9975 |
+| **D4** ladder | threshold-averaged Brier over every integer k within +-3 s* of the anchor, arm - A0' | pooled: <= -0.0015, CI upper < 0 | pooled: same | superiority |
+| **G1** shuffle (M3), K only | K minus S-K on C3 pooled, S-K = K refit on u = (y - c*)/s* shuffled within (date, stat), K_s >= 50 draws | real K beats the null mean by >= 2 null sd and by >= 0.0015 | not run | null measured first in the harness, section 7 |
+| **G2** no loss to L | Brier(arm) - Brier(L), DK and Pinnacle main lines | point <= +0.001 and CI lower <= 0 | label | about 0.94 (analytic) |
+| **G2b** no loss to R (M7) | Brier(K) - Brier(R), DK alt rungs at or below the main line with raw >= 0.5 (T494's support) | point <= +0.001 and CI lower <= 0; fail: the alt-line screen keeps `rung_cal` | label (no live DK alt rungs scored here) | about 0.94 (analytic) |
+| **G3** slices | over rate minus stated at the anchor | per cell x side, **pooled over stats** (10 slices): point within +-0.05 | per role x side (4): point within +-0.05; cell x side = label | 0.95 / 0.975; 2b 1.00 |
+| **G4** base rate (S5) | Brier(arm) - Brier(B), pooled at the line | CI upper < 0 | point <= 0 | superiority |
+| **G5** information (M4), K only | C3 pooled, K - K_noz | <= -0.0015, CI upper < 0, both seasons | label | superiority |
 
-**Selection (2023) and report (2024).** On 2023: if K is HONEST_DIST it is the candidate; else if M is, M is; else no candidate. P is
-never a candidate (it is not a distribution); if only P passes, the stage-1 word is LINE_ONLY and the evidence favours line-local maps.
-On 2024 the candidate must be HONEST_DIST again. Both seasons required. Everything else is a label.
+**Sizing rule (B1, M1).** Every equivalence check (C1, C2, D1, D3, G2, G2b, G3) has P(pass | a perfectly calibrated arm) >= 0.90 in the
+frozen table of section 7. Before any arm's outcome is scored, the harness recomputes C2's bins from **the arm's own stated chances**
+(label-free; K is pulled toward the book, so its [0.7, 1.0] bin will be thinner than A0's) and re-runs the section-7 simulation for those
+bins; a bin below 0.90 becomes a label, by that count alone. **A fail in any check whose P(pass | calibrated) was below 0.90 in the frozen
+table, or in its pre-scoring re-run, is INVALID, not NULL, and closes nothing.**
+
+**Verdict words.** HONEST_DIST: every binding check of the stage passes. HONEST_DIST_SHARPER: HONEST_DIST and D2 (stage 1 only).
+LINE_ONLY: C1-C3 pass but D1, D3 or D4 fails, or (K) G5 fails ("LINE_ONLY via K0": no display change). NOT_FIXED: C3 fails. INVALID: as
+above.
+
+**Selection (2023) and report (2024).** On 2023: K is the candidate if HONEST_DIST; else M if HONEST_DIST; else none. P is never a
+candidate (if only P passes: LINE_ONLY, the evidence favours line-local maps). On 2024 the candidate must be HONEST_DIST again.
+
+**Families.** F1 (D2): {K, M} x 4 stats = 8 per season. F2 (C3 per stat, labels): {K, M, P} x 4 = 12 per season. At stage 2 the only
+superiority tests are C3 and D4 pooled for the one candidate, plus G4 point: one family of 2, BH applied. Guards and comparators are not
+tests.
 
 ## 5. Stages and seasons
-- **Stage 1 (selection, 2023 select / 2024 report).** Runs only after LINE_CAL_LIVE's look has returned a word (section 9), as the
-  maintainer's command. Fail: the rule closes at stage 1 (no 2025 touch, no live look).
-- **Stage 2a (optional; one logged 2025 touch, Devin's choice 12.3, my default NO).** Only the selected arm, refit on all of 2023-24
-  (`fit_through` 2025-06-30, map sha written before the run), scored on production's 2025-26 replay forecasts with t60 anchor lines from
-  `odds_history`. Never-evaluated model (the map is new); inputs exposed at 2025 main lines (T480, REPLAY_2025_26), disclosed. The
-  archivist logs the HOLDOUT_ACCESS_LOG row first; I never load 2025.
-- **Stage 2b (the claim; live).** Production rows scored by `forward_scores` (played; DNP voided), season 2026, slates strictly after the
-  later of: this rule's freeze, the stage-1 result, LINE_CAL_LIVE's look, and LINE_CAL_SIDE's look if one is frozen (section 9). Arms are
-  computed offline at the look from stored forecasts (no live-path change). One look at the first settled date with >= 200 games with an
-  anchored leg and >= 8,000 anchored legs; backstop 2027-03-31; real clock only; fewer than 150 games is INSUFFICIENT_DATA. Same checks;
-  plus the live minutes-uncertainty slice (`p_play` < 0.9) in G3.
-- **A display change needs HONEST_DIST at 2b** (and 2a not NOT_FIXED, if run), an adversary post-result attack, the replay oracle IDENTICAL
-  on every frozen surface, and Devin's go.
+- **Stage 1 (selection; 2023 select, 2024 report).** Runs only after LINE_CAL_LIVE's word is committed, as the maintainer's command. Fail:
+  the rule closes at stage 1 (unless INVALID). No 2025 touch at any stage (choice 1).
+- **Stage 2 (the claim; live).** Window (m2): slate dates strictly after the latest of LINE_CAL_LIVE's D, LINE_CAL_LIVE's run date, this
+  rule's freeze date, and the stage-1 result date (and LINE_CAL_SIDE's D and run date, if that rule is frozen). One look at the first
+  settled date with >= 200 games carrying an anchored leg and >= 8,000 anchored legs (the 200 games bind; about 160 games carry 8,000
+  legs); backstop 2027-03-31; real clock only; fewer than 150 games is INSUFFICIENT_DATA. Arms are computed offline at the look from
+  stored forecasts and t60 quotes (no live-path change).
+- **Calendar (m4).** About 50 sportsbook-consensus legs per game and 6.85 games per slate date (the reviewer's live count, 185 games,
+  27 slates) put 200 games about 29 slate dates after the window opens: **about mid-January 2027** if it opens mid-December.
+- **Until then the screens do not change** (section 10, "no change").
+- A display change needs HONEST_DIST at stage 2, the post-result attack, the replay oracle IDENTICAL on every frozen surface, and Devin's go.
 
 ## 6. Labels (reported, no pass word; n, games, game CI on every row)
-S1 per stat x side x role x minutes cell C1 and D1; S2 lean bins [0.8, 0.9) and [0.9, 1.0] (thin; never a check); S3 DraftKings and
-Pinnacle anchors in place of consensus; S4 K0 (anchor-free part of K) on rows with no anchor line; S5 PIT histograms and PIT sd (ideal
-0.2887); S6 Brier decomposition (reliability, resolution, uncertainty) for A0, K, M, P, L; S7 month; S8 the same-player 2-leg joint with
-the copula over K or M marginals vs over A0 (T525 setup), realised / stated (a check of the slip number, not a word); S9 zm knockout
-(K with a1 = b1 = 0) to show how much is the book; S10 rows without any anchor: share and their K0 / M coverage.
+S1 per stat x side x role x cell C1 and D1; S2 lean bins [0.8, 0.9) and [0.9, 1.0]; S3 DraftKings and Pinnacle anchors; S4 K0 on rows with
+no anchor; S5 PIT histograms and PIT sd (ideal 0.2887); S6 Brier decomposition (A0', K, M, P, L, B); S7 month; S8 same-player 2-leg joint
+under the copula with K or M marginals vs A0' (T525 set-up); S9 the stage-2 G5 contrast; S10 rows without an anchor and their share; **S11
+(S2): Brier at the anchor line of K and of A0' minus the de-vigged anchor price (sportsbook consensus), so the share of K that is the book
+is published**; S12 anchor presence by played / DNP and by `p_play` < 0.9 (pulled lines mark questionable players); S13 stage-2 agreement
+of K and LINE_CAL at Pinnacle t60 main x.5 lines (share of legs within 0.01; S4 of the review).
 
-## 7. Minimum-data gate (non-negotiable 8), counts only, measured Tue 2026-12-01 13:40-14:05 CST
-Script: scratchpad `gate_counts.py` (DuckDB in-memory over the parquet files; selects no `y`, `minutes`, `over` or `status` value; `_dnp`
-used only to count played legs). Output kept in the report, not committed.
+## 7. Minimum-data gate and sizing (non-negotiable 8), forecasts and counts only
+**Counts, measured on Tue 2026-12-01 between 13:39:58 (rev 0 commit) and 13:59 CST**, script `gate_counts.py` (scratchpad; no `y`,
+`minutes`, `over`, `status` value selected; `_dnp` only to keep played legs):
 
 | check | measured (2023 / 2024) | bar | pass |
 |---|---|---|---|
-| OOF rows per stat | 27,619 / 27,583 (1,318 / 1,315 games); seasons asserted 2023 / 2024 only | >= 20,000 | yes |
-| cells per stat (full season) | B<15 6,367 / 6,333; B15 7,309 / 7,472; B25 1,676 / 1,721; S<25 1,454 / 1,470; S25 10,813 / 10,587 | >= 1,000 in the 2024 fit window (all of 2023 plus) | yes (smallest 1,454, S<25, at the first 2024 block) |
-| 2023 walk-forward cells | months fit before reaching 1,000 rows: S25 Dec, B<15 Dec, B15 Dec, B25 Mar, S<25 Mar | identity until 1,000, counted | yes (B25, S<25 identity Oct-Feb in 2023: 58% and 61% of their 2023 rows; select-season weakness disclosed) |
-| stat-level 2023 window | Oct 1,062 / Nov 4,522 rows per stat; >= 3,000 from the Dec block | identity before | yes (Oct-Nov identity, 20% of 2023 rows) |
-| anchored legs, t60 x.5 played | consensus 62,999 / 68,544; DraftKings 53,247 / 53,752 (pts 14,354 / 15,882, reb 15,052 / 14,748, ast 9,650 / 10,574, fg3m 14,191 / 12,548); Pinnacle 35,146 / 37,528 | >= 2,000 per stat per fit window | yes |
-| anchor coverage of OOF rows (any book) | pts 16,373 / 17,993; reb 16,268 / 17,595; ast 15,660 / 16,926; fg3m 14,698 / 16,030 distinct legs (53-65% of rows) | reported | n/a |
-| C1 cells (DraftKings legs; consensus larger) | under-lean / over-lean: pts 10,170 / 4,184 and 10,812 / 5,070; reb 10,760 / 4,292 and 10,155 / 4,593; ast 6,940 / 2,710 and 7,285 / 3,289; fg3m 10,146 / 4,045 and 9,418 / 3,130 | half-width < 0.03 | yes: smallest cell 2,710 legs, half-width about 1.96 x sqrt(0.25 / 2,710) x sqrt(1.3) = 0.021 |
-| C2 bins (DraftKings, pooled stats, 2024) | lean [0.5, 0.6) 33,880; [0.6, 0.7) 16,051; [0.7, 1.0] 3,821 (0.8+ only 334: label) | half-width < 0.03 | yes: [0.7, 1.0] about 0.015 |
-| D1 / D2 power | CRPS CI half-widths on these rows from prior arms: location-scale maps (T339) about 0.0007; mixture-type shape changes (T136-T148) pts 0.0046, reb 0.0020, ast 0.0011, fg3m 0.0008 | D2 MDE at 80% power <= 0.005 | yes for reb / ast / fg3m; **pts borderline** (about 0.0066 if K moves rows like the mixture did); D2 is a word, not required |
-| C3 power | T494 / LADDER_CAL arithmetic: Brier half-width about 0.0007 on about 1,300 games; per stat about 0.0014 | MDE <= 0.0015 per stat | yes pooled; per stat close (BH applied) |
-| live 2b (borrowed, not re-measured) | DraftKings main legs 49 per game at t60, coverage 0.64 (LADDER_CAL gate, 11-17); consensus coverage not measured live | 200 games, 8,000 legs before the backstop | projected about early February 2027 if the window opens mid-December; **re-count with the harness `status` command before freeze** |
-| A0 identity | harness check: K with a = b = 0 and M with G = identity reproduce A0's integer CRPS to 0.0 on all 8 stat-seasons | exact | to be measured by the harness |
-| planted future | a label dated on or after a block start moves no fit; a positive control moves it | exact | to be measured by the harness |
+| OOF rows per stat | 27,619 / 27,583 (1,318 / 1,315 games); seasons 2023 / 2024 only | >= 20,000 | yes |
+| cells per stat (full season) | B<15 6,367 / 6,333; B15 7,309 / 7,472; B25 1,676 / 1,721; S<25 1,454 / 1,470; S25 10,813 / 10,587 | K cells shrink to the stat mean; reported | yes |
+| stat-level 2023 window | Oct 1,062, Nov 4,522 rows per stat; >= 3,000 from December | identity before | yes (20% identity) |
+| anchored legs (stored consensus, t60 x.5 played) | 62,999 / 68,544 legs; DraftKings 53,247 / 53,752; Pinnacle 35,146 / 37,528 | >= 2,000 per stat per window | yes (rebuild with the frozen list re-counts) |
+| live anchored legs (reviewer, sportsbook list, 10-30..11-30) | 9,162 legs / 185 games (pts 2,550, reb 2,442, ast 2,058, fg3m 2,112) | 200 games, 8,000 legs before backstop | yes (about mid-January) |
 
-**Capture audit (non-negotiable 8, second half).** Stored OOF forecasts exist for 2023-24 only. `data/history` (2019-21) holds box scores,
-not forecasts: building 2021-22 OOF rows is a repairable gap (re-run the production OOF on the warm frame, as F1_WARM_WINDOW did; heavy,
-maintainer's Mac, about an hour or more, not timed) that would help M's 2023 select step and the thin cells (B25, S<25); it cannot help K,
-because stored prop lines start in 2023 (`odds_history`), and earlier prop lines are not free. The gate passes without the repair. Devin's
-choice 12.5.
+**Sizing, the reviewer's way** (B1): truth = A0's stated P(over) at the stored consensus line, outcomes **simulated** (Bernoulli), 400 draws,
+game-cluster-robust SE, the real legs and games; stage 2 proxied by 200 (and 300, 400) random 2024 games, new games each draw. Smallest
+cells counted per side. Script `sizing_rev1.py` (scratchpad), run Tue 2026-12-01 after 13:59 CST, exit 0; selects only game_id,
+player_id, stat, p_model, starter10, min10.
 
-**Gate: PASS on counts for stage 1, with two open harness checks (identity, planted future) and the live re-count for 2b.**
+| check as frozen | smallest cell (legs) | P(pass given calibrated) 2023 / 2024 | stage 2 at 200 games (legs about 10,400) | bar 0.90 |
+|---|---|---|---|---|
+| C1 per stat x side, CI inside +-0.03 | over-lean fg3m 4,159 / 4,444 | 0.925 / 0.945 | not used (per-stat CI-inside at 200 games: reviewer 0.000 pass) | yes |
+| C1 pooled by side, point +-0.03 and CI inside +-0.035 | over-lean min 3,126 (200 games) | n/a | 0.98 (CI +-0.03 alone: 0.895, fails the bar; point alone 1.00) | yes |
+| C2 bins pooled over sides and stats, CI inside +-0.03 | [0.7, 1.0] 5,951 / 6,045 | 1.00 / 1.00 | n/a | yes |
+| C2 per side (rev 0), CI inside +-0.03 | over-lean [0.7, 1.0] 1,136 / 1,440 | 0.30 / 0.56 | n/a | **no: dropped** |
+| C2 pooled, point +-0.03 | as above | n/a | 0.96 (CI inside: 0.12, dropped) | yes |
+| G3 cell x side pooled over stats, point +-0.05 | B<15 over-lean 347 / 438 | 0.95 / 0.975 | 0.47 (label at stage 2) | yes (stage 1) |
+| G3 role x side, point +-0.05 | bench over-lean 6,465 / 7,539 | 1.00 / 1.00 | 1.00 | yes |
+| D3 max abs(cov - tau) <= 0.02 per stat | 27,583 rows per stat | 1.00 / 1.00 | 0.85 (fails the bar) | yes (stage 1) |
+| D3 max abs(cov - tau) <= 0.03 per stat | about 4,000 rows per stat in 200 games | n/a | 0.9975 | yes |
+| C1 per stat x side, point +-0.05 (label) | n/a | n/a | 0.98 | label |
+
+Analytic (no fitted arm exists, so no simulation is possible yet; the harness re-measures the contrast SE on 2024 before any outcome of the
+arm is scored, and a guard below 0.90 becomes INVALID-if-failed per M1):
+- D1 at 99% two-sided, per stat, true difference 0: P(no stat shows harm) about 0.995^4 = 0.98.
+- G2, G2b with Brier-difference SE about 0.00064 (T494's half-width 0.0009 on 134,462 rungs, scaled to one season): P(point <= +0.001 and
+  CI lower <= 0 | equal) about 0.94 x 0.975, with both conditions moving together, about 0.94. The reviewer's +0.0005 bar gives about 0.78
+  at this SE and fails B1, so it was not taken.
+- Superiority checks (C3, D4, G4, G5) are not equivalence checks; their power: stage 1 pooled Brier half-width about 0.0007 per season
+  (MDE about 0.0010, the -0.0015 floor binds); stage 2 pooled MDE about 0.0031 (LINE_CAL_LIVE section 5), so a K that moves the line like
+  an exactly transporting LINE_CAL (-0.0085) passes C3 with power 1.00, one three-quarters as good (-0.0040) with about 0.95. G4 at stage
+  2 is a point check because its MDE (about 0.003) exceeds the plausible gap over the base rate (about -0.0018, T493's C0 contrast in
+  Brier units).
+
+**Pre-run harness checks (stop unscored on any fail):** A0' rebuild bar (section 3); `build_features` recompute equals stored `min10`,
+`starter10` on 2024; the frozen anchor list rebuild printed against the stored pairs; planted future (a label dated on or after a block
+start moves no fit; a positive control moves it); A0 identity against **current** production code for one 2024 month (grid equality, no
+outcome; review S6, commits 37ac1fda and 3c423946 touched production after a2e7609b); G1's null (below); C2 re-sizing on each arm's own
+chances.
+
+**G1 null (M3), measured as the first stage-1 step on 2023, before any real-arm number is computed:** K refit on K_s >= 50 within-(date,
+stat) shuffles of u = (y - c*)/s* (this keeps the marginal miscalibration that generic shrinkage can fix and breaks only the row link to zm
+and the cells); null mean and sd of C3 pooled. **Positive control:** a stat-level location-scale map (no cells, no zm) must NOT pass G1;
+if it does, G1 is inert and every G1 result is INVALID. Not measured before the freeze, because measuring it fits on real 2023 outcomes,
+which this rule forbids before LINE_CAL_LIVE's word (section 15). G1 does not apply to M: a per-stat PIT map is a function of the per-stat
+PIT distribution, which a within-(date, stat) shuffle leaves unchanged, so its shuffled fit equals its real fit; M's guards are C1-C3, D1,
+D3 and G4.
+
+**Capture audit (non-negotiable 8).** Stored OOF forecasts exist for 2023-24 only; `data/history` (2019-21) holds box scores, not
+forecasts; rebuilding 2021-22 OOF rows is a repairable heavy job that would help only M; stored prop lines start in 2023 and earlier free
+lines do not exist. Gate passes without the repair.
+
+**Gate: PASS on counts and on the sizing table for every binding check, with the pre-run harness checks above still to be measured.**
 
 ## 8. Why these choices (what each protects against)
 | choice | protects against |
 |---|---|
-| fitted only after LINE_CAL_LIVE's look | a second look at its legs; drafting the display around a map the live test may reject |
-| K uses the book's main point | calling generic shrinkage "calibration" (T339's shuffled control won); ignoring the one input that fixed lines (T493, T494) |
-| one location-scale family, fit on CRPS | a ladder that contradicts its own bands (line-local maps flatten off-line, 11-17); a map that is honest at one line and wrong elsewhere |
-| M as the single market-free arm | spending CALIBRATED_GRID's one follow-up twice; variant chasing (no temperature, no Platt-on-grid, no window tuning) |
-| cells from pre-tip `starter10`, `min10` only | slicing on realised minutes (an outcome) |
-| walk-forward by month; L never on its own fit rows | scoring fitted rows; a flattered comparator |
-| C1 by stat x side with side fixed by RAW | an average that hides the broken side (unders, T477) |
-| D1 no-harm in every stat, D3 coverage | a map that buys line honesty by ruining the distribution the bands and dots are drawn from |
-| shuffled controls G1, base rate G4 | a "calibration" that is only shrinkage toward 0.5 |
-| G2 no loss to LINE_CAL | replacing a tested map with a worse one at the main line |
-| top bin [0.7, 1.0], 0.8+ as a label | a check the data cannot pass (334 legs) |
-| stage 1 selection only, the claim live | trusting a pass on seasons exposed six times |
+| fit only after LINE_CAL_LIVE's word; freeze text before its run (M8) | a second look at its legs; live numbers shaping this rule |
+| K anchored, G5 knockout | generic shrinkage called calibration (T339); a win carried by K0, which is T497's closed per-cell median fix |
+| one frozen sportsbook consensus for fit and live (M2) | an anchor that is half an exchange price shown beside that exchange's ask |
+| c*, s*, cells from the stored grid and `build_features` (M6) | fitting on inputs that live never has (`c`, `s`, `min10` are not stored live; `starter_rate` is not `starter10`) |
+| arms vs A0' | rebuild error favouring an arm |
+| M per stat | breaking T339's "no per-tier maps" |
+| every equivalence check sized to >= 0.90 under a calibrated arm; INVALID not NULL (B1, M1) | a perfect forecast graded NOT_FIXED and a question closed on an invalid test |
+| C1 / C2 pooled at stage 2, per-stat cells as labels | claims 200 games cannot support |
+| C2 bins by each arm's own chances, re-sized before scoring | a top bin sized on RAW but thinner under K |
+| D1 as "no stat shows harm" (S1) | a gain requirement dressed as no-harm (point <= 0 is a coin flip) |
+| G1 on shuffled residuals with a positive control (M3) | an inert shuffle that can only pass falsely |
+| G2, G2b (M7) | replacing a tested map (LINE_CAL, `rung_cal`) with a worse one |
+| "anchored, not an edge" labels, S11 (S2) | a K chance beside a price read as an edge |
+| stage 1 selection only, the claim live | trusting a pass on exposed seasons |
 | integer support for every arm | the T114-T118 artifact |
 
-## 9. Interaction with LINE_CAL_LIVE (frozen bb064e7e, rule sha 8e492f33; one look due about 12-01 to 12-03)
-This rule reads no 2026 row before LINE_CAL_LIVE's look; stage 1 reads no 2026 row at all; **no fit of any kind runs before the look's
-verdict is committed.** By verdict:
-- **TRANSPORTS.** LINE_CALIBRATION is honest live at Pinnacle's main line and, per its section 9, becomes the served main-line number. DIST_RECAL
-  then competes with a passing map: G2 (no loss to L) binds as written, and a display switch at the main line needs DIST_RECAL's chance to
-  agree with LINE_CAL within 0.01 on >= 95% of 2b legs (S-label measured at the look); otherwise the main line keeps LINE_CAL and the kink is
-  disclosed (Devin's choice 12.4).
-- **PARTIAL (a side fails).** LINE_CAL_SIDE is that rule's one reserved follow-up (Platt-family side term, forward on the next 200 games).
-  Arm P here is a historical comparator only and is never run live. DIST_RECAL's 2b window opens after LINE_CAL_SIDE's look so the two rules
-  never score the same legs; C1's side cells stay binding. If the failing slice is bench (P6), G3's role slice is reported first in the result.
-- **NOT_TRANSPORTED.** The 2023-24 line map did not hold on live legs (drift or a serving mismatch; LINE_CAL_LIVE cannot tell which unless
-  D0 ran). Every 2023-24-fit map, including K and M, inherits that risk. Consequences: (1) stage 1 still runs (it is selection); (2) before
-  2b, the serving bridge is checked (`starter10` vs `starter_rate`, quartile source, line time; CAL_SERVING_CHECKS C1-C3); (3) 2a is not a
-  substitute: only 2b can license a display change; (4) a live refit on 2026 legs is LINE_CAL_LIVE's own new-id question (no earlier than
-  400 games) and is not this rule.
-- **INSUFFICIENT_DATA** (fewer than 150 games at its backstop 2027-01-31). DIST_RECAL waits for that word; stage 1 does not run before it.
+## 9. Interaction with LINE_CAL_LIVE (frozen bb064e7e, rule sha 8e492f33)
+Nothing here reads a 2026 row before LINE_CAL_LIVE's look; stage 1 reads no 2026 row; no fit runs before its word is committed. By verdict:
+- **TRANSPORTS.** LINE_CAL becomes the served main-line number (its section 9). G2 binds. At the main line K replaces LINE_CAL only if S13
+  shows agreement within 0.01 on >= 95% of stage-2 Pinnacle legs; otherwise the main line keeps LINE_CAL and the kink is disclosed. (S4 of
+  the review: this cannot be pre-sized without a fitted K; the rule fixes the book, line and bar instead.)
+- **PARTIAL (a side fails).** LINE_CAL_SIDE is that rule's reserved follow-up; P is never run live. The stage-2 window opens after
+  LINE_CAL_SIDE's D and run date, so the two rules never score the same legs.
+- **NOT_TRANSPORTED.** Every 2023-24-fit map inherits the risk. Stage 1 still runs; before stage 2 the serving bridge is checked
+  (CAL_SERVING_CHECKS C1-C3); only stage 2 can license a display change; a live refit is LINE_CAL_LIVE's own new-id question, not this rule.
+- **INSUFFICIENT_DATA.** Stage 1 waits for a word (its backstop 2027-01-31).
 
-Other frozen rules: BEST_PRICE_FORWARD, GAME_SCRIPTS_FORWARD, FORWARD_PREREG_2026_27, FULL/AVG shadows and COMBO_STOCKS_SHADOW score served
-numbers; nothing here changes a served number before 2b, so none of them is touched. LADDER_CAL (draft, not frozen) asks the ladder half of
-this question with a threshold-wise map anchored on the DraftKings main line: Devin's choice 12.1.
+Other frozen rules (BEST_PRICE_FORWARD, GAME_SCRIPTS_FORWARD, FORWARD_PREREG_2026_27, FULL / AVG / COMBO shadows) score served numbers;
+nothing here changes a served number before stage 2. LADDER_CAL is folded in (choice 5): carried from it are G-mono (0 by construction),
+no harm inside the rung map's support (G2b), the zm knockout (now guard G5), the band +-3 spreads (D4), walk-forward comparators; replaced
+are its five +-0.03 bins (C2's three sized bins; 0.8+ is unsizable, label S2) and its K-20 label shuffle (G1, K_s >= 50 on residuals);
+dropped are its 2025 touch (choice 1) and its separate live look (stage 2 here).
 
 ## 10. Display consequence
-Screens today: the book line chance (LINE_CAL at the DraftKings main line, else nothing); alt lines (rung_cal at or below the DK main line,
-else "no checked chance at this line yet"); the range bands and the 20-dot plot (the RAW quantile grid, with filled dots matched to the
-calibrated chance); the slip joint (in-browser Gaussian copula over calibrated marginals); Play 20 nights (the same simulation).
-- **If K passes 2b (HONEST_DIST):** every one of those screens reads K's pmf: the chance at the posted line and at any alt line within +-3
-  spreads of the anchor (outside: "no checked chance"), the bands and dots (quantiles of the same pmf, so the filled dots equal the chance by
-  construction), the slip joint and Play 20 nights (copula over K marginals; S8 must not show a worse joint than today's, else the slip keeps
-  today's marginals and says so). Props with no anchor line show K0 bands only and no chance, unless S4 shows K0 honest (then a new rule).
-  **EV / edge screens (desk picks, "Edge after fees") keep RAW, labelled:** K is pulled toward the book, so an edge read from K against the
-  same book is partly circular. Devin's choice 12.6.
-- **If M passes 2b and K does not:** the same screens read M, including props with no line (M needs none). Unlikely (section 11).
-- **If only P (or nothing) passes, or 2b fails:** no change. Chances only where LINE_CAL / rung_cal exist and LINE_CAL_LIVE allows them;
-  bands from the RAW grid labelled "model range, not a checked chance"; "no checked chance at this line yet" elsewhere; Play 20 nights only on
-  legs with a checked chance. If LINE_CAL_LIVE is also NOT_TRANSPORTED: no model chance anywhere, bands only, Pinnacle's price as the reference
-  (LINE_CAL_LIVE section 9 proposal).
+Today: the book line chance (LINE_CAL at the DraftKings main line, else nothing); alt lines (`rung_cal` at or below the DK main line, else
+"no checked chance at this line yet"); bands and the 20-dot plot (RAW quantile grid); the slip joint and Play 20 nights (copula over
+calibrated marginals). **Until stage 2 reads (about mid-January 2027 at the earliest) none of this changes.**
+- **If K is HONEST_DIST at stage 2:** the book-line chance and any alt line within +-3 s* of the anchor read K's pmf (outside: "no checked
+  chance"); bands and dots are K's quantiles (filled dots equal the chance by construction); the slip joint and Play 20 nights use K
+  marginals (if S8 shows a worse joint than today's, the slip keeps today's marginals and says so); alt lines keep `rung_cal` if G2b failed.
+  **Every screen that shows a K chance beside a price (alt lines, slip, Play 20 nights) carries "anchored to the books' line; not an edge"
+  and shows no EV from K; Play 20 nights settles at prices only where K's chance is shown as a reference.** Edge screens (desk picks, "Edge
+  after fees") keep RAW, labelled (choice 3). Props with no anchor: K0 bands, no chance.
+- **If M is HONEST_DIST and K is not:** the same screens read M, including props without a line.
+- **Otherwise (LINE_ONLY, NOT_FIXED, INVALID, INSUFFICIENT_DATA):** no change; if LINE_CAL_LIVE is also NOT_TRANSPORTED, no model chance
+  anywhere, bands only, the price as the reference.
 
 ## 11. Kill criteria, reversal clause, priors
-- **Stop unscored if:** any season other than 2023-24 enters stage 1; A0 identity fails; planted future moves a fit; LINE_CAL_LIVE has not
-  returned a word; the anchor definition differs from the frozen text.
-- **Kill:** no arm is HONEST_DIST on 2023: close. No new cells, no window tuning, no temperature or Platt on the grid, no other anchor.
-  This is CALIBRATED_GRID's one follow-up: after it, market-free grid recalibration is closed whatever M does.
-- **Reversal clause.** A pass (stage 1 or 2) is reversed by the post-result attack (re-derivation, second seed, drop the top five
-  player-seasons, team clustering, zm knockout, shuffle), by a 2b result that is not HONEST_DIST, or by a production change to the grid (the
-  map must be re-checked on rows of the new grid). A fail is reversed only by new pre-tip information under a new id (for example a T-30
-  lineups-aware grid), never by a re-run of this one.
-- **Priors (drafted for PREDICTIONS_LEDGER, not appended):** P(K HONEST_DIST in stage 1) 0.35; P(M HONEST_DIST in stage 1) 0.07; P(only
-  P passes, LINE_ONLY) 0.35; P(K HONEST_DIST at 2b | stage 1 pass) 0.45. Expected K - A0 line Brier -0.004 (80% interval -0.007 to
-  -0.0015); expected K - A0 integer CRPS pts -0.02 (80% -0.05 to 0.000), fg3m -0.004; expected M - A0 CRPS -0.001 (80% -0.003 to +0.001).
-  Most likely failing check for K: D3 coverage or the C2 [0.7, 1.0] bin (T495, T496).
+- **Stop unscored if:** any season other than 2023-24 enters stage 1 or other than 2026 enters stage 2; any pre-run harness check fails;
+  LINE_CAL_LIVE has no committed word; the anchor construction or book list differs from section 3; G1's positive control passes.
+- **Kill:** no arm is HONEST_DIST on 2023 and no failing check is INVALID: close. No new cells, no window tuning, no temperature or Platt on
+  the grid, no other anchor. **The follow-up spent is CALIBRATED_GRID's (T339) one follow-up, by arm M (per-stat PIT map);** after a valid
+  M fail, market-free grid recalibration is closed. An INVALID result spends nothing.
+- **Reversal clause.** A pass is reversed by the post-result attack (re-derivation, second seed, drop the top five player-seasons, team
+  clustering, G5 knockout, shuffle), by a stage-2 word other than HONEST_DIST, or by a production change to the grid (re-check on the new
+  grid). A valid fail is reversed only by new pre-tip information under a new id, never by a re-run.
+- **Priors (drafted for PREDICTIONS_LEDGER, not appended):** P(K HONEST_DIST at stage 1) 0.30; P(M HONEST_DIST at stage 1) 0.05; P(LINE_ONLY
+  at stage 1, including via K0) 0.35; P(any stage-1 INVALID) 0.10; P(K HONEST_DIST at stage 2 | stage 1 pass) 0.50. Expected K - A0' pooled
+  line Brier -0.004 (80% interval -0.007 to -0.0015); K - K_noz -0.003 (-0.006 to 0.000); K - A0' CRPS pts -0.02 (-0.05 to 0.000), fg3m
+  -0.004; M - A0' CRPS -0.001 (-0.003 to +0.001). Likeliest K failure: G5 or D3.
 
-## 12. Devin's choices before freeze (defaults marked)
-1. **LADDER_CAL and DIST_RECAL:** *default: fold LADDER_CAL into this rule* (K answers the ladder question with a coherent pmf; LADDER_CAL's
-   P1 is D4 here). Alternative: keep both, freeze LADDER_CAL first, and drop D4 here.
-2. **Anchor book:** *default consensus t60 main point* (53-65% of rows vs 35-58% for DraftKings). Alternative: DraftKings only (the tested
-   lineage of T493 / T494).
-3. **2025 touch (stage 2a):** *default no*; 2b is the claim. Alternative: one logged touch for the selected arm only.
-4. **Main line after a pass if LINE_CAL also passes live:** *default K everywhere if within 0.01 on 95% of legs, else LINE_CAL at the main
-   line with the kink disclosed.*
-5. **Repair the 2021-22 OOF gap before stage 1:** *default no* (gate passes; it would help only M).
-6. **EV screens:** *default keep RAW, labelled.* Alternative: K everywhere, with "anchored to the book" on edge panels.
-7. **Keep M at all:** *default yes* (it is Devin's literal idea and closes T339's follow-up). Alternative: drop M; the rule tests K only.
+## 12. Choices
+All five are settled (table at the top, CONFIRMED by Devin 2026-12-01). The rev-0 options 12.4 (main-line agreement rule: section 9,
+default kept) and 12.5 (no 2021-22 rebuild) stay at their defaults; Devin can change either before freeze.
 
 ## 13. Playbook check (docs/MODEL_PLAYBOOK.md)
 Class: **quantile and distribution layer** over the production GBM residual grid, scored as a **count model** on integer support.
-1. **Information or capacity?** K adds information (the book's main point, known before tip). M adds none: it is capacity, and its
-   ancestors (T339, T474, T497) found about -0.001 to -0.003 CRPS and no movement in confident bins.
-2. **Enough data?** K: 4 stats x (2 x 5 cell + 2) = 48 parameters on about 53,000-69,000 anchored legs and 110,000 rows a season. M: 20
-   isotonic maps, the smallest cell 1,454 fit rows at 2024's first block; thin in 2023 (B25, S<25 identity until March).
-3. **Valid test?** Integer support for every arm; walk-forward by month; comparators never on fitted rows; played rows only (the screens
-   multiply by P(play) separately); pre-tip cells; game-clustered CIs. Weak points: 2023-24 exposed (selection only); the live minutes
-   slice has no historical twin; the live grid is stored as 19 points (the harness must show the 19-point rebuild against the 199 grid on
-   2024 rows before freeze, as LINE_CAL_LIVE did: 0.00022).
-4. **Lineage.** T339 (grid temperature/Platt/isotonic: closed; M is its one follow-up), T474 (widening, descriptive), LOWER_TAIL
-   T136-T159 (pts mixture passed), T497 (per-minutes median, partial), T493 (LINE_CAL), T494 (rung map; the book line is the gain), T491,
-   T495, T496 (tails unstable), LADDER_CAL draft, combo mode (copula over banded LINE_CAL marginals, PIT sd 0.76-0.98). Guards carried:
-   shuffled control (T339), base rate C0 (T493), no-loss to the tested map (LADDER_CAL), monotone ladder by construction.
-5. **What it scores against.** Line Brier and calibration at the anchor line (stat x side, bins), integer CRPS and PIT coverage for the
-   whole distribution, threshold-averaged Brier for the ladder; prices are not scored, no edge is claimed.
+1. **Information or capacity?** K adds the sportsbook consensus main point, known at least 56 minutes before tip in history and live
+   (review checks 1-2); G5 makes the win come from it. M is capacity only.
+2. **Enough data?** K: 48 parameters on about 63,000-69,000 anchored legs a season; M: 4 isotonic maps on about 27,600 rows per stat.
+   Stage 2: enough for pooled checks only (section 7).
+3. **Valid test?** Every equivalence check sized >= 0.90 for a calibrated arm; INVALID is not NULL; shuffle with a positive control;
+   one anchor and one grid in fit and live; integer support; walk-forward; game-clustered CIs. Weak points: 2023-24 exposed (selection
+   only); G1's null and the G2 SEs are measured by the harness, not before the freeze.
+4. **Lineage.** T339 (M is its one follow-up), T474, T497 (K0 = its per-cell location; G5 guards it), T496 (b1 |zm| is near its tail
+   fix; G5 and D3 guard it), T493, T494, T495, LADDER_CAL (folded; guards listed in section 9), combo mode.
+5. **What it scores against.** Outcomes: line Brier and calibration, integer CRPS, PIT coverage, ladder Brier; the de-vigged anchor price
+   as label S11; no edge claimed.
 
 ## 14. Commands
-Harness not written. After the freeze: stage 1 on the Mac CPU, outside game windows, under `mkdir data/ops/heavy.lock` (retry 120 s, `rmdir`
-in `finally`), progress per month block, small artifacts first. 2a additionally needs the archivist's committed HOLDOUT_ACCESS_LOG row and
-Devin's yes. Exact commands are written with the harness and checked for scope (dry-run counts) before they are handed over.
+Harness not written. After the freeze: stage 1 on the Mac CPU outside game windows, under `mkdir data/ops/heavy.lock` (retry 120 s,
+`rmdir` in `finally`), progress per month block, small artifacts first. Exact commands are written with the harness and checked for scope
+(dry-run counts) before they are handed over. No 2025 command exists for this rule.
+
+## 15. Review items: what rev 1 did
+| item | taken? | how |
+|---|---|---|
+| B1 | yes | checks resized and restated per stage (section 4); sizing table computed the reviewer's way with per-side smallest cells (section 7); C2 per side dropped (0.30 / 0.56); stage-2 C1 band +-0.035 for the CI (+-0.03 CI alone 0.895); D3 at stage 2 +-0.03; G3 cell x side a stage-2 label; C3 / D4 pooled at stage 2; bins re-sized on each arm's own chances before scoring |
+| M1 | yes | INVALID clause (section 4) and in the kill criteria |
+| M2 | yes | `consensus_rows` on t60 over the frozen 14-sportsbook list, history rebuilt and live; stop if it differs |
+| M3 | yes, in part | residual shuffle within (date, stat), K_s >= 50, 2-sd bar, positive control; **not measured before freeze** (it fits on real 2023 outcomes, forbidden before LINE_CAL_LIVE's word); G1 does not apply to per-stat M (shuffle-invariant) |
+| M4 | yes | G5 binding in both stage-1 seasons; "LINE_ONLY via K0" word |
+| M5 | yes | M per stat (Devin's choice 2); kill clause names the follow-up spent |
+| M6 | yes | 19-point grid as the common object, A0' rebuild bar, c*, s* from the grid, `build_features` recompute with an equality check |
+| M7 | yes, bar changed | G2b added; bar point <= +0.001 and CI lower <= 0 instead of point <= +0.0005, because +0.0005 passes an equal arm only about 0.78 of the time at the expected SE (B1) |
+| M8 | yes | rev 1 committed before LINE_CAL_LIVE's run; freeze-after-look disclosure rule |
+| M9 | yes | rev 0 times withdrawn; rev 1 cites `date` and the commit time only |
+| S1 | yes | D1 = no stat shows harm (99% CI lower <= 0) |
+| S2 | yes | labels on every screen with a K chance beside a price; S11 |
+| S3 | yes | section 4 table states the coverage of every check at each stage |
+| S4 | in part | agreement measured at stage 2 (S13) on Pinnacle t60 main x.5 lines; cannot be pre-sized without a fitted K |
+| S5 | yes | G4 sized: CI upper < 0 at stage 1, point <= 0 at stage 2 |
+| S6 | yes, as a harness check | A0 identity against current code for a 2024 month before stage 1 (heavy; not run now) |
+| m1-m4 | yes | weight origin, window definition, forecast definition, calendar |
 
 === RESULTS BELOW ===
 

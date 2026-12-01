@@ -1,6 +1,6 @@
 # Prior work on recalibrating the props distribution, 2026-12-01 (for DIST_RECAL)
 
-Modeler, branch `agent/modeler-dist-recal` (off main `abe0a94b`), written Tue 2026-12-01 13:37-14:30 CST (`date`). Read only rules, ledger
+Modeler, branch `agent/modeler-dist-recal` (off main `abe0a94b`), first committed in 978c0d4c (committer time 2026-12-01 13:39:58 CST; the earlier "13:37-14:30" stamp was not a clock reading and is withdrawn); updated for DRAFT rev 1 after `date` read 13:59:24 CST. Read only rules, ledger
 rows, reviews and code; no outcome data. Row counts for the gate are in `docs/prereg/DIST_RECAL_DRAFT.md` section 7.
 
 ## Five lines
@@ -44,11 +44,11 @@ rows, reviews and code; no outcome data. Row counts for the gate are in `docs/pr
 - **Platt per stat x side at the line:** makes the line number less wrong (it is a shrink with a side term; the skill map's base-rate rule
   already beats RAW), but LINE_CAL with the line-vs-median input beat the base rate (T493 CAL - C0 -0.0037), and a line-local map cannot
   give bands, alt lines or the joint. It is arm P in the draft, a comparator, and on the live side it is LINE_CAL_SIDE's reserved follow-up.
-- **Market-free PIT/quantile recalibration by role x minutes:** the honest test of the idea as asked, but the ancestors say about -0.001 CRPS
-  and no movement in the confident bins (prior 0.07). Worth running once, as T339's one follow-up, so the question closes.
+- **Market-free PIT/quantile recalibration (rev 1: per stat, no cells, Devin 12-01; cells would be the per-tier maps T339 forbids):** the honest test of the idea as asked, but the ancestors say about -0.001 CRPS
+  and no movement in the confident bins (prior 0.05 in rev 1). Worth running once, as T339's one follow-up, so the question closes.
 - **An anchored distribution (K):** recommended. It uses the only input that has fixed lines here (the book's main point), keeps one
-  coherent pmf for every screen, and is checked at the line, along the ladder, in coverage and on CRPS at once. Prior 0.35 for stage 1;
-  the likeliest failure is coverage or the [0.7, 1.0] bin.
+  coherent pmf for every screen, and is checked at the line, along the ladder, in coverage and on CRPS at once. Prior 0.30 for stage 1 (rev 1, with the G5 information guard);
+  the likeliest failure is G5 (the gain not coming from the anchor) or D3 coverage.
 - **Cost of K to say out loud:** an anchored forecast leans toward the book, so it cannot also be the model's independent view for edge
   screens; EV panels keep RAW, labelled (draft section 10).
 
