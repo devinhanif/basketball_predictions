@@ -104,9 +104,8 @@ describe("no raw model-only chance on the leg page, Swipe slider or Explore leg 
       expect(chances(render(h(ModelPanel, { data: d, side: "over", line: 2.5, row: null })))).toEqual([]);
       const table = render(h(Ladder, { data: d, line: 2.5, side: "over", onLine: () => undefined, market: false }));
       expect(chances(table)).toEqual([]);
-      expect(table.match(/<span class="sr-only">No checked chance at this line yet<\/span>/g)?.length).toBe(3);
-      expect(table).not.toContain('aria-label="No checked chance');
-      expect(table).toContain("no checked chance at this line yet");
+      // 12-01: a line with no checked chance is not listed at all, so a ladder of model-only rows is not drawn: no row, no dash, no sentence
+      expect(table).toBe("");
       expect(table).not.toContain("model only");
     });
     it(`leg page, ${mode}: a calibrated source still prints its number`, () => {
@@ -131,7 +130,8 @@ describe("no raw model-only chance on the leg page, Swipe slider or Explore leg 
   });
   it("Swipe slider: no percent for a model-only card, a calibrated card prints its 60%", () => {
     const out = render(h(LineSlider, { card: card(false) }));
-    expect(out).toContain("ls-nocal");
+    expect(out).not.toContain("No checked chance");
+    expect(out).not.toContain("ls-controls"); // no offered line, so no stepper
     expect(out).not.toContain("big-num");
     expect(chances(out)).toEqual([]);
     expect(chances(render(h(LineSlider, { card: card(true) })))).toContain("60%");
@@ -139,7 +139,8 @@ describe("no raw model-only chance on the leg page, Swipe slider or Explore leg 
   it("Explore leg view: no percent for a model-only card, a calibrated card prints its 60%", () => {
     for (const lens of ["base", "market"] as const) {
       const out = render(h(Lab, { card: card(false), lens }));
-      expect(out).toContain("ls-nocal");
+      expect(out).not.toContain("No checked chance");
+      expect(out).not.toContain('class="ls-controls"');
       expect(out).not.toContain("big-num");
       expect(chances(out)).toEqual([]);
     }
@@ -213,15 +214,21 @@ describe("N4': the slip words a rung leg at the book's own line as posted", () =
   });
 });
 
-describe("N8: Swipe and Explore word a prop with no calibrated line anywhere on its own", () => {
-  it("no step-back sentence when nothing is calibrated; kept when a calibrated line exists elsewhere", () => {
+describe("12-01: a prop with no checked chance at any line has no line control and no sentence about it; only covered lines step", () => {
+  it("model-only card: Swipe and Explore show neither a stepper nor a no-chance sentence", () => {
     for (const out of [render(h(LineSlider, { card: card(false) })), render(h(Lab, { card: card(false), lens: "base" }))]) {
-      expect(out).toContain("No checked chance at this line yet.");
+      expect(out).not.toContain("No checked chance");
       expect(out).not.toContain("Step back");
+      expect(out).not.toContain("No calibrated number");
     }
+  });
+  it("calibrated card: the stepper offers only the covered line, even when the card's own line was moved off it", () => {
     const off = card(true);
     const moved = { ...off, dist: { ...off.dist, p_ge: PGE }, line: 4.5 };
-    expect(render(h(LineSlider, { card: moved }))).toContain("Step back to the calibrated line");
+    const out = render(h(LineSlider, { card: moved }));
+    expect(out).not.toContain("Step back");
+    expect(out).not.toContain("No checked chance");
+    expect(chances(out)).toContain("60%");
   });
 });
 

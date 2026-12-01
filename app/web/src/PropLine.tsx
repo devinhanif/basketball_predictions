@@ -14,10 +14,13 @@ import { useMode } from "./prefs";
 import { playerHref } from "./router";
 import { STAT_LABEL, STAT_SHORT, STATS, type KeyProp, type PlayerView } from "./types";
 
-/** Most interesting first: a chance furthest from 50% leads; rows without a line follow, biggest forecast first. */
+/** A row a chance list may show: a posted line only with a checked chance (Devin, 12-01: a line without one is not listed); a prop with no posted line states no chance and stays. */
+export const listable = (p: Pick<KeyProp, "line_source" | "model_p_source">): boolean => p.line_source === "reference" || hasChecked(p);
+
+/** Most interesting first: a chance furthest from 50% leads; rows without a line follow, biggest forecast first. Posted rows with no checked chance are dropped. */
 export function byInterest(rows: readonly KeyProp[]): KeyProp[] {
   const dist = (p: KeyProp): number => (!hasChecked(p) ? -1 : Math.abs(p.model_p_over - 0.5));
-  return [...rows].sort((a, b) => dist(b) - dist(a) || b.q50 - a.q50);
+  return rows.filter(listable).sort((a, b) => dist(b) - dist(a) || b.q50 - a.q50);
 }
 
 export function propLineText(p: KeyProp): string {
@@ -49,8 +52,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
   const { p } = props;
   const analyst = useMode() === "analyst";
   const reference = p.line_source === "reference";
-  // No checked chance (no line_cal at this line): the line and the labelled middle half only, never the model's raw number
-  const unchecked = !reference && !hasChecked(p);
+  if (!listable(p)) return null; // never listed: a posted line with no checked chance
   const href = playerHref(props.gameId, p.player_id, { stat: p.stat });
   const what = `${p.name}, ${STAT_LABEL[p.stat]} over ${lineText(p.line)}`;
   return (
@@ -63,11 +65,6 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
         <span class="pl-say num">
           {reference ? (
             propLineText(p)
-          ) : unchecked ? (
-            <>
-              {propLineText(p)} {"\u00b7"} <span class="pl-none">No checked chance at this line yet</span>{" "}
-              <span class="muted small">{usuallyText(p.q25, p.q75, STAT_SHORT[p.stat]) ?? ""}</span>
-            </>
           ) : (
             <>
               {propLineText(p)} {"·"}{" "}
@@ -93,7 +90,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
               {props.market && p.market_p_over !== null ? <span class="muted small"> book {pct(p.market_p_over)}</span> : null}
             </>
           )}
-          {reference || unchecked ? null : <AltHint p={p} />}
+          {reference ? null : <AltHint p={p} />}
           {props.slot === undefined ? null : <span class="pl-slot">{props.slot}</span>}
           {analyst && !reference ? <span class="pl-q muted small"> q25 {num(p.q25, 0)} · q50 {num(p.q50, 0)} · q75 {num(p.q75, 0)}</span> : null}
         </span>
@@ -104,7 +101,9 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
 
 /** A game page player as the same row the Props screen shows: his points prop (else his first stat), from the game's own forecast. */
 export function keyPropOf(pv: PlayerView, abbr: string): KeyProp | null {
-  const stat = pv.props.pts !== undefined ? "pts" : STATS.find((x) => pv.props[x] !== undefined);
+  // his points prop, else his first stat; a posted line with no checked chance is skipped (it is not listed), the next stat with one is used
+  const ok = (x: (typeof STATS)[number]): boolean => { const q = pv.props[x]; return q !== undefined && listable(q); };
+  const stat = ok("pts") ? "pts" : STATS.find(ok);
   const pr = stat === undefined ? undefined : pv.props[stat];
   if (stat === undefined || pr === undefined) return null;
   const at = (t: number): number => pr.q[pr.taus.findIndex((x) => Math.abs(x - t) < 1e-9)] ?? Number.NaN;

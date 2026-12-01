@@ -4,7 +4,7 @@ import { IS_ARTIFACT } from "../env";
 import { plainModelSentence, plainPlay } from "../plain";
 import { useMode } from "../prefs";
 import { priceText, bookName, lineText, longDate, num } from "../format";
-import { ladderAt, modelPct, nText, ofText, chanceSource, rowHits, rowModel, rowPrice } from "../leg";
+import { ladderAt, offeredLegLines, modelPct, nText, ofText, chanceSource, rowHits, rowModel, rowPrice } from "../leg";
 import { gameHref } from "../router";
 import { SourceButton } from "../Provenance";
 import { type Chip, type LadderRow, type LegBreakdown, type Side } from "../legTypes";
@@ -152,10 +152,14 @@ export function ModelPanel({ data, side, line, row }: { data: LegBreakdown; side
 /* ------------------------------------------------------------------ alt lines side by side */
 export function Ladder(props: { data: LegBreakdown; line: number; side: Side; onLine: (l: number) => void; market: boolean }) {
   const { data, line, side } = props;
-  const rows = [-2, -1, 0, 1, 2]
-    .map((k) => ladderAt(data.ladder, line + k))
-    .filter((r): r is LadderRow => r !== null);
   const model = data.model.available;
+  // With a forecast, only lines that have a checked chance are listed (Devin, 2026-12-01), the five nearest the shown line; without one
+  // (a stat we do not forecast) the page is recent games only and the lines around the shown one are listed.
+  const offered = offeredLegLines(data);
+  const rows = (model ? [...offered].sort((a, b) => Math.abs(a - line) - Math.abs(b - line) || a - b).slice(0, 5).sort((a, b) => a - b).map((l) => ladderAt(data.ladder, l)) : [-2, -1, 0, 1, 2].map((k) => ladderAt(data.ladder, line + k))).filter(
+    (r): r is LadderRow => r !== null,
+  );
+  if (rows.length === 0) return null;
   return (
     <section class="panel" aria-label="Other lines side by side">
       <h2>Other lines, side by side</h2>
@@ -201,11 +205,6 @@ export function Ladder(props: { data: LegBreakdown; line: number; side: Side; on
                       <>
                         {modelPct(p)} <CalTag source={r.model_source} />
                       </>
-                    ) : model ? (
-                      <>
-                        <span class="muted" aria-hidden="true">&ndash;</span>
-                        <span class="sr-only">No checked chance at this line yet</span>
-                      </>
                     ) : (
                       <span class="muted">none yet</span>
                     )}
@@ -217,7 +216,6 @@ export function Ladder(props: { data: LegBreakdown; line: number; side: Side; on
           </tbody>
         </table>
       </div>
-      {rows.some((r) => r.model_source === "model") ? <p class="small muted">A dash means no checked chance at this line yet: we show a chance only where it has been tested against real games.</p> : null}
     </section>
   );
 }

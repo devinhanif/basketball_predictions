@@ -4,14 +4,15 @@ import { priceText, bookName, lineText, num, pct } from "./format";
 import { Explain, View } from "./components";
 import { plainModel } from "./plain";
 import { gameHref } from "./router";
-import { calibrationFooter, hideBook, percentAlong, modelLine, calibratedLine, hasCalibrated, quantile, read, sliderRange, snapHalf } from "./slider";
+import { calibrationFooter, hideBook, modelLine, calibratedLine, offeredLines, quantile, read, snapHalf } from "./slider";
 import { Chips, DistStrip, ProbBar } from "./Viz";
+import { LineSteps } from "./LineSteps";
 import { wilson } from "./stats";
 import { useLoad } from "./useLoad";
 import type { CardStats, CardView } from "./types";
 import { STAT_LABEL } from "./types";
 import { sideText } from "./words";
-import { useLens } from "./prefs";
+import { useLens, useMode } from "./prefs";
 
 /** The last ten games, oldest to newest, against tonight's line. Filled dot = went over. */
 export function Sparkline(props: {
@@ -148,23 +149,20 @@ export function LineSlider({ card }: { card: CardView }) {
     line_cal_null_reason: card.line_cal_null_reason ?? null,
   };
   const model = modelLine(card.dist.p_ge);
-  // Reach: from just under the 0.5th percentile to just over the 99.5th, widened to hold the marks.
-  const reachLo = Math.max(card.dist.line_min, quantile(card.dist.p_ge, 0.005) - 0.5);
-  const reachHi = Math.min(card.dist.line_max, quantile(card.dist.p_ge, 0.995) + 1.5);
-  const { min, max } = sliderRange(reachLo, Math.max(reachLo, reachHi), [posted, bookMain, model]);
-  const start = snapHalf(posted ?? model);
-  const [line, setLine] = useState(Math.min(max, Math.max(min, start)));
+  // Only lines with a checked chance are offered (Devin, 2026-12-01): the book's line and the Kalshi-grid rungs the export covers.
+  const lines = offeredLines(input, card.stat);
+  const start = posted !== null && lines.some((l) => Math.abs(l - posted) < 1e-9) ? posted : (lines.find((l) => l >= (posted ?? model)) ?? lines[lines.length - 1] ?? snapHalf(posted ?? model));
+  const [lineSel, setLine] = useState(start);
+  const line = lines.length === 0 ? snapHalf(posted ?? model) : lines.some((l) => Math.abs(l - lineSel) < 1e-9) ? lineSel : start;
   const r = read(input, line);
   const calLine = calibratedLine(r);
   const id = `slider-${card.prop_id}`;
   const stat = card.stat;
-  const step = (d: number): void => {
-    setLine((l) => Math.min(max, Math.max(min, l + d)));
-  };
-  const marks: { at: number; cls: string; name: string }[] = [];
-  if (posted !== null) marks.push({ at: posted, cls: "posted", name: "posted line" });
-  if (bookMain !== null && bookMain !== posted) marks.push({ at: bookMain, cls: "book", name: "book main line" });
-  marks.push({ at: model, cls: "model", name: "model's line" });
+  const analyst = useMode() === "analyst";
+  const marks: { at: number; name: string }[] = [];
+  if (posted !== null) marks.push({ at: posted, name: "posted line" });
+  if (bookMain !== null && bookMain !== posted) marks.push({ at: bookMain, name: "book main line" });
+  marks.push({ at: model, name: "model's line" });
   return (
     <div class="line-slider">
       <div class="ls-head">
@@ -177,49 +175,7 @@ export function LineSlider({ card }: { card: CardView }) {
           {r.is_model_line ? <span class="tag model">model's line</span> : null}
         </div>
       </div>
-      <div class="ls-controls">
-        <button type="button" class="btn" aria-label="Lower the line by one" disabled={line <= min} onClick={() => { step(-1); }}>
-          -1
-        </button>
-        <output class="line-out num" htmlFor={id}>
-          {lineText(line)}
-        </output>
-        <button type="button" class="btn" aria-label="Raise the line by one" disabled={line >= max} onClick={() => { step(1); }}>
-          +1
-        </button>
-      </div>
-      <div class="ls-track">
-        <input
-          id={id}
-          class="slider"
-          type="range"
-          min={min}
-          max={max}
-          step={1}
-          value={line}
-          aria-valuetext={`line ${lineText(line)}`}
-          onInput={(e) => {
-            setLine(snapHalf(Number(e.currentTarget.value)));
-          }}
-        />
-        <div class="ls-marks" aria-hidden="true">
-          {marks.map((m) => (
-            <i key={m.cls} class={`ls-mark ${m.cls}`} style={{ left: `${percentAlong(m.at, min, max).toString()}%` }} />
-          ))}
-        </div>
-      </div>
-      <div class="ls-jump small">
-        {marks.map((m) => (
-          <button
-            key={m.cls}
-            type="button"
-            class={`linklike ls-${m.cls}`}
-            onClick={() => { setLine(Math.min(max, Math.max(min, snapHalf(m.at === Math.floor(m.at) ? m.at - 0.5 : m.at)))); }}
-          >
-            {m.name} <span class="num">{lineText(m.at)}</span>
-          </button>
-        ))}
-      </div>
+      {lines.length > 0 ? <LineSteps id={id} lines={lines} line={line} onLine={setLine} analyst={analyst} marks={marks} /> : null}
       <DistStrip pge={card.dist.p_ge} line={line} model={model} unit={STAT_LABEL[stat].toLowerCase()} />
       <p class="small muted num ds-key">
         Bars are the model's chance of each count. Shaded: the middle 80% ({quantile(card.dist.p_ge, 0.1)} to {quantile(card.dist.p_ge, 0.9)}).
@@ -239,24 +195,23 @@ export function LineSlider({ card }: { card: CardView }) {
           </div>
           <ProbBar over={r.p_over} label={`At line ${lineText(line)}`} />
         </>
-      ) : (
-        <p class="ls-read ls-nocal" aria-live="polite">
-          <b>No checked chance at this line yet.</b>{" "}
-          {hasCalibrated(input) ? "Step back to the calibrated line to read a chance; the bars above are the forecast itself." : "No line for this prop has a checked chance, so the bars above are the forecast itself."}
+      ) : null}
+      {lines.length === 0 ? null : (
+        <>
+        <div class="ls-pair small num" aria-live="polite">
+          {calLine !== null ? <div class="ls-cal">{market ? calLine : hideBook(calLine)}</div> : <div class="ls-cal none muted">{market ? r.cal_note : hideBook(r.cal_note ?? "")}</div>}
+        </div>
+        <p class="small ls-say">
+          Over {lineText(line)} means {sideText(stat, line, "over")}. Under means {sideText(stat, line, "under")}.
         </p>
+        <p class={`small ls-label ${r.source}`}>{r.plain}</p>
+        <Explain label="Show the exact details">
+          <p class="small">{market ? r.label : hideBook(r.label)}</p>
+          {card.dist.method === "exact" && card.dist.n !== null ? <p class="small">Forecast table resolution: 1 in {card.dist.n}.</p> : null}
+        </Explain>
+        {r.tail_note ? <p class="small ls-tail">{r.tail_note}</p> : null}
+        </>
       )}
-      <div class="ls-pair small num" aria-live="polite">
-        {calLine !== null ? <div class="ls-cal">{market ? calLine : hideBook(calLine)}</div> : <div class="ls-cal none muted">{market ? r.cal_note : hideBook(r.cal_note ?? "")}</div>}
-      </div>
-      <p class="small ls-say">
-        Over {lineText(line)} means {sideText(stat, line, "over")}. Under means {sideText(stat, line, "under")}.
-      </p>
-      <p class={`small ls-label ${r.source}`}>{r.plain}</p>
-      <Explain label="Show the exact details">
-        <p class="small">{market ? r.label : hideBook(r.label)}</p>
-        {card.dist.method === "exact" && card.dist.n !== null ? <p class="small">Forecast table resolution: 1 in {card.dist.n}.</p> : null}
-      </Explain>
-      {r.tail_note ? <p class="small ls-tail">{r.tail_note}</p> : null}
       <p class="small muted num">
         {!market
           ? `The line on this card is ${lineText(card.line)}.`

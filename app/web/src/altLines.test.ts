@@ -3,7 +3,7 @@ import { render } from "preact-render-to-string";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import night from "../../fixtures/combo/combo_2024-11-12.json";
-import { ALT_LABEL, FIT_MIN_LINE, IF_HE_PLAYS, altReading, hasAlt, NO_CHECKED, nPlus, nPlusText, pickerLines, previewLines, previewText, rungMap } from "./altLines";
+import { ALT_LABEL, FIT_MIN_LINE, IF_HE_PLAYS, altReading, hasAlt, NO_CHECKED, nPlus, nPlusText, onKalshiGrid, pickerLines, previewLines, previewText, rungMap } from "./altLines";
 import { AltPicker } from "./AltPicker";
 import { bivariateRect, evaluateCombo, evaluateGameLegs, normPpf, pairRho } from "./combo/engine";
 import type { ComboPayload, PlayerLeg } from "./combo/types";
@@ -89,18 +89,23 @@ describe("which lines have a checked chance", () => {
     expect(rungMap(mk({ line: 20 })).size).toBe(0);
     expect(rungMap(REF).size).toBe(0);
   });
-  it("the picker steps in whole lines, a little past each end of the checked lines, and always contains the book's line", () => {
-    const ls = pickerLines(WITH);
-    expect(ls[0]).toBe(9.5);
-    expect(ls.at(-1)).toBe(23.5);
-    for (let i = 1; i < ls.length; i++) expect((ls[i] ?? 0) - (ls[i - 1] ?? 0)).toBe(1);
-    expect(ls).toContain(20.5);
-    expect(pickerLines(NO_RUNG)).toContain(20.5);
+  it("the picker offers Kalshi's ladder (points every 5: 15+, 20+) where the export has a checked chance, plus the book's own line, and nothing else", () => {
+    expect(pickerLines(WITH)).toEqual([14.5, 19.5, 20.5]);
+    expect(pickerLines(NO_RUNG)).toEqual([20.5]);
+    expect(pickerLines(mk({ model_p_source: "model", rung_cal: null }))).toEqual([]); // book line unchecked, no rungs: nothing to offer
     expect(pickerLines(REF)).toEqual([]);
   });
+  it("Kalshi's grid per stat: points 5+,10+..., rebounds and assists 2+,4+..., threes 1+,2+...", () => {
+    expect([4.5, 9.5, 14.5, 19.5].every((l) => onKalshiGrid("pts", l))).toBe(true);
+    expect([5.5, 10.5, 15.5, 16.5].some((l) => onKalshiGrid("pts", l))).toBe(false);
+    expect([1.5, 3.5, 5.5, 7.5].every((l) => onKalshiGrid("reb", l) && onKalshiGrid("ast", l))).toBe(true);
+    expect([0.5, 2.5, 4.5].some((l) => onKalshiGrid("reb", l))).toBe(false);
+    expect([0.5, 1.5, 2.5, 3.5].every((l) => onKalshiGrid("fg3m", l))).toBe(true);
+    expect(onKalshiGrid("pts", 14)).toBe(false);
+  });
   it("the props-list hint: two checked lines nearest 80% and 70% (15+ 81% · 17+ 72%); nothing on a row without them", () => {
-    expect(previewLines(WITH).map((x) => x.line)).toEqual([14.5, 16.5]);
-    expect(previewText(WITH)).toBe("15+ 81% · 17+ 72%");
+    expect(previewLines(WITH).map((x) => x.line)).toEqual([14.5, 19.5]);
+    expect(previewText(WITH)).toBe("15+ 81% · 20+ 55%");
     expect(hasAlt(WITH)).toBe(true);
     expect(previewText(NO_RUNG)).toBeNull();
     expect(hasAlt(NO_RUNG)).toBe(false);
@@ -213,8 +218,7 @@ describe("the card at a picked line", () => {
     expect(simple).toContain("15+ points");
     expect(simple).not.toContain("over 14.5");
     expect(analyst).toContain("over 14.5");
-    expect(simple).toMatch(/Lower the line to 14\+ points/);
-    expect(simple).toMatch(/Raise the line to 16\+ points/);
+    expect(simple).toMatch(/Raise the line to 20\+ points/);
     const css = readFileSync(new URL("./uipass.css", import.meta.url), "utf8");
     expect(/\.ap-step \{[^}]*min-width: 44px;[^}]*min-height: 44px;/.test(css)).toBe(true);
   });
@@ -233,7 +237,7 @@ describe("the props list", () => {
     return render(h(PropLineRow, { gameId: "g1", p: kp, team: "HOM" }));
   };
   it("a row with rung_cal gets the alt hint; a row without shows nothing extra", () => {
-    expect(row(WITH)).toContain("15+ 81% · 17+ 72%");
+    expect(row(WITH)).toContain("15+ 81% · 20+ 55%");
     expect(row(NO_RUNG)).not.toContain("alt lines");
     expect(row(REF)).not.toContain("alt lines");
   });

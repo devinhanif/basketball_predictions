@@ -41,23 +41,20 @@ describe("M4: a raw model chance is never shown (Devin, 2026-11-30)", () => {
     expect(hasChecked(prop({ model_p_source: "model" }))).toBe(false);
     expect(hasChecked(prop({ line_source: "reference" }))).toBe(false);
   });
-  it("a model-only row says there is no checked chance and shows no percent, no tap, no tag; Simple and Analyst alike", () => {
+  it("a model-only row is not listed at all (12-01): no row, no sentence, no percent; a checked row still shows its number", () => {
     for (const mode of ["simple", "analyst"] as const) {
       setPref("mode", mode);
-      const out = row(prop({ model_p_source: "model", model_p_over: 0.5123 }));
-      expect(out).toContain("No checked chance at this line yet");
-      expect(out).toContain("half his nights");
-      expect(out).not.toMatch(/\d%/);
-      expect(out).not.toContain("pop-btn-chance");
-      expect(out).not.toContain("model only");
-      expect(out).not.toContain("51");
+      expect(keyPropOf({ player_id: 1, name: "Synthetic Star", side: "home", props: { pts: prop({ model_p_source: "model", model_p_over: 0.5123 }) } }, "HOM")).toBeNull();
+      // his points prop has no checked chance but his rebounds do: the card row uses the rebounds
+      const kp = keyPropOf({ player_id: 1, name: "Synthetic Star", side: "home", props: { pts: prop({ model_p_source: "model" }), reb: prop({ stat: "reb", line: 6.5 }) } }, "HOM");
+      expect(kp?.stat).toBe("reb");
     }
     expect(row(prop({}))).toMatch(/49%/);
   });
-  it("rows without a checked chance sort after the checked ones", () => {
-    const mk = (id: number, p: number, source: "line_cal" | "model") => ({ ...(keyPropOf({ player_id: id, name: `P${id.toString()}`, side: "home", props: { pts: prop({ model_p_over: p, model_p_source: source }) } }, "HOM") as NonNullable<ReturnType<typeof keyPropOf>>) });
+  it("byInterest drops posted rows with no checked chance and keeps the checked ones, most interesting first", () => {
+    const mk = (id: number, p: number, source: "line_cal" | "model") => ({ ...(keyPropOf({ player_id: id, name: `P${id.toString()}`, side: "home", props: { pts: prop({ model_p_over: p, model_p_source: source === "model" ? "line_cal" : source }) } }, "HOM") as NonNullable<ReturnType<typeof keyPropOf>>), ...(source === "model" ? { model_p_source: "model" as const } : {}) });
     const order = byInterest([mk(1, 0.99, "model"), mk(2, 0.55, "line_cal"), mk(3, 0.7, "line_cal")]).map((x) => x.player_id);
-    expect(order).toEqual([3, 2, 1]);
+    expect(order).toEqual([3, 2]);
   });
   it("the source files that print a chance have no model-only branch left", () => {
     expect(src("pages/PlayerCard.tsx")).not.toContain("model only");

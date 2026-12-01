@@ -5,11 +5,13 @@ import { Explain, View } from "./components";
 import { priceText, lineText, pct } from "./format";
 import type { Lens } from "./prefs";
 import { evVerdict } from "./plain";
-import { hideBook, modelLine, calibratedLine, hasCalibrated, percentAlong, quantile, read, sliderRange, snapHalf } from "./slider";
+import { hideBook, modelLine, calibratedLine, offeredLines, read, snapHalf } from "./slider";
 import { STAT_LABEL, type CardView, type MinutesInfo } from "./types";
 import { SitsPicker } from "./TeammateSits";
 import { useLoad } from "./useLoad";
 import { DistStrip, ProbBar } from "./Viz";
+import { LineSteps } from "./LineSteps";
+import { useMode } from "./prefs";
 import { sideText } from "./words";
 import {
   bookChance,
@@ -260,12 +262,6 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
   const unchanged = baseline === null || (!narrow && minutes === Math.round(baseline));
   const known = narrow && mi?.minutes_share != null ? { share: mi.minutes_share, mean: base.mean } : null;
   const dist = baseline !== null && !unchanged ? minutesWhatIf(pge, baseline, minutes, known) : pge;
-  const wide = baseline === null ? pge : minutesWhatIf(pge, baseline, Math.min(48, baseline * 1.5), null);
-  const slim = baseline === null ? pge : minutesWhatIf(pge, baseline, baseline * 0.5, null);
-  const reachLo = Math.max(0.5, quantile(slim, 0.005) - 0.5);
-  const reachHi = Math.max(reachLo, quantile(wide, 0.995) + 1.5);
-  const { min, max } = sliderRange(reachLo, reachHi, [posted, bookMain, model]);
-  const [line, setLine] = useState(Math.min(max, Math.max(min, snapHalf(posted ?? model))));
   const input = {
     p_ge: pge,
     method: card.dist.method,
@@ -275,15 +271,18 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
     line_cal: card.line_cal ?? null,
     line_cal_null_reason: card.line_cal_null_reason ?? null,
   };
+  // Only lines with a checked chance are offered (Devin, 2026-12-01).
+  const lines = offeredLines(input, card.stat);
+  const start = posted !== null && lines.some((l) => Math.abs(l - posted) < 1e-9) ? posted : (lines.find((l) => l >= (posted ?? model)) ?? lines[lines.length - 1] ?? snapHalf(posted ?? model));
+  const [lineSel, setLine] = useState(start);
+  const line = lines.length === 0 ? snapHalf(posted ?? model) : lines.some((l) => Math.abs(l - lineSel) < 1e-9) ? lineSel : start;
+  const analystMode = useMode() === "analyst";
   const r = read(input, line);
-  const pOver: number | null = unchanged ? r.p_over : overAt(dist, line);
+  const pOver: number | null = lines.length === 0 ? null : unchanged ? r.p_over : overAt(dist, line);
   const pUnder = pOver === null ? null : 1 - pOver;
   const moved = momentsOf(dist);
   const id = `xp-line-${card.prop_id}`;
   const stat = card.stat;
-  const step = (d: number): void => {
-    setLine((l) => Math.min(max, Math.max(min, l + d)));
-  };
   const marks: { at: number; name: string }[] = [];
   if (posted !== null) marks.push({ at: posted, name: "posted line" });
   marks.push({ at: model, name: "model's line" });
@@ -298,32 +297,7 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
           This line belongs to the what-if only. It starts at {posted !== null ? "the posted line" : "the model's line"} and moves on its own:
           the line card on this page does not follow it, and it does not follow the line card.
         </p>
-        <div class="ls-controls">
-          <button type="button" class="btn" aria-label="Lower the line by one" disabled={line <= min} onClick={() => { step(-1); }}>
-            -1
-          </button>
-          <output class="line-out num" htmlFor={id} aria-live="polite">
-            {lineText(line)}
-          </output>
-          <button type="button" class="btn" aria-label="Raise the line by one" disabled={line >= max} onClick={() => { step(1); }}>
-            +1
-          </button>
-        </div>
-        <div class="ls-track">
-          <input id={id} class="slider" type="range" min={min} max={max} step={1} value={line} aria-valuetext={`line ${lineText(line)}`} onInput={(e) => { setLine(snapHalf(Number(e.currentTarget.value))); }} />
-          <div class="ls-marks" aria-hidden="true">
-            {marks.map((m) => (
-              <i key={m.name} class={`ls-mark ${m.name === "posted line" ? "posted" : "model"}`} style={{ left: `${percentAlong(m.at, min, max).toString()}%` }} />
-            ))}
-          </div>
-        </div>
-        <div class="ls-jump small">
-          {marks.map((m) => (
-            <button key={m.name} type="button" class="linklike" onClick={() => { setLine(Math.min(max, Math.max(min, snapHalf(m.at === Math.floor(m.at) ? m.at - 0.5 : m.at)))); }}>
-              {m.name} <span class="num">{lineText(m.at)}</span>
-            </button>
-          ))}
-        </div>
+        {lines.length > 0 ? <LineSteps id={id} lines={lines} line={line} onLine={setLine} analyst={analystMode} marks={marks} /> : null}
         <DistStrip pge={dist} line={line} model={unchanged ? model : null} unit={STAT_LABEL[stat].toLowerCase()} />
         <p class="small muted num ds-key">
           Bars are the chance of each count. Shaded: the middle 80%. Solid line: your line. Accent bars: over.
@@ -343,16 +317,11 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
             </div>
             <ProbBar over={pOver} label={`At line ${lineText(line)}`} />
           </>
-        ) : (
-          <p class="ls-read ls-nocal" aria-live="polite">
-            <b>No checked chance at this line yet.</b>{" "}
-          {hasCalibrated(input) ? "Step back to the calibrated line to read a chance; the bars above are the forecast itself." : "No line for this prop has a checked chance, so the bars above are the forecast itself."}
-          </p>
-        )}
-        <p class="small ls-say">
+        ) : null}
+        <p class="small ls-say" hidden={lines.length === 0}>
           Over {lineText(line)} means {sideText(stat, line, "over")}. Under means {sideText(stat, line, "under")}.
         </p>
-        {unchanged ? (
+        {unchanged && lines.length === 0 ? null : unchanged ? (
           <>
             <div class="ls-pair small num">
               {calLine !== null ? <div class="ls-cal">{lens === "market" ? calLine : hideBook(calLine)}</div> : <div class="ls-cal none muted">{lens === "market" ? r.cal_note : hideBook(r.cal_note ?? "")}</div>}

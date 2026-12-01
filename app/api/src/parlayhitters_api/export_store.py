@@ -238,6 +238,11 @@ class ExportStore:
         self.quote_implied = self._implied_by_prop(tables["prop_lines"], props)
         self.has_lines = any(main_line(q) is not None for q in self.quotes.values())
         self.has_stl_blk = any(b.get("stl") is not None or b.get("blk") is not None for b in played)
+        self.book_main: dict[tuple[str, int, str], float] = {
+            k: float(v["book_main_line"])
+            for k, v in props.items()
+            if v.get("book_main_line") is not None
+        }
         self.history = self._history(games, played, tables["injury_report"])
         self.snapshots: dict[tuple[str, int, str], list[Json]] = self._snapshots(
             tables["prop_grids"], props
@@ -542,7 +547,13 @@ class ExportStore:
                     else {"n": int(r["p_ge_full_n"]), "c": [int(c) for c in r["p_ge_full_counts"]]},
                 }
                 quotes = self.quotes.get((gid, pid, st), [])
-                posted = main_line(quotes)
+                # ONE BOOK MAIN LINE (Devin, 2026-12-01): the line every screen calls
+                # "the book's line" is the export's book_main_line (the newest pre-tip
+                # two-sided DraftKings main, else FanDuel), which the calibrated chances
+                # are anchored to. A prop with no book_main_line falls back to the line
+                # most books carry.
+                bml = r.get("book_main_line")
+                posted = float(bml) if bml is not None else main_line(quotes)
                 shown = self._pair(quotes, posted) if posted is not None else None
                 pprops[st] = {
                     "prop_id": f"{gid}:{pid}:{st}",
@@ -636,7 +647,10 @@ class ExportStore:
         quotes: dict[str, dict[str, dict[str, list[Json]]]] = {}
         for (gid, pid, st), qs in self.quotes.items():
             prices.setdefault(gid, {}).setdefault(str(pid), {})[st] = line_entries(
-                qs, main_line(qs)
+                qs,
+                self.book_main.get(
+                    (gid, pid, st), main_line(qs)
+                ),  # the same one book main line as the game page
             )
             quotes.setdefault(gid, {}).setdefault(str(pid), {})[st] = qs
         return History(

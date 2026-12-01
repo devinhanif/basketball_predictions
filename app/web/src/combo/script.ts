@@ -188,8 +188,8 @@ const mean = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / 
 
 /**
  * What a script does to every calibrated main-line leg of one game: the chance as it stands, the chance if the script
- * happens, and the change, over and under both, split into legs that become more likely and legs that become less
- * likely, biggest change first. Only lines inside the stat's calibrated range; `dropped` says how many were left out.
+ * happens, and the change, each line once (its over; the under moves the other way by the same amount), split into lines whose
+ * over becomes more likely and lines whose over becomes less likely, biggest change first. Only lines inside the stat's calibrated range; `dropped` says how many were left out.
  * The history lines are stored counts shown beside; they take no part in the numbers or the order.
  */
 export function scriptView(game: ComboGame, shared: ComboShared, script: ScriptName): ScriptView {
@@ -208,12 +208,15 @@ export function scriptView(game: ComboGame, shared: ComboShared, script: ScriptN
       }
       offered += 1;
       const hist = readHist(grid.hist);
-      for (const side of ["over", "under"] as const) {
+      // Each line is one fact: its under moves exactly opposite its over, so the line is listed once, by its over (more likely when the
+      // over rises, less likely when it falls). The under is the same fact read the other way and is not listed again.
+      {
+        const side = "over" as const;
         const leg: PlayerLeg = { kind: "player", game_id: game.game_id, player_id: player.player_id, stat, line: ml, side };
         const now = evaluateGameLegs([leg], game, shared).p_joint;
         const sc = evaluateGameLegs([leg], game, shared, script).p_joint;
         rows.push({ player, stat, side, line: ml, p_now: now, p_script: sc, change: sc - now, hist: histLine(hist, script, side, ml), hist_short: histCompact(hist, script, side) });
-        if (side === "over") (player.starter ? startOver : benchOver).push([now, sc]);
+        (player.starter ? startOver : benchOver).push([now, sc]);
       }
     }
   }

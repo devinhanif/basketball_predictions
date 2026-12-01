@@ -6,7 +6,8 @@
 // No expected value, no price maths and no advice word belongs in this file.
 
 import { bookName, pct } from "./format";
-import type { LineCal, RungCal } from "./types";
+import { onKalshiGrid } from "./altLines";
+import type { LineCal, RungCal, Stat } from "./types";
 
 export const TAIL_NOTE = "tail: low confidence";
 
@@ -291,4 +292,23 @@ export function sliderRange(
 /** Position of a value along a track, 0 to 100. */
 export function percentAlong(value: number, min: number, max: number): number {
   return max === min ? 0 : Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+}
+
+/**
+ * The lines a slider may offer (Devin, 2026-12-01: a line with no checked chance is not offered): the book's own line and the Kalshi-grid
+ * rungs of rung_cal, each only where read() gives a chance. Ascending; empty when the prop has no checked chance at any line.
+ */
+export function offeredLines(input: SliderInput, stat: Stat): number[] {
+  const main = input.line_cal?.main_line ?? input.book_main_line;
+  const posted = input.posted_line;
+  const near = (a: number, b: number | null): boolean => b !== null && Math.abs(a - b) < 1e-9;
+  const cands = [...(input.rung_cal?.lines.map((r) => r.line) ?? [])];
+  if (main !== null) cands.push(main);
+  if (posted !== null) cands.push(posted);
+  const out = new Set<number>();
+  for (const l of cands) {
+    if (!isHalfPoint(l) || read(input, l).p_over === null) continue;
+    if (onKalshiGrid(stat, l) || near(l, posted) || near(l, main)) out.add(l);
+  }
+  return [...out].sort((a, b) => a - b);
 }

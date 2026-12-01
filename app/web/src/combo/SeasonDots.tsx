@@ -2,7 +2,7 @@
 // only. Under the LINE_CAL_LIVE display lock nothing modelled and no line-hit count or percent appears on this tab: no chance, no line,
 // no hit or miss, no percent sign at all. The data is the box score (GET /api/season-log).
 import { STAT_NAME } from "./script";
-import { DotRender } from "./DotPlot";
+import { DotRender, type DotInfo } from "./DotPlot";
 import type { SeasonGame } from "../types";
 
 const STATS = ["pts", "reb", "ast", "fg3m"] as const;
@@ -32,6 +32,11 @@ export function seasonCaption(stat: (typeof STATS)[number], values: readonly num
   return `${m.n.toString()} ${m.n === 1 ? "game" : "games"}: ${range} ${UNIT[stat]}. Half of them ${m.q25 === m.q75 ? m.q25.toString() : `${m.q25.toString()}–${m.q75.toString()}`}.`;
 }
 
+/** What a tapped real game says: facts only, from the box score. */
+export function gameText(g: SeasonGame, stat: (typeof STATS)[number]): string {
+  return `${g.date}, ${g.opp.length > 0 ? `against ${g.opp}` : "opponent not recorded"}: ${g[stat].toString()} ${UNIT[stat]} in ${Math.round(g.minutes).toString()} minutes.`;
+}
+
 export function SeasonTab(props: { name: string; games: readonly SeasonGame[] }) {
   return (
     <div class="stack season">
@@ -40,11 +45,15 @@ export function SeasonTab(props: { name: string; games: readonly SeasonGame[] })
       </p>
       {STATS.map((stat) => {
         const values = props.games.map((g) => g[stat]);
-        const sorted = [...values].sort((a, b) => a - b);
+        // newest game first: age 0 is the latest date; each dot keeps its game so a tap can say which one it is
+        const byDate = [...props.games].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+        const dotsAsc = byDate.map((g, age) => ({ g, age, v: g[stat] })).sort((a, b) => a.v - b.v || b.age - a.age);
+        const sorted = dotsAsc.map((d) => d.v);
+        const info: DotInfo[] = dotsAsc.map((d) => ({ age: d.age, text: gameText(d.g, stat) }));
         return (
           <section class="panel season-stat" key={stat}>
             <h2 class="pc-prop-title">{STAT_NAME[stat]?.replace(/^./, (c) => c.toUpperCase())}</h2>
-            {values.length > 0 ? <DotRender dots={sorted} line={null} fill={null} caption={seasonCaption(stat, values)} /> : null}
+            {values.length > 0 ? <DotRender dots={sorted} line={null} fill={null} caption={seasonCaption(stat, values)} info={info} /> : null}
             <p class="pop-line season-cap">{seasonCaption(stat, values)}</p>
             {values.length > 0 && values.length < 5 ? <p class="small muted">Only {values.length.toString()} games so far.</p> : null}
           </section>

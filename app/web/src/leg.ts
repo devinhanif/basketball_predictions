@@ -2,6 +2,7 @@
 // none of them invents one. (The hit/miss rule itself lives in the API, once.)
 import type { LadderRow, LegModel, LegPrices, Side, Tally } from "./legTypes";
 import type { PSource } from "./types";
+import { onKalshiGrid } from "./altLines";
 import { devigOver } from "./stats";
 
 /** The ladder row for a line, if the API computed one at exactly that line. */
@@ -103,4 +104,19 @@ export function bookChance(
   else if (row && row.over_price !== null && row.under_price !== null) over = devigOver(row.over_price, row.under_price);
   if (over === null) return null;
   return { p: side === "over" ? over : 1 - over, book };
+}
+
+/**
+ * The lines the leg page offers (Devin, 2026-12-01): those with a checked chance (a ladder row whose source is line_cal or rung_cal), on
+ * Kalshi's grid or the book's own line. Empty when the stat has no model forecast (then the page is recent games only and any line may be
+ * moved to) or when no line has a checked chance.
+ */
+export function offeredLegLines(data: { stat: string; line: number; model: { available: boolean }; prices: { posted_line: number | null }; ladder: readonly LadderRow[] }): number[] {
+  if (!data.model.available) return [];
+  const grid = data.stat === "pts" || data.stat === "reb" || data.stat === "ast" || data.stat === "fg3m" ? data.stat : null;
+  const posted = data.prices.posted_line;
+  return data.ladder
+    .filter((r) => r.model_source !== "model" && r.model_over !== null && ((grid !== null && onKalshiGrid(grid, r.line)) || (posted !== null && Math.abs(r.line - posted) < 1e-9) || Math.abs(r.line - data.line) < 1e-9))
+    .map((r) => r.line)
+    .sort((a, b) => a - b);
 }

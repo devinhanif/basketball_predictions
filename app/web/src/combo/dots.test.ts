@@ -152,3 +152,35 @@ describe.skipIf(api === "")("the real 2026-11-30 export", () => {
     expect(Math.round(ad?.forecast_sd ?? 0)).toBe(7);
   });
 });
+
+describe("tapping a dot (Devin, 2026-12-01)", () => {
+  it("season dots: the last 5 games solid, older ones fade and shrink; the legend says so; a tap names the game", async () => {
+    const { renderToString } = await import("preact-render-to-string");
+    const { h } = await import("preact");
+    const { SeasonTab, gameText } = await import("./SeasonDots");
+    const { dotOpacity, RECENT_GAMES } = await import("./DotPlot");
+    const games = Array.from({ length: 12 }, (_, i) => ({ date: `2024-11-${String(i + 1).padStart(2, "0")}`, opp: "BOS", minutes: 30.4, pts: 10 + i, reb: 4, ast: 3, fg3m: 1 }));
+    const out = renderToString(h(SeasonTab, { name: "Synthetic Star", games }));
+    expect(out).toContain("the last 5 games");
+    expect(out).toContain("Tap a dot to see what it is.");
+    expect(out.match(/class="dot recent"/g)?.length).toBe(4 * RECENT_GAMES);
+    expect(out.match(/class="dot old"/g)?.length).toBe(4 * 7);
+    expect(out).toContain('aria-label="Next dot"');
+    expect(dotOpacity(0, 11)).toBe(1);
+    expect(dotOpacity(5, 11)).toBe(0.85);
+    expect(dotOpacity(11, 11)).toBe(0.4);
+    expect(gameText(games[11] as (typeof games)[number], "pts")).toBe("2024-11-12, against BOS: 21 pts in 30 minutes.");
+    expect(out.replace(/<[^>]*>/g, "")).not.toMatch(/\d+%/);
+  });
+  it("forecast dots: no recency, one plain sentence", async () => {
+    const { renderToString } = await import("preact-render-to-string");
+    const { h } = await import("preact");
+    const { DotPlot } = await import("./DotPlot");
+    const plot = rawDotplot(Array.from({ length: 19 }, (_, i) => 10 + i), 20.5, 0.45);
+    if (plot === null) throw new Error("no plot");
+    const out = renderToString(h(DotPlot, { plot, side: "over", unit: "points" }));
+    expect(out).not.toContain("the last 5 games");
+    expect(out).not.toContain("dot recent");
+    expect(out).toContain("Tap a dot to see what it is.");
+  });
+});

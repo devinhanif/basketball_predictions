@@ -11,9 +11,9 @@ import { Avatar } from "../Avatar";
 import { ChanceTap, InfoTap, type PanelChip } from "../Chance";
 import { TeamTag, View } from "../components";
 import { EarlyNote } from "../Early";
-import { lineText, longDate, pct, pctBounded, tipTime } from "../format";
+import { bookLineLabel, lineText, longDate, pct, pctBounded, tipTime } from "../format";
 import { bandLines, madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText, type InfoFields } from "../info";
-import { useMode } from "../prefs";
+import { useLens, useMode } from "../prefs";
 import { gameHref, legHref, playerHref } from "../router";
 import { StateBlock } from "../ui";
 import { instantMs } from "../time";
@@ -141,15 +141,15 @@ function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipp
         )}
       </div>
       {props.picker}
-      <p class="pc-sub small muted">
-        {reference
-          ? "No posted line tonight."
-          : noChance
-            ? "No checked chance at this line."
+      {noChance && !reference ? null : (
+        <p class="pc-sub small muted">
+          {reference
+            ? "No posted line tonight."
             : why === "no_combo"
               ? "tonight's chance. No script view: there is no combo file for this night."
               : "tonight's chance. No script view at this line: the script numbers are checked only at the combo file's main line."}
-      </p>
+        </p>
+      )}
       {noChance ? (
         <ul class="plain pc-bands">
           {bands.map((l) => (
@@ -257,6 +257,16 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
   const [side, setSide] = useState<Side>(props.side);
   const [tab, setTab] = useState<"tonight" | "season">("tonight");
   const pv: PlayerView | undefined = gd.players.find((p) => p.player_id === playerId);
+  const lens = useLens();
+  // the one book line, labelled the same way on every screen that shows it: the book and the time of its quote (the export's book_main_line pairing)
+  const bookNote = useMemo(() => {
+    const ps = STATS.flatMap((s) => { const x = pv?.props[s]; return x !== undefined && x.line_source === "posted" && typeof x.price_book === "string" ? [x] : []; });
+    const first = ps[0];
+    if (first === undefined) return null;
+    const books = [...new Set(ps.map((x) => x.price_book))];
+    const latest = ps.map((x) => x.line_snapshot_utc).filter((x): x is string => typeof x === "string").sort().at(-1) ?? null;
+    return books.length === 1 ? `Lines on this card: ${bookLineLabel(first.price_book, latest) ?? ""}.` : `Lines on this card: ${books.map((b) => bookLineLabel(b, null)).join(", ")}.`;
+  }, [pv]);
   const team = pv ? (pv.side === "home" ? gd.home : gd.away) : null;
   // One line everywhere: each stat is read at the BOOK's posted line (the line the Props row shows), never the combo's own main line.
   const book = useMemo(() => {
@@ -328,6 +338,7 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
         </div>
       ) : null}
       {tab === "tonight" && !tipped && pv && STATS.some((s) => rungMap(pv.props[s] ?? NONE).size > 0) ? <p class="small muted pc-altnote">{ALT_LABEL}</p> : null}
+      {tab === "tonight" && lens === "market" && !tipped && bookNote !== null ? <p class="small muted pc-booknote">{bookNote}</p> : null}
       {tab === "tonight" && tipped ? <p class="panel small" role="status">{closedSentence(`${gd.away.abbr} at ${gd.home.abbr}`)}</p> : null}
       {tab === "tonight" && combo === null ? <p class="panel small" role="status">There is no combo file for this night, so there is no script view. Each line shows its chance from the game page.</p> : null}
       {tab === "tonight" && showScripts ? (

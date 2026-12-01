@@ -49,7 +49,7 @@ export function RangeBody(props: RangeBodyProps) {
       <b class="pop-title">{props.what}</b>
       {props.dots ? (
         <span class="pop-dots">
-          <DotPlot plot={props.dots.plot} side={props.dots.side} bands={bands} />
+          <DotPlot plot={props.dots.plot} side={props.dots.side} bands={bands} unit={d?.unit} />
           <b class="pop-big num">{props.text}</b>
         </span>
       ) : null}

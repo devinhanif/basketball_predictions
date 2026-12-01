@@ -28,6 +28,14 @@ describe("the fixture night follows the contract", () => {
 });
 
 describe("script view", () => {
+  it("each line is listed once: the more and less lists never carry the same player, stat and line (Devin 12-01)", () => {
+    for (const s of ["blowout", "close", "shootout", "grind"] as const) {
+      const v = scriptView(G, shared, s);
+      const keys = [...v.more, ...v.less].map((r) => `${r.player.player_id.toString()}|${r.stat}|${r.line.toString()}`);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect([...v.more, ...v.less].every((r) => r.side === "over")).toBe(true);
+    }
+  });
   for (const s of ["blowout", "close", "shootout", "grind"] as const) {
     it(`${s}: every row is a calibrated main-line leg and the lists are sorted by the size of the change`, () => {
       const v = scriptView(G, shared, s);

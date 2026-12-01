@@ -669,6 +669,40 @@ html[data-mode="simple"] .mb-end b {
   fill: var(--job-ink);
   stroke: var(--job-ink);
 }
+.dotplot .dot.recent {
+  stroke-width: 2;
+  fill: var(--ink);
+}
+.dotplot .dot.old {
+  stroke-width: 1.2;
+}
+.dotplot .dot-sel {
+  fill: none;
+  stroke: var(--job-ink);
+  stroke-width: 2.4;
+}
+.dotplot-wrap:focus-visible {
+  outline: 2px solid var(--job-ink);
+  outline-offset: 2px;
+}
+.dot-info {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+.dot-info-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dot-step {
+  min-width: 44px;
+  min-height: 44px;
+}
+.dot-detail {
+  flex: 1;
+  min-width: 0;
+}
 .dotplot .dot-line {
   stroke: var(--ink);
   stroke-width: 1.4;

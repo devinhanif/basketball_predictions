@@ -124,26 +124,31 @@ export function altReading(p: AltSubject, line: number): AltReading {
   return { line, over: null, source: null, why: line > Math.max(...rung.keys()) ? "above_main" : "outside_support" };
 }
 
-/** The lines the picker may step through, ascending: a little past each end of the checked lines, never empty (the book's own line). */
+/**
+ * KALSHI'S LADDER (Devin, 2026-12-01; confirmed from the export's kalshi quotes, prop_lines book "kalshi" *_alternate markets, 2026-12-01:
+ * points at 4.5, 9.5, 14.5 ... (5+, 10+, 15+ ...), rebounds and assists at 1.5, 3.5, 5.5 ... (2+, 4+, 6+ ...), threes at 0.5, 1.5, 2.5 ... (1+, 2+ ...)).
+ * The picker's rungs are this grid, the ones that have a checked chance. "20+" is the same threshold as "over 19.5".
+ */
+export const KALSHI_STEP: Record<Stat, number> = { pts: 5, reb: 2, ast: 2, fg3m: 1 };
+export const onKalshiGrid = (stat: Stat, line: number): boolean => isHalf(line) && nPlus(line) % KALSHI_STEP[stat] === 0;
+
+/**
+ * The lines the picker may offer, ascending: ONLY lines with a checked chance (Devin, 2026-12-01). Those are the book's own line (when its
+ * chance is line_cal or rung_cal) and the Kalshi-grid rungs the export's rung_cal covers inside the fit range. Empty when nothing is checked.
+ */
 export function pickerLines(p: AltSubject): number[] {
   if (p.line_source !== "posted" || !isHalf(p.line)) return [];
-  const rung = [...rungMap(p).keys()];
-  const lowest = rung.length > 0 ? Math.min(...rung) : p.line;
-  const highest = rung.length > 0 ? Math.max(...rung) : p.line;
-  const lo = Math.max(0.5, lowest - 2, p.line - 12);
-  const hi = Math.max(p.line, highest) + 3;
-  const out: number[] = [];
-  for (let l = lo; l <= hi + 1e-9; l += 1) out.push(l);
-  if (!out.some((l) => same(l, p.line))) out.push(p.line);
+  const out = [...rungMap(p).keys()].filter((l) => onKalshiGrid(p.stat, l));
+  if (hasChecked(p) && !out.some((l) => same(l, p.line))) out.push(p.line);
   return out.sort((a, b) => a - b);
 }
 
 /** Whether a prop has any checked chance away from its book line (the props list shows an alt-lines hint only then). */
-export const hasAlt = (p: AltSubject): boolean => [...rungMap(p).keys()].some((l) => !same(l, p.line) && l < p.line);
+export const hasAlt = (p: AltSubject): boolean => [...rungMap(p).keys()].some((l) => !same(l, p.line) && l < p.line && onKalshiGrid(p.stat, l));
 
 /** Up to two lines below the book's line to preview on a list row: the checked chances nearest 80% and 70%, ascending by line. */
 export function previewLines(p: AltSubject): { line: number; p: number }[] {
-  const cands = [...rungMap(p)].filter(([l]) => l < p.line - 1e-9).map(([line, v]) => ({ line, p: v }));
+  const cands = [...rungMap(p)].filter(([l]) => l < p.line - 1e-9 && onKalshiGrid(p.stat, l)).map(([line, v]) => ({ line, p: v }));
   if (cands.length === 0) return [];
   const nearest = (target: number, skip: number | null): { line: number; p: number } | null => {
     let best: { line: number; p: number } | null = null;

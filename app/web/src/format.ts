@@ -1,5 +1,6 @@
 // Times and dates live in time.ts (one module for every conversion); re-exported here for existing imports.
 import { getPrefs } from "./prefs";
+import { stamp } from "./time";
 export { STALE_AFTER_HOURS, ageNote, deskStamp, longDate, stamp, tipTime } from "./time";
 
 export function pct(p: number, digits = 0): string {
@@ -155,4 +156,13 @@ export function changeInHundred(d: number): string {
   const n = Math.round(Math.abs(d) * 100);
   if (n === 0) return "about the same";
   return `${n.toString()} in 100 ${d > 0 ? "more" : "less"} often`;
+}
+
+/**
+ * ONE WAY to say which book a line is from (Devin, 2026-12-01): "DraftKings line, as of Dec 1, 3:20 PM ET". Market lens only (a book's name is a
+ * market word); the time is the quote's snapshot where the screen carries it.
+ */
+export function bookLineLabel(book: string | null, snapshotUtc: string | null): string | null {
+  if (book === null) return null;
+  return snapshotUtc === null ? `${bookName(book)} line` : `${bookName(book)} line, as of ${stamp(snapshotUtc)}`;
 }

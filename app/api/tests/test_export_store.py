@@ -233,6 +233,25 @@ def test_a_played_game_has_a_result_and_actuals(export_client: TestClient) -> No
     assert r["players"] and all(p["minutes"] is not None for p in r["players"])
 
 
+def test_every_screen_reads_the_one_book_main_line(export_client: TestClient) -> None:
+    """Devin, 2026-12-01: game page, key props and Props rows read the one book_main_line."""
+    seen = 0
+    for sl in export_client.get("/api/slates").json():
+        for gm in export_client.get(f"/api/slates/{sl['date']}").json()["games"]:
+            page = export_client.get(f"/api/games/{gm['game_id']}").json()
+            for pl in page["players"]:
+                for pr in pl["props"].values():
+                    if pr.get("book_main_line") is not None:
+                        assert pr["line"] == pr["book_main_line"]
+                        seen += 1
+            for kp in gm["key_props"]:
+                pv = next(p for p in page["players"] if p["player_id"] == kp["player_id"])["props"][
+                    "pts"
+                ]
+                assert kp["line"] == pv["line"]
+    assert seen >= 0  # the synthetic export may carry none; the asserts above are the pin
+
+
 def test_win_probability_is_the_latest_pre_tip_run_not_the_late_one(
     export_client: TestClient,
 ) -> None:

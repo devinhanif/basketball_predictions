@@ -10,7 +10,7 @@ import { ExplorePanel } from "../Explore";
 import { PlayerKnowsPanel } from "../Knows";
 import { OnItChip } from "../SharedUI";
 import { lineText, longDate, tipTime } from "../format";
-import { chanceSource, ladderAt } from "../leg";
+import { chanceSource, ladderAt, offeredLegLines } from "../leg";
 import { gameHref, legHref, topHref } from "../router";
 import { Door, DoorGroup } from "../Doors";
 import { JOBS } from "../jobs";
@@ -171,6 +171,7 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
   const shown = line ?? data.line;
   const row = ladderAt(data.ladder, shown);
   const fresh = !pending && data.line === shown && data.side === side;
+  const offered = offeredLegLines(data);
   const market = lens === "market";
   const modelStat = data.model.available && (data.stat === "pts" || data.stat === "reb" || data.stat === "ast" || data.stat === "fg3m");
   const depth = (
@@ -196,6 +197,7 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
         max={bounds.max}
         onLine={setLine}
         onSide={setSide}
+        offered={offered}
       />
       <AddToSlipSlot gameId={data.game_id} playerId={data.player_id} stat={data.stat} side={side} line={shown} from="leg" />
       {data.prior_games === 0 ? (

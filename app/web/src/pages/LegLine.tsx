@@ -7,6 +7,8 @@ import { bookChance, clampLine, modelPct, nText, ofText, rangeText, chanceSource
 import { type LadderRow, type LegBreakdown, type Side } from "../legTypes";
 import { SourceButton } from "../Provenance";
 import { Icon } from "../icons";
+import { LineSteps } from "../LineSteps";
+import { nPlus } from "../altLines";
 
 const S = (n: number): string => n.toString();
 
@@ -19,8 +21,14 @@ export function LineCard(props: {
   max: number;
   onLine: (l: number) => void;
   onSide: (s: Side) => void;
+  /** The lines with a checked chance (leg.ts offeredLegLines); empty for a stat with no forecast. */
+  offered?: readonly number[];
 }) {
   const { data, line, side, min, max } = props;
+  const offered = props.offered ?? [];
+  const modelled = data.model.available;
+  const nearest = offered.length === 0 ? null : offered.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a));
+  const analyst = useMode() === "analyst";
   const posted = data.prices.posted_line;
   const id = `leg-line-${data.stat}`;
   const step = (d: number): void => {
@@ -82,45 +90,62 @@ export function LineCard(props: {
               : "Your line"}
         </span>
       </div>
+      {modelled ? (
+        offered.length > 0 ? (
+          <>
+            <LineSteps id={id} lines={offered} line={line} onLine={props.onLine} analyst={analyst} />
+            {nearest !== null && Math.abs(nearest - line) > 1e-9 ? (
+              <p class="small">
+                <button type="button" class="linklike" onClick={() => { props.onLine(nearest); }}>
+                  Go to the nearest line with a checked chance ({`${nPlus(nearest).toString()}+`})
+                </button>
+              </p>
+            ) : null}
+          </>
+        ) : null
+      ) : (
+        <>
       <div class="stepper leg-stepper">
-        <button type="button" class="btn" aria-label="Lower the line by half a point" disabled={line <= min} onClick={() => { step(-0.5); }}>
-          -0.5
-        </button>
-        <div class="stepper-mid">
-          <label class="label" for={id}>
-            {data.label} line
-          </label>
-          <output class="line-out leg-line-out num" htmlFor={id} aria-live="polite">
-            {lineText(line)}
-          </output>
-        </div>
-        <button type="button" class="btn" aria-label="Raise the line by half a point" disabled={line >= max} onClick={() => { step(0.5); }}>
-          +0.5
-        </button>
-      </div>
-      <input
-        id={id}
-        class="slider"
-        type="range"
-        min={min}
-        max={max}
-        step={0.5}
-        value={line}
-        onInput={(e) => {
-          props.onLine(snapHalf(Number(e.currentTarget.value)));
-        }}
-      />
-      <div class="muted small num alt-ends">
-        <span>{lineText(min)}</span>
-        {posted !== null ? (
-          <button type="button" class="linklike" disabled={line === posted} onClick={() => { props.onLine(posted); }}>
-            Back to the posted line ({lineText(posted)})
+          <button type="button" class="btn" aria-label="Lower the line by half a point" disabled={line <= min} onClick={() => { step(-0.5); }}>
+            -0.5
           </button>
-        ) : (
-          <span aria-hidden="true" />
-        )}
-        <span>{lineText(max)}</span>
-      </div>
+          <div class="stepper-mid">
+            <label class="label" for={id}>
+              {data.label} line
+            </label>
+            <output class="line-out leg-line-out num" htmlFor={id} aria-live="polite">
+              {lineText(line)}
+            </output>
+          </div>
+          <button type="button" class="btn" aria-label="Raise the line by half a point" disabled={line >= max} onClick={() => { step(0.5); }}>
+            +0.5
+          </button>
+        </div>
+        <input
+          id={id}
+          class="slider"
+          type="range"
+          min={min}
+          max={max}
+          step={0.5}
+          value={line}
+          onInput={(e) => {
+            props.onLine(snapHalf(Number(e.currentTarget.value)));
+          }}
+        />
+        <div class="muted small num alt-ends">
+          <span>{lineText(min)}</span>
+          {posted !== null ? (
+            <button type="button" class="linklike" disabled={line === posted} onClick={() => { props.onLine(posted); }}>
+              Back to the posted line ({lineText(posted)})
+            </button>
+          ) : (
+            <span aria-hidden="true" />
+          )}
+          <span>{lineText(max)}</span>
+        </div>
+  </>
+      )}
       {posted === null ? (
         <div class="leg-noline" role="note">
           <Icon name="info" />

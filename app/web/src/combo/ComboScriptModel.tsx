@@ -84,8 +84,8 @@ export function ModelView(props: { ctx: Ctx; game: ComboGame; script: ScriptName
             </p>
           </section>
           <div class="cb-two">
-            <RowList gameId={game.game_id} script={script} ctx={ctx} analyst={analyst} title="More likely if it happens" sub="" rows={view.more} kind="more" extra={props.extra} />
-            <RowList gameId={game.game_id} script={script} ctx={ctx} analyst={analyst} title="Less likely if it happens" sub="" rows={view.less} kind="less" extra={props.extra} />
+            <RowList gameId={game.game_id} script={script} ctx={ctx} analyst={analyst} title="Overs more likely if it happens" sub="" rows={view.more} kind="more" extra={props.extra} />
+            <RowList gameId={game.game_id} script={script} ctx={ctx} analyst={analyst} title="Overs less likely if it happens" sub="" rows={view.less} kind="less" extra={props.extra} />
           </div>
         </>
       ) : (
@@ -101,7 +101,7 @@ export function ModelView(props: { ctx: Ctx; game: ComboGame; script: ScriptName
           signed change is always written beside it. Outside the scale a bar sits at the edge and says "off scale".
         </p>
         <p>
-          Every line has two sides: when one side gets more likely the other gets less likely, so each line appears once in each list. {OUT_OF_RANGE_NOTE}
+          Each line is listed once, as its over. Its under moves the other way by the same amount, so a line under "Less likely" is a line whose under gets more likely. {OUT_OF_RANGE_NOTE}
           {view.dropped > 0 ? ` ${view.dropped.toString()} of ${(view.dropped + view.offered).toString()} posted lines in this game were left out for that reason.` : " None of this game's posted lines were left out."}
         </p>
       </HowToRead>
