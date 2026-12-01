@@ -3,7 +3,7 @@
 Status: **DRAFT, revision 1. Not frozen. No map fitted, no outcome read, no row scored.** Branch `agent/modeler-dist-recal`.
 - Revision 0: commit `978c0d4c`, committer time 2026-12-01 13:39:58 CST (read with `git log`). Its "written at" times were not clock
   readings and are withdrawn (review M9).
-- Revision 1: started after `date` read Tue Dec 1 13:59:24 CST 2026; its commit time is the authoritative stamp. It applies the adversary
+- Revision 1: written after the rev 0 commit (13:39:58 CST); `date` read Tue Dec 1 13:59:24 CST 2026 during the writing; first committed in 42621baf at 14:01:41 CST (commit times are the authoritative stamps). It applies the adversary
   pre-freeze read NOT_READY (`docs/reviews/dist_recal_prefreeze_2026-12-01.md` on `agent/adversary-dist-recal-prefreeze`, bc3c4f95): B1,
   M1-M9 and S1-S6 (what was taken and how: section 15).
 - **Freeze order (M8).** Revision 1 is committed before LINE_CAL_LIVE's `run` executes (at 13:59 CST its run had not happened: no result
@@ -175,7 +175,7 @@ of K and LINE_CAL at Pinnacle t60 main x.5 lines (share of legs within 0.01; S4 
 
 **Sizing, the reviewer's way** (B1): truth = A0's stated P(over) at the stored consensus line, outcomes **simulated** (Bernoulli), 400 draws,
 game-cluster-robust SE, the real legs and games; stage 2 proxied by 200 (and 300, 400) random 2024 games, new games each draw. Smallest
-cells counted per side. Script `sizing_rev1.py` (scratchpad), run Tue 2026-12-01 after 13:59 CST, exit 0; selects only game_id,
+cells counted per side. Script `sizing_rev1.py` (scratchpad), run Tue 2026-12-01 between 13:39:58 and 13:59:24 CST (the rev 0 commit and the next clock reading), exit 0; selects only game_id,
 player_id, stat, p_model, starter10, min10.
 
 | check as frozen | smallest cell (legs) | P(pass given calibrated) 2023 / 2024 | stage 2 at 200 games (legs about 10,400) | bar 0.90 |
