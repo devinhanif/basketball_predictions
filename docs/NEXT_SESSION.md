@@ -1,5 +1,12 @@
 # UPDATE 2026-12-01 ~15:00 CST: roadmap, Devin's app list, three lanes running (read this first)
 
+**UPDATE 12-01 ~16:00 CST (supersedes rows of the block below where they differ):**
+- DIST_RECAL is PARKED (Devin). Draft rev 2 + harness on agent/modeler-dist-recal; checklist 3 of 9 pass; un-park conditions in DECISIONS. Do not queue a freeze.
+- Script count: two exploratory runs, both say keep four (agent/modeler-script-count 03783c1b); line closed. Open with Devin: add a named "regular game" (decided by 6-14, total within 12 of expected; 23% of 2022-23 games) to GAME_SCRIPTS_FORWARD before it freezes; relabel scripts in fan words; label per-script shifts as "if this happens" views. Eight plain-language game types go in an explainer (Devin: yes).
+- Team markets + four factors export built, not merged: agent/market-game-lines-export 1a3da360; adversary review running (agent/adversary-game-lines-export); then replay oracle (holdout row first), then Devin's go.
+- App round (agent/app-play-nights) queue: five small items; Build rebuild (search, chips, same-game and cross-game, team legs only if a stored dependence exists); Kalshi ladder incl. market-lens asks; team markets view from parlay_of_day.json; app record file (how right raw vs calibrated have been).
+- Devin confirmed: hide the live-card in-game chance only; keep desk picks, Edge after fees, minutes what-if.
+
 **Plan of record:** docs/ROADMAP_CLEAR_AND_ASK.md (clear numbers; facts layer; local question box; 8 GB Mac so a 3-4B model). Devin's app list and its split into rounds: DECISIONS rows of 12-01.
 
 **Done 11-30 evening to 12-01:**
