@@ -1,3 +1,33 @@
+# UPDATE 2026-12-01 ~15:00 CST: roadmap, Devin's app list, three lanes running (read this first)
+
+**Plan of record:** docs/ROADMAP_CLEAR_AND_ASK.md (clear numbers; facts layer; local question box; 8 GB Mac so a 3-4B model). Devin's app list and its split into rounds: DECISIONS rows of 12-01.
+
+**Done 11-30 evening to 12-01:**
+- 4a calibration pairing MERGED to main caf0d942 after oracle IDENTICAL 89889f6d (holdout rows 7096a4dd, 527103d4). Check tonight's export for a pairing regression; revert `git revert -m 1 caf0d942`.
+- Skill map + hindsight reel done (agent/modeler-skill-map 7ee227c2, descriptive): RAW lean hit 0.543 vs stated 0.600 (n 13,984 legs / 270 games).
+- App fix rounds to e08dfe4d on agent/app-play-nights (M1-M6, N1-N9, raw chances hidden incl. live card). Re-reviews: agent/adversary-app-fixround 514937e4, -2 22274dd7. NOT merged.
+- DIST_RECAL draft 978c0d4c (agent/modeler-dist-recal); Devin accepted all seven defaults. Priors in PREDICTIONS_LEDGER.
+
+**Running at this note (check each branch for a report):**
+| Lane | Branch | Report |
+|---|---|---|
+| App round 1 from Devin's list (Build broken, duplicate lists, Kalshi rungs, covered lines only, one book, dots) | agent/app-play-nights | docs/reviews/app_round_devin_2026-12-01.md |
+| Team markets + four factors + Kalshi ladder survey (read-only) | agent/market-team-markets-survey | docs/reviews/team_markets_survey_2026-12-01.md |
+| How many game scripts (held-out clustering, exploratory) | agent/modeler-script-count | docs/reviews/script_count_eda_2026-12-01.md |
+| DIST_RECAL pre-freeze read | agent/adversary-dist-recal-prefreeze | docs/reviews/dist_recal_prefreeze_2026-12-01.md |
+
+**Next, in order:**
+1. App round 1 lands -> main session reads the diff -> new stage link for Devin (he runs the stage script; Claude is refused local servers and curl) -> his go -> merge the app stack (app/ only).
+2. Round 2 design note to Devin BEFORE building (team markets screen, four factors and pace, reasons why, question-led screens, combo around the copula), using the survey and the script-count result.
+3. Phase 2 facts layer (app/, read-only) after the merge.
+4. DIST_RECAL: apply the pre-freeze MUSTs, Devin confirms, freeze. No fit before the LINE_CAL_LIVE look.
+5. LINE_CAL_LIVE look: counts check, then Devin's go; run the morning after D from a worktree of bb064e7e, holdout row first, ingest green for 3 days.
+6. GAME_SCRIPTS_FORWARD freeze is HELD for the script-count result.
+7. Mid-game forecast by halftime: in-game rule rev 1 (4 blockers from agent/adversary-ingame-rule 7ed9b097); not started.
+8. Still queued from 11-30: per-run evaluated-player record; line_cal label far outside fit band; A/A check on the forward scorecard; CLV-vs-results rule if Devin wants.
+
+**Non-obvious:** the main session cannot start local servers or curl in this setup (agents sometimes can): give Devin a script. The stage script used on 12-01 was in the session scratchpad; rebuild it from docs/NEXT_SESSION 11-24 block (API 8030 with APP_EXPORT_DIR, vite preview 4291 with __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.trycloudflare.com, cloudflared quick tunnel). An old tunnel from 11-16 (pid 69363, port 5173) was still running. Scratch to delete (Devin): ~/Downloads/nba-scratch-1201 (6 GB), -1117, -1118. Claude told Devin spreads were too narrow; the ledger says the centre and selection at the line are the problem (scored wrong in PREDICTIONS_LEDGER). Session started 11-30 17:08 and is long: start fresh after the running lanes report.
+
 # UPDATE 2026-11-30 15:55 CST: UI pass, alt lines, Play 20 nights, cal pairing (read this first)
 
 **Built today, none merged to main:**
