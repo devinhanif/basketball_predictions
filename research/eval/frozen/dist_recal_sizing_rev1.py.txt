@@ -1,0 +1,147 @@
+"""DIST_RECAL rev 1 sizing. Label-free: truth = RAW stated P(over) (a forecast); outcomes are SIMULATED, never read.
+Columns selected: game_id, player_id, stat, p_model, starter10 (pairs); game_id, player_id, stat, min10 (model_rows).
+_dnp is used only to keep played legs (as every gate here)."""
+import json
+import sys
+import duckdb
+import numpy as np
+
+R = "/Users/devin/Downloads/nba-prediction/reports/odds_history"
+P = "/Users/devin/Downloads/nba-prediction/data/ops/model_clv_pairs"
+STATS = ["pts", "reb", "ast", "fg3m"]
+TAUS = np.arange(1, 20) / 20.0
+D = 400
+con = duckdb.connect()
+
+
+def load(season):
+    q = f"""
+    with p as (select game_id, player_id::int player_id, stat, p_model, starter10
+               from read_parquet('{P}/pairs_{season}.parquet')
+               where book='consensus' and snapshot_kind='t60' and abs(line-floor(line)-0.5)<1e-9 and not _dnp),
+    m as (select game_id, player_id, stat, min10 from read_parquet('{R}/model_rows_{season}.parquet'))
+    select p.game_id, p.stat, p.p_model, p.starter10, m.min10 from p left join m using (game_id, player_id, stat)"""
+    legs = con.execute(q).fetchnumpy()
+    rows = con.execute(f"select game_id, stat from read_parquet('{R}/model_rows_{season}.parquet')").fetchnumpy()
+    return legs, rows
+
+
+def prep(legs):
+    g = legs["game_id"].astype(str)
+    _, gi = np.unique(g, return_inverse=True)
+    p = np.clip(legs["p_model"].astype(float), 0.5 / 199, 1 - 0.5 / 199)
+    stat = np.array([STATS.index(s) for s in legs["stat"].astype(str)])
+    side = (p >= 0.5).astype(int)  # 1 = over-lean
+    plean = np.where(side == 1, p, 1 - p)
+    binv = np.digitize(plean, [0.6, 0.7])  # 0:[.5,.6) 1:[.6,.7) 2:[.7,1]
+    st = np.nan_to_num(legs["starter10"].astype(float), nan=0.0) >= 0.5
+    m10 = np.nan_to_num(legs["min10"].astype(float), nan=0.0)
+    cell = np.where(st, np.where(m10 >= 25, 4, 3), np.where(m10 < 15, 0, np.where(m10 < 25, 1, 2)))
+    return dict(gi=gi, p=p, stat=stat, side=side, bin=binv, role=st.astype(int), cell=cell)
+
+
+def cell_stats(groups, ng, gi, r):
+    """mean and game-cluster SE of r per group."""
+    k = groups.max() + 1
+    n = np.bincount(groups, minlength=k).astype(float)
+    s = np.bincount(groups, weights=r, minlength=k)
+    gs = np.bincount(groups * ng + gi, weights=r, minlength=k * ng).reshape(k, ng)
+    se = np.sqrt((gs**2).sum(1)) / np.maximum(n, 1)
+    return s / np.maximum(n, 1), se, n
+
+
+def sim_legs(d, rng, games=None):
+    gi, p = d["gi"], d["p"]
+    if games is not None:
+        keep = np.isin(gi, games)
+        d = {k: v[keep] for k, v in d.items()}
+        _, d["gi"] = np.unique(d["gi"], return_inverse=True)
+        gi, p = d["gi"], d["p"]
+    ng = gi.max() + 1
+    y = (rng.random(len(p)) < p).astype(float)
+    r = y - p
+    rl = np.where(d["side"] == 1, r, -r)
+    out = {}
+    m, se, n = cell_stats(d["stat"] * 2 + d["side"], ng, gi, r)
+    out["C1_cells"] = (m, se, n)
+    m, se, n = cell_stats(d["side"], ng, gi, r)
+    out["C1_pooled_side"] = (m, se, n)
+    m, se, n = cell_stats(d["bin"], ng, gi, rl)
+    out["C2_bins_pooled"] = (m, se, n)
+    m, se, n = cell_stats(d["bin"] * 2 + d["side"], ng, gi, rl)
+    out["C2_bins_by_side"] = (m, se, n)
+    m, se, n = cell_stats(d["cell"] * 2 + d["side"], ng, gi, r)
+    out["G3_cell_side"] = (m, se, n)
+    m, se, n = cell_stats(d["role"] * 2 + d["side"], ng, gi, r)
+    out["G3_role_side"] = (m, se, n)
+    return out, len(p), ng
+
+
+def inside(m, se, n, band, z=1.96, minn=1):
+    ok = (np.abs(m) + z * se <= band) | (n < minn)
+    return bool(ok.all())
+
+
+def point(m, n, band):
+    return bool((np.abs(m[n > 0]) <= band).all())
+
+
+def d3(rows_per_stat, rng, band):
+    ok = True
+    for n in rows_per_stat:
+        u = rng.random(int(n))
+        cov = (u[:, None] < TAUS).mean(0)
+        ok &= np.abs(cov - TAUS).max() <= band
+    return ok
+
+
+res = {}
+for season in (2023, 2024):
+    legs, rows = load(season)
+    d = prep(legs)
+    rng = np.random.default_rng(season)
+    rows_stat = np.bincount([STATS.index(s) for s in rows["stat"].astype(str)], minlength=4)
+    acc = {k: 0 for k in ["C1_cells_ci03", "C2_pooled_ci03", "C2_by_side_ci03", "G3_cell_side_pt05_pooledstats", "G3_role_side_pt05", "D3_max02"]}
+    counts = None
+    for _ in range(D):
+        o, nl, ng = sim_legs(d, rng)
+        counts = {k: v[2].astype(int).tolist() for k, v in o.items()}
+        acc["C1_cells_ci03"] += inside(*o["C1_cells"], 0.03)
+        acc["C2_pooled_ci03"] += inside(*o["C2_bins_pooled"], 0.03)
+        acc["C2_by_side_ci03"] += inside(*o["C2_bins_by_side"], 0.03)
+        acc["G3_cell_side_pt05_pooledstats"] += point(o["G3_cell_side"][0], o["G3_cell_side"][2], 0.05)
+        acc["G3_role_side_pt05"] += point(o["G3_role_side"][0], o["G3_role_side"][2], 0.05)
+        acc["D3_max02"] += d3(rows_stat, rng, 0.02)
+    res[f"stage1_{season}"] = {"legs": nl, "games": ng, "pass_rate": {k: v / D for k, v in acc.items()}, "counts": counts,
+                               "rows_per_stat": rows_stat.tolist()}
+    if season == 2024:
+        rng = np.random.default_rng(7)
+        allg = np.unique(d["gi"])
+        rg = rows["game_id"].astype(str)
+        lg_ids = np.unique(legs["game_id"].astype(str))
+        for G in (200, 300, 400):
+            acc2 = {k: 0 for k in ["C1_pooled_side_ci03", "C1_pooled_side_ci035", "C1_pooled_side_pt03", "C1_cells_pt05",
+                                   "C2_pooled_pt03", "C2_pooled_ci03", "G3_role_side_pt05", "G3_cell_side_pt05", "D3_max02", "D3_max03"]}
+            nls = []
+            minc = None
+            for _ in range(D):
+                gs = rng.choice(allg, G, replace=False)
+                o, nl, ng = sim_legs(d, rng, gs)
+                nls.append(nl)
+                acc2["C1_pooled_side_ci03"] += inside(*o["C1_pooled_side"], 0.03)
+                acc2["C1_pooled_side_ci035"] += inside(*o["C1_pooled_side"], 0.035)
+                acc2["C1_pooled_side_pt03"] += point(o["C1_pooled_side"][0], o["C1_pooled_side"][2], 0.03)
+                acc2["C1_cells_pt05"] += point(o["C1_cells"][0], o["C1_cells"][2], 0.05)
+                acc2["C2_pooled_pt03"] += point(o["C2_bins_pooled"][0], o["C2_bins_pooled"][2], 0.03)
+                acc2["C2_pooled_ci03"] += inside(*o["C2_bins_pooled"], 0.03)
+                acc2["G3_role_side_pt05"] += point(o["G3_role_side"][0], o["G3_role_side"][2], 0.05)
+                acc2["G3_cell_side_pt05"] += point(o["G3_cell_side"][0], o["G3_cell_side"][2], 0.05)
+                sel = np.isin(rg, lg_ids[gs])
+                rps = np.bincount([STATS.index(s) for s in rows["stat"].astype(str)[sel]], minlength=4)
+                acc2["D3_max02"] += d3(rps, rng, 0.02)
+                acc2["D3_max03"] += d3(rps, rng, 0.03)
+                c = o["C1_pooled_side"][2]
+                minc = c if minc is None else np.minimum(minc, c)
+            res[f"live_proxy_{G}_games"] = {"legs_mean": float(np.mean(nls)), "pass_rate": {k: v / D for k, v in acc2.items()},
+                                            "min_pooled_side_legs": minc.astype(int).tolist()}
+json.dump(res, sys.stdout, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o))
