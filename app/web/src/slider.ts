@@ -6,7 +6,7 @@
 // No expected value, no price maths and no advice word belongs in this file.
 
 import { bookName, pct } from "./format";
-import { onKalshiGrid } from "./altLines";
+import { FIT_MIN_LINE, onKalshiGrid } from "./altLines";
 import type { LineCal, RungCal, Stat } from "./types";
 
 export const TAIL_NOTE = "tail: low confidence";
@@ -307,7 +307,7 @@ export function offeredLines(input: SliderInput, stat: Stat): number[] {
   if (posted !== null) cands.push(posted);
   const out = new Set<number>();
   for (const l of cands) {
-    if (!isHalfPoint(l) || read(input, l).p_over === null) continue;
+    if (!isHalfPoint(l) || l < FIT_MIN_LINE[stat] || read(input, l).p_over === null) continue; // B1: below the fit floor is extrapolation, never offered
     if (onKalshiGrid(stat, l) || near(l, posted) || near(l, main)) out.add(l);
   }
   return [...out].sort((a, b) => a - b);

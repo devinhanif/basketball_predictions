@@ -209,6 +209,13 @@ describe("the finder", () => {
     expect(r.parlays).toEqual([]);
     expect(r.reason).not.toBeNull();
   });
+  it("never returns an out-of-fit rung: a 4.5-points alt line is refused even when offered", () => {
+    const pl = Object.values(S8.games)[0]?.players.find((p) => p.stats.pts !== undefined);
+    if (pl === undefined) throw new Error("no player");
+    const bad: FinderCand = { leg: { kind: "player", game_id: gid0, player_id: pl.player_id, stat: "pts", line: 4.5, side: "over", p_checked: 0.6 }, p: 0.6, kind: "alt" };
+    const r = runFinder(base({ cands: [...S8.cands, bad], nLegs: 2 }));
+    for (const pz of r.parlays) for (const l of pz.legs) expect(l.leg.stat === "pts" && l.leg.line === 4.5 && l.kind === "alt").toBe(false);
+  });
   it("the band keeps near-certain legs out: no leg above the preset's top", () => {
     const r = runFinder(base({ preset: "balanced" }));
     for (const pz of r.parlays) for (const l of pz.legs) expect(l.p).toBeLessThanOrEqual(0.85);
@@ -230,5 +237,21 @@ describe("the screens", () => {
     expect(out).not.toMatch(/stake|\$/);
     expect(BEST_OF_MANY_SENTENCE).toContain("3 to 5 points");
     expect(FINDER_RULE_SENTENCE).toContain("share no more than half");
+  });
+});
+
+describe("M1: the combined-chance card says so when the combining throws", () => {
+  it("combineSlip reports the failure and logs it, never returns nothing silently", async () => {
+    const { combineSlip, COMBINE_FAILED_SENTENCE } = await import("./ComboBuild");
+    const { vi } = await import("vitest");
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const leg = { kind: "player", game_id: G1.game_id, player_id: 1, stat: "pts", line: 10.5, side: "over" } as PlayerLeg;
+    const r = combineSlip([leg], { [G1.game_id]: G1 }, shared, null, () => {
+      throw new Error("boom");
+    });
+    expect(r).toEqual({ value: null, failed: true });
+    expect(spy).toHaveBeenCalled();
+    expect(COMBINE_FAILED_SENTENCE).toContain("could not work out");
+    spy.mockRestore();
   });
 });

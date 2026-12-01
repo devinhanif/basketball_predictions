@@ -16,13 +16,13 @@ from typing import Any
 
 import duckdb
 import pytest
-from conftest import EXPORT_DAY, EXPORT_SMALL, seal
+from conftest import EXPORT_DAY, EXPORT_SMALL, LOOPBACK_PEER, edit_db, seal
 from fastapi.testclient import TestClient
 
 from parlayhitters_api import export_store as es
 from parlayhitters_api.export_store import ExportRefused, ExportStore
 from parlayhitters_api.forecast import surv_probs
-from parlayhitters_api.main import reset_store
+from parlayhitters_api.main import create_app, reset_store
 from parlayhitters_api.store import EXPORT_ENV, Store, load_store
 
 BUILD_SCRIPT = Path(__file__).resolve().parents[2] / "fixtures" / "build_export_fixture.py"
@@ -249,7 +249,7 @@ def test_every_screen_reads_the_one_book_main_line(export_client: TestClient) ->
                     "pts"
                 ]
                 assert kp["line"] == pv["line"]
-    assert seen >= 0  # the synthetic export may carry none; the asserts above are the pin
+    # (the synthetic export carries no book_main_line; the next test plants one so this pin cannot be vacuous)  # noqa: E501
 
 
 def test_win_probability_is_the_latest_pre_tip_run_not_the_late_one(
@@ -316,6 +316,10 @@ def test_schema1_alt_lines_use_the_exact_stored_table(v1_client: TestClient) -> 
     for line in (10.5, 20.5, 25.5, 30.5, 99.5):
         r = v1_client.get(f"/api/props/{gid}/{star['player_id']}/pts", params={"line": line}).json()
         want = surv_probs(c, n, line)
+        if (
+            r["p_over"] is None
+        ):  # B1: a rung outside the map's fit range is not offered as a checked chance
+            continue
         assert r["p_over"] == pytest.approx(want.p_over)
         assert r["p_under"] == pytest.approx(want.p_under)
         assert r["extrapolated"] is False
@@ -325,7 +329,9 @@ def test_schema1_alt_lines_use_the_exact_stored_table(v1_client: TestClient) -> 
         assert r["p_over"] == pytest.approx((c[k - 1] / n) if k - 1 < len(c) else 0.0)
     ladder = v1_client.get(f"/api/breakdown/{gid}/{star['player_id']}/pts").json()["ladder"]
     row = next(x for x in ladder if x["line"] == 25.5)
-    assert row["model_over"] == pytest.approx(surv_probs(c, n, 25.5).p_over)
+    assert row["model_over"] is None or row["model_over"] == pytest.approx(
+        surv_probs(c, n, 25.5).p_over
+    )  # B2
     assert row["over_price"] is None
 
 
@@ -433,3 +439,34 @@ def test_placeholder_player_names_are_shown_as_unnamed() -> None:
     assert _display_name(1643411, "Player 1643411") == "Unnamed player (id 1643411)"
     assert _display_name(5, "") == "Unnamed player (id 5)"
     assert _display_name(6, "Luka Doncic") == "Luka Doncic"
+
+
+def test_a_planted_book_main_line_is_the_line_on_every_screen(
+    export_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M2 (adversary 2026-12-01): plant a book_main_line that differs from the usual line
+    (27.5, a Kalshi line; the books carry 26.5). Every screen must read it; fails if one differs."""
+    gid, pid = "0022400015", 990001
+    edit_db(
+        export_dir,
+        "ALTER TABLE prop_grids ADD COLUMN IF NOT EXISTS book_main_line DOUBLE",
+        f"UPDATE prop_grids SET book_main_line = 27.5 WHERE game_id = '{gid}' AND player_id = {pid} AND stat = 'pts'",  # noqa: E501
+    )
+    monkeypatch.setenv("APP_EXPORT_DIR", str(export_dir))
+    reset_store()
+    with TestClient(create_app(), client=LOOPBACK_PEER) as c:
+        page = c.get(f"/api/games/{gid}").json()
+        star = next(p for p in page["players"] if p["player_id"] == pid)
+        assert (
+            star["props"]["pts"]["line"] == 27.5 and star["props"]["pts"]["book_main_line"] == 27.5
+        )
+        other = next(p for p in page["players"] if p["player_id"] != pid and "pts" in p["props"])
+        assert other["props"]["pts"]["book_main_line"] is None  # nothing else moved
+        bd = c.get(f"/api/breakdown/{gid}/{pid}/pts").json()
+        assert bd["line"] == 27.5 and bd["prices"]["posted_line"] == 27.5
+        slate = c.get(f"/api/slates/{page['date']}").json()
+        gm = next(g for g in slate["games"] if g["game_id"] == gid)
+        for kp in gm["key_props"]:
+            if kp["player_id"] == pid and kp["stat"] == "pts":
+                assert kp["line"] == 27.5
+    reset_store()

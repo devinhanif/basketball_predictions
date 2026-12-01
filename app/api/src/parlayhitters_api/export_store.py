@@ -557,6 +557,7 @@ class ExportStore:
                 shown = self._pair(quotes, posted) if posted is not None else None
                 pprops[st] = {
                     "prop_id": f"{gid}:{pid}:{st}",
+                    "stat": st,
                     "line": reference_line(forecast) if posted is None else posted,
                     "line_source": "reference" if posted is None else "posted",
                     "over_price": None if shown is None else shown["over"]["price"],

@@ -20,10 +20,12 @@ export function searchScore(query: string, c: Searchable): number {
   if (q === "") return 0;
   const nameWords = norm(c.name).split(" ");
   const teamWords = c.teams.flatMap((t) => norm(t).split(" "));
+  const codes = c.teams.map((t) => norm(t)).filter((t) => t.length === 3); // a team's three-letter code, typed whole, outranks a name prefix (m5)
   const whole = norm(c.name);
   let total = 0;
   for (const w of q.split(" ")) {
-    if (nameWords.some((x) => x.startsWith(w))) total += 3;
+    if (w.length === 3 && codes.includes(w)) total += 4;
+    else if (nameWords.some((x) => x.startsWith(w))) total += 3;
     else if (teamWords.some((x) => x.startsWith(w))) total += 2;
     else if (w.length >= 3 && whole.includes(w)) total += 1;
     else return 0;

@@ -15,6 +15,7 @@ from .forecast import (
     clean_null_reason,
     clean_rung_cal,
     devig_over,
+    in_fit_range,
     shown_probs,
 )
 from .model_source import model_detail, model_label, p_play_label
@@ -68,9 +69,17 @@ def _team(t: Json) -> Team:
     return Team(**t)
 
 
+def _in_fit(rc: Json, p: Json, stat: str) -> Json:
+    """B1 (adversary 2026-12-01): the rungs served are only those inside the map's fit range, so no screen can offer or price one outside it."""  # noqa: E501
+    keep = [
+        r for r in rc["lines"] if in_fit_range(p, float(r["line"]), float(rc["main_line"]), stat)
+    ]
+    return {**rc, "lines": keep}
+
+
 def _prop_view(stat: str, p: Json) -> PropView:
     q = [float(v) for v in p["forecast"]["q"]]
-    lp = shown_probs(p, float(p["line"]))
+    lp = shown_probs(p, float(p["line"]), stat)
     priced = p["over_price"] is not None and p["under_price"] is not None
     source, label = model_label(p["forecast"].get("model"))
     return PropView(
@@ -99,7 +108,9 @@ def _prop_view(stat: str, p: Json) -> PropView:
         p_play=p["forecast"].get("p_play"),
         p_play_label=p_play_label(p["forecast"].get("p_play_info")),
         book_main_line=None if p.get("book_main_line") is None else float(p["book_main_line"]),
-        rung_cal=RungCal(**rc) if (rc := clean_rung_cal(p.get("rung_cal"))) else None,
+        rung_cal=RungCal(**_in_fit(rc, p, stat))
+        if (rc := clean_rung_cal(p.get("rung_cal")))
+        else None,
         line_cal=LineCal(**lc) if (lc := clean_line_cal(p.get("line_cal"))) else None,
         line_cal_null_reason=clean_null_reason(p.get("line_cal_null_reason")),
     )
@@ -158,7 +169,7 @@ def _game_notes(store: AnyStore) -> list[str]:
     if getattr(store, "has_lines", False):
         return [
             lead,
-            "Lines are the one most books carried before tip; the price beside it is one book's "
+            "Lines are DraftKings' main line before tip (FanDuel when DraftKings has none, else the line most books carried); the price beside it is one book's "  # noqa: E501
             "quote, and every book's quote is on the breakdown page. A line with no price beside "
             "it had no usable quote, so it starts at the middle of our own forecast.",
         ]

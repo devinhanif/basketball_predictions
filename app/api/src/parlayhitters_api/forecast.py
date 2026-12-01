@@ -112,7 +112,38 @@ class ShownProbs:
     source: str  # "line_cal" | "rung_cal" | "model" (model = no calibrated number exists)
 
 
-def shown_probs(prop: dict[str, Any], line: float) -> ShownProbs:
+#: Where the rung map was fit (ALT_RUNG_CAL, map rung_cal_map_v1): the same numbers as
+#: web/src/altLines.ts (FIT_MIN_LINE, FIT_R_RANGE). A rung
+#: below the stat's floor, or at a distance from the book's main line the fit never saw, is
+#: extrapolation and is never shown as a checked chance,
+#: even when the export lists it. Applied here so no screen (the leg page, Swipe, Explore, the
+#: player card) can offer or print one.
+FIT_MIN_LINE = {"pts": 5.5, "reb": 1.5, "ast": 1.5, "fg3m": 0.5}
+FIT_R_RANGE = {
+    "pts": (-2.26, 0.92),
+    "reb": (-2.03, 0.91),
+    "ast": (-1.9, 0.81),
+    "fg3m": (-2.07, 0.76),
+}
+_IQR_TO_SD = 1.349
+_SPREAD_MIN = 0.5
+
+
+def in_fit_range(prop: dict[str, Any], line: float, main: float, stat: str | None = None) -> bool:
+    stat = stat or prop.get("stat")
+    if stat not in FIT_MIN_LINE:
+        return True  # no stat named: nothing to judge by (every real prop names its stat)
+    if line < FIT_MIN_LINE[str(stat)]:
+        return False
+    q = (prop.get("forecast") or {}).get("q")
+    if not isinstance(q, list) or len(q) != 19:
+        return True
+    spread = max((float(q[14]) - float(q[4])) / _IQR_TO_SD, _SPREAD_MIN)
+    lo, hi = FIT_R_RANGE[str(stat)]
+    return lo <= (line - main) / spread <= hi
+
+
+def shown_probs(prop: dict[str, Any], line: float, stat: str | None = None) -> ShownProbs:
     """P(over) to display at a line for a stored prop. Same rules as the web slider (slider.ts):
     line_cal at its own main line; else a rung_cal entry only where that exact line is listed;
     where the export gives a known reason for no line_cal (at the main line, or when there is no
@@ -131,7 +162,7 @@ def shown_probs(prop: dict[str, Any], line: float) -> ShownProbs:
         return ShownProbs(p, 1.0 - p, 0.0, False, "line_cal")
     if reason is not None and (at_main or rc is None):
         return ShownProbs(raw.p_over, raw.p_under, raw.p_push, raw.extrapolated, "model")
-    if rc is not None:
+    if rc is not None and in_fit_range(prop, line, rc["main_line"], stat):
         for r in rc["lines"]:
             if abs(r["line"] - line) < 1e-9:
                 p = float(r["p_over"])

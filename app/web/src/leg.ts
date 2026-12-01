@@ -2,7 +2,7 @@
 // none of them invents one. (The hit/miss rule itself lives in the API, once.)
 import type { LadderRow, LegModel, LegPrices, Side, Tally } from "./legTypes";
 import type { PSource } from "./types";
-import { onKalshiGrid } from "./altLines";
+import { FIT_MIN_LINE, onKalshiGrid } from "./altLines";
 import { devigOver } from "./stats";
 
 /** The ladder row for a line, if the API computed one at exactly that line. */
@@ -116,7 +116,7 @@ export function offeredLegLines(data: { stat: string; line: number; model: { ava
   const grid = data.stat === "pts" || data.stat === "reb" || data.stat === "ast" || data.stat === "fg3m" ? data.stat : null;
   const posted = data.prices.posted_line;
   return data.ladder
-    .filter((r) => r.model_source !== "model" && r.model_over !== null && ((grid !== null && onKalshiGrid(grid, r.line)) || (posted !== null && Math.abs(r.line - posted) < 1e-9) || Math.abs(r.line - data.line) < 1e-9))
+    .filter((r) => r.model_source !== "model" && r.model_over !== null && (grid === null || r.line >= FIT_MIN_LINE[grid]) && ((grid !== null && onKalshiGrid(grid, r.line)) || (posted !== null && Math.abs(r.line - posted) < 1e-9) || Math.abs(r.line - data.line) < 1e-9))
     .map((r) => r.line)
     .sort((a, b) => a - b);
 }

@@ -8,13 +8,13 @@ import type { GameDetail, Stat } from "../types";
 import { useEffect } from "preact/hooks";
 import { Card } from "../ui";
 import { CLOSED_SENTENCE, Face, Faces, HowToRead, teamName, OUT_OF_RANGE_NOTE, ResultBlock, legWords, matchup, pc, type Ctx } from "./Bits";
-import { searchRank, teamWords } from "./buildSearch";
+import { searchRank, searchScore, teamWords } from "./buildSearch";
 import { PlayNights } from "./PlayNights";
 import { evaluateCombo, evaluateGiven, intervalProb, lineToBounds, pWin, statEntries } from "./engine";
 import { winLegsOf, useNight } from "./useCandidates";
 import { SCRIPT_TITLE, STAT_NAME, offerableLines, scriptGeneric } from "./script";
 import { MAX_SLIP_LEGS, dropGames, removeLeg, removeWin, setSide, toggleGiven, toggleLeg, toggleWin, useSlip, useWins, sameLeg, clearSlip } from "./slipStore";
-import { SCRIPTS, type ComboGame, type ComboPlayer, type Leg, type PlayerLeg, type ScriptName, type TeamWinLeg } from "./types";
+import { SCRIPTS, type ComboResult, type ComboShared, type ComboGame, type ComboPlayer, type Leg, type PlayerLeg, type ScriptName, type TeamWinLeg } from "./types";
 
 const STATS = ["pts", "reb", "ast", "fg3m"] as const;
 const isStat = (s: string): s is Stat => (STATS as readonly string[]).includes(s);
@@ -81,6 +81,31 @@ function ChipButton(props: { chip: Chip; on: boolean; analyst: boolean; onTap: (
   );
 }
 
+/** The slip's combined chance, or a failure that is said out loud (M1, adversary 2026-12-01): the card never just vanishes. */
+export function combineSlip(
+  legs: readonly Leg[],
+  games: Readonly<Record<string, ComboGame>>,
+  shared: ComboShared,
+  script: ScriptName | null,
+  evaluate: typeof evaluateCombo = evaluateCombo,
+): { value: ComboResult | null; failed: boolean } {
+  if (legs.length === 0) return { value: null, failed: false };
+  try {
+    return { value: evaluate(legs, games, shared, script), failed: false };
+  } catch (e) {
+    console.error("could not combine the slip", e);
+    return { value: null, failed: true };
+  }
+}
+/** m8 (adversary 2026-12-01): a real player with no checked line tonight is said so, not called a misspelling. */
+function noCheckedLine(q: string, ctx: Ctx): string {
+  const hit = ctx.payload.games.flatMap((g) => g.players).find((p) => searchScore(q, { name: p.name, teams: [] }) > 0);
+  return hit !== undefined
+    ? `No checked line for ${hit.name} tonight, so there is nothing to add.`
+    : `Nobody with a checked line matches "${q.trim()}". Check the spelling, or try a team's three-letter code.`;
+}
+export const COMBINE_FAILED_SENTENCE = "We could not work out the chance of this combination. Take the last leg off, or clear the slip and start again.";
+
 export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => void }) {
   const { ctx } = props;
   const analyst = useMode() === "analyst";
@@ -123,15 +148,11 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
   const gamesById = useMemo(() => Object.fromEntries(open.map((g) => [g.game_id, g])), [open]);
   const live = legs.filter((l) => gamesById[l.game_id]?.players.some((p) => p.player_id === l.player_id && statEntries(p).some(([st]) => st === l.stat)) === true);
   const liveWins = wins.filter((w) => gamesById[w.game_id] !== undefined);
-  const result = useMemo(() => {
-    const all: Leg[] = [...live, ...liveWins];
-    if (all.length === 0) return null;
-    try {
-      return evaluateCombo(all, gamesById, ctx.payload.shared, script === "" ? null : script);
-    } catch {
-      return null;
-    }
-  }, [live, liveWins.length, wins, gamesById, ctx.payload.shared, script]);
+  const combined = useMemo(
+    () => combineSlip([...live, ...liveWins], gamesById, ctx.payload.shared, script === "" ? null : script),
+    [live, liveWins.length, wins, gamesById, ctx.payload.shared, script],
+  );
+  const result = combined.value;
   const sameGame = new Set([...live, ...liveWins].map((l) => l.game_id)).size <= 1;
   const full = legs.length >= MAX_SLIP_LEGS;
 
@@ -195,7 +216,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
         ) : null}
         {groups.length === 0 && teamRows.length === 0 ? (
           <p class="small" role="status">
-            {q.trim() === "" ? "No player in tonight's games has a line with a checked chance yet." : `Nobody matches "${q.trim()}". Check the spelling, or try a team's three-letter code.`}
+            {q.trim() === "" ? "No player in tonight's games has a line with a checked chance yet." : noCheckedLine(q, ctx)}
           </p>
         ) : (
           groups.map(({ g, rows }) => (
@@ -259,7 +280,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
                       <button type="button" class="seg-btn" aria-pressed={l.side === "over"} onClick={() => { setSide(l, "over"); }}>
                         over
                       </button>
-                      <button type="button" class="seg-btn" aria-pressed={l.side === "under"} disabled={alt} title={alt ? "A line below the book's line is checked for the over only." : undefined} onClick={() => { setSide(l, "under"); }}>
+                      <button type="button" class="seg-btn" aria-pressed={l.side === "under"} disabled={alt} title={alt ? "A line other than the book's line is checked for the over only." : undefined} onClick={() => { setSide(l, "under"); }}>
                         under
                       </button>
                     </span>
@@ -360,6 +381,11 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
               <p class="small muted">Legs in other games do not move: games are treated as independent.</p>
             </div>
           ) : null}
+        </section>
+      ) : null}
+      {combined.failed ? (
+        <section class="panel" role="status">
+          <p>{COMBINE_FAILED_SENTENCE}</p>
         </section>
       ) : null}
       {result !== null ? (

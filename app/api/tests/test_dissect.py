@@ -121,8 +121,13 @@ def test_template_numbers_trace_to_the_packet_and_the_screen() -> None:
     b = next(x for x in LEGS if x.last10.n >= 10 and x.model.available)
     p = build_packet(b)
     text = template.write_leg(p)
-    assert f"{b.last10.hits} of his last {b.last10.n} games" in text
-    assert f"{round((b.model.p_hit or 0) * 100)}%" in text
+    if b.model.p_hit is not None:
+        assert f"{round(b.model.p_hit * 100)}%" in text
+        assert (
+            f"{b.last10.hits} of his last" not in text
+        )  # a checked chance never sits beside a hit count
+    else:
+        assert f"{b.last10.hits} of his last {b.last10.n} games" in text and "%" not in text
     assert p["last10"]["hits"] == b.last10.hits and p["model"]["p_hit"] == b.model.p_hit
 
 
@@ -146,11 +151,17 @@ def test_small_sample_and_disagreement_are_flagged_in_the_words() -> None:
         small_last10=True, disagree=True, gap_percentage_points=31, recent_above_model=True
     )
     p["last10"].update(rate=0.7, n=10, hits=7)
-    p["model"].update(available=True, p_hit=0.4)
+    p["model"].update(
+        available=True, p_hit=None
+    )  # no printable chance: the recent record is the whole story
     text = template.write_leg(p)
     assert "a small sample" in text
-    assert "70% of his last 10 games, against 40% from the model" in text
     assert check_text(text, p).ok
+    p["model"].update(
+        available=True, p_hit=0.4
+    )  # a checked chance: the hit rate and count are not set beside it
+    text = template.write_leg(p)
+    assert "of his last" not in text and "against 40% from the model" not in text and "40%" in text
 
 
 def test_a_rate_gap_is_never_called_points() -> None:
@@ -163,7 +174,7 @@ def test_a_rate_gap_is_never_called_points() -> None:
     text = template.write_leg(p)
     assert "34" not in text
     assert not re.search(r"\bpoints (above|below)\b|\d+ points", text), text
-    assert "70%" in text and "36%" in text
+    assert "70%" not in text and "36%" in text  # the hit rate is never set beside a checked chance
     assert check_text(text, p).ok
     for b in LEGS:
         t = template.write_leg(build_packet(b))
@@ -173,6 +184,7 @@ def test_a_rate_gap_is_never_called_points() -> None:
 def test_a_reference_line_is_labelled_in_the_text() -> None:
     p = build_packet(LEGS[0])
     p["line_kind"] = "reference"
+    p["model"].update(available=True, p_hit=0.4, no_cal_here=False)
     assert "reference line of ours, not a sportsbook line" in template.write_leg(p)
 
 
@@ -304,3 +316,29 @@ def test_no_key_is_ever_read_from_a_file() -> None:
     assert (
         "open(" not in src and "read_text" not in src and ".env" not in src.replace("environ", "")
     )
+
+
+def test_no_dissection_or_model_say_carries_a_percent_when_the_source_is_the_model(
+    client: TestClient,
+) -> None:
+    """B2 (adversary 2026-12-01): over every fixture prop, a model-only chance is never printed, and a checked chance never sits beside a hit count."""  # noqa: E501
+    from parlayhitters_api.store import Store
+
+    store = Store()
+    seen = 0
+    for g in list(store.slates.values())[0]["games"][:3]:
+        for pl in g["players"][:6]:
+            for st in pl["props"]:
+                b = client.get(f"/api/breakdown/{g['game_id']}/{pl['player_id']}/{st}").json()
+                text = (
+                    (b.get("dissection") or {}).get("text", "")
+                    if isinstance(b.get("dissection"), dict)
+                    else ""
+                )
+                say = b["model"].get("say", "") or ""
+                if b["model"].get("p_source", "model") == "model" or b["model"]["p_hit"] is None:
+                    assert "%" not in text and "%" not in say, (st, text, say)
+                    seen += 1
+                elif text:
+                    assert " of his last " not in text, text
+    assert seen > 0

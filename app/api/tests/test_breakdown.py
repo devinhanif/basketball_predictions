@@ -336,9 +336,14 @@ def test_model_chance_only_for_the_four_forecast_stats() -> None:
     props = {s: _prop(Q_MID) for s in ("pts", "reb", "ast", "fg3m")}
     for stat in ("pts", "reb", "ast", "fg3m"):
         b = _build(h, stat, line=17.5, props=props)
-        assert b.model.available and b.model.p_hit is not None
-        assert b.model.p_over == pytest.approx(line_probs(Q_MID, 17.5).p_over)
+        # B2 (adversary 2026-12-01): a model-only chance is never printed, so these
+        # uncalibrated props carry none
+        assert b.model.available and b.model.p_hit is None and b.model.no_cal_here
+        assert b.model.p_over is None and b.model.p_under is None
         assert b.model.reason  # the plain-words reason is present
+        assert (
+            line_probs(Q_MID, 17.5).p_over > 0
+        )  # the forecast itself still exists (kept for the screens that use its distribution)
     for stat in ("blk", "stl", "pra", "pr", "pa", "ra", "stocks"):
         # even when props for the single stats exist, nothing is derived for these
         b = _build(h, stat, line=5.5, props=props)
@@ -353,11 +358,9 @@ def test_model_p_follows_the_side() -> None:
     props = {"pts": _prop(Q_MID)}
     o = _build(_full(), line=17.5, props=props)
     u = _build(_full(), line=17.5, side="under", props=props)
-    assert o.model.p_hit == pytest.approx(o.model.p_over)
-    assert u.model.p_hit == pytest.approx(u.model.p_under)
-    assert (o.model.p_over or 0) + (o.model.p_under or 0) + (o.model.p_push or 0) == pytest.approx(
-        1
-    )
+    # model-only: no chance on either side (B2)
+    assert o.model.p_hit is None and u.model.p_hit is None
+    assert o.model.p_over is None and u.model.p_under is None
 
 
 def test_alt_line_moves_hit_rate_and_model_together() -> None:
@@ -365,18 +368,21 @@ def test_alt_line_moves_hit_rate_and_model_together() -> None:
     lo = _build(_full(), line=12.5, props=props)
     hi = _build(_full(), line=22.5, props=props)
     assert lo.last10.hits > hi.last10.hits
-    assert (lo.model.p_hit or 0) > (hi.model.p_hit or 0)
+    assert (
+        lo.model.p_hit is None and hi.model.p_hit is None
+    )  # B2: model-only chances are not printed
     row = next(r for r in hi.ladder if r.line == 22.5)
-    assert row.model_over == pytest.approx(hi.model.p_over)
+    assert row.model_over is None
 
 
 def test_heads_up_when_recent_form_and_model_disagree() -> None:
     # last ten: 20 22 25 18 30 8 16 21 14 17 -> over 14.5 in 8 of 10; model median near 11
     b = _build(_full(), line=14.5, props={"pts": _prop(Q_LOW)})
     assert b.last10.hits == 8
-    assert b.model.p_hit is not None and b.model.p_hit < 0.4
-    assert b.heads_up is not None and "Heads up" in b.heads_up and "8 of his last 10" in b.heads_up
-    assert "neither is a promise" in b.heads_up
+    # B2: with no printable model chance there is nothing to set the recent games against,
+    # so no heads-up
+    assert b.model.p_hit is None
+    assert b.heads_up is None
 
 
 def test_no_heads_up_when_they_agree() -> None:
@@ -387,7 +393,7 @@ def test_no_heads_up_when_they_agree() -> None:
 def test_heads_up_mentions_small_sample() -> None:
     h = _hist(_daily([(30, 5, 4, 1, 0)] * 4, "2024-11-08") + [(SLATE, 0, 0, 0, 0, 0)])
     b = _build(h, line=14.5, props={"pts": _prop(Q_LOW)})
-    assert b.heads_up is not None and "small sample" in b.heads_up
+    assert b.heads_up is None  # B2: no printable model chance, so no disagreement note
 
 
 # ----------------------------------------------------------------------------- teammates
@@ -536,11 +542,13 @@ def test_api_alt_line_and_side(client: TestClient, store: Store) -> None:
     assert main["prices"]["on_posted_line"] and main["prices"]["over_price"] is not None
     alt = client.get(base, params={"line": main["line"] + 3}).json()
     assert alt["prices"]["over_price"] is None  # no stored price off the posted line
-    assert alt["model"]["p_over"] < main["model"]["p_over"]
+    for m in (main["model"], alt["model"]):  # B2: a model-only chance is never printed
+        assert m["p_over"] is None or m["p_source"] in ("line_cal", "rung_cal")
     assert alt["last10"]["hits"] <= main["last10"]["hits"]
     under = client.get(base, params={"line": main["line"], "side": "under"}).json()
     assert under["last10"]["hits"] == main["last10"]["misses"]
-    assert under["model"]["p_hit"] == pytest.approx(main["model"]["p_under"])
+    if main["model"]["p_under"] is not None:
+        assert under["model"]["p_hit"] == pytest.approx(main["model"]["p_under"])
 
 
 def test_api_every_stat_works_and_combos_have_no_model(client: TestClient, store: Store) -> None:

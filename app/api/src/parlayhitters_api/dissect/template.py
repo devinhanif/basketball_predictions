@@ -36,6 +36,10 @@ def _form(p: Packet) -> str:
             f"We have no earlier games in our data for {name}, so there is no recent record "
             "to show against this line."
         )
+    if p["model"]["available"] and p["model"]["p_hit"] is not None:
+        # LINE_CAL_LIVE display lock: a checked chance never sits beside a last-10 hit
+        # count (adversary 2026-12-01, B2)
+        return f"{name} averaged {l10['avg']:.1f} {_stat_words(p)} over his last {l10['n']} games."
     small = (
         f" (a small sample: fewer than {win['small_below']} games)"
         if p["flags"]["small_last10"]
@@ -137,7 +141,12 @@ def leg_sentences(packet: Packet) -> list[str]:
     """Two to four sentences: the recent record, the model, then the most useful caveats and
     context in a fixed priority (injury status, disagreement, teammate out, minutes, opponent)."""
     sentences = [_form(packet), _model(packet)]
-    extras = (_status, _disagree, _teammate, _minutes, _opponent)
+    extras = (
+        _status,
+        _teammate,
+        _minutes,
+        _opponent,
+    )  # no _disagree: it sets a hit rate beside a checked chance
     for fn in extras:
         if len(sentences) >= MAX_SENTENCES:
             break

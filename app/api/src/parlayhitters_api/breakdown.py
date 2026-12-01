@@ -45,7 +45,7 @@ from .breakdown_pure import (
     tally,
     wilson,
 )
-from .forecast import no_cal_here, reference_line, shown_probs
+from .forecast import reference_line, shown_probs
 from .history import (
     MODEL_STATS,
     POSITION_NOUN,
@@ -347,8 +347,10 @@ def _model(ctx: Context, stat: str, line: float, side: Side) -> Model:
             reason="",
         )
     q = [float(v) for v in prop["forecast"]["q"]]
-    lp = shown_probs(prop, line)
-    hide = no_cal_here(prop, lp)
+    lp = shown_probs(prop, line, stat)
+    # B2 (adversary 2026-12-01): a model-only chance is never printed, calibrated number
+    # elsewhere or not.
+    hide = lp.source == "model"
     source, source_label = model_label(prop["forecast"].get("model"))
     p_hit = None if hide else (lp.p_over if side == "over" else lp.p_under)
     return Model(
@@ -492,8 +494,8 @@ def _ladder(ctx: Context, stat: str, line: float, center: float) -> list[LadderR
     for ln in half_grid(lo, hi):
         t10 = [hit_state(r.value(stat), ln, "over") for r in last10]
         t5 = [hit_state(r.value(stat), ln, "over") for r in last5]
-        lp = shown_probs(prop, ln) if prop else None
-        hide = lp is not None and prop is not None and no_cal_here(prop, lp)
+        lp = shown_probs(prop, ln, stat) if prop else None
+        hide = lp is not None and lp.source == "model"
         px = by_point.get(ln)
         out.append(
             LadderRow(

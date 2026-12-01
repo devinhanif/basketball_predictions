@@ -12,6 +12,8 @@
 //     output. The pool is the best FINDER_POOL_PER_GAME legs of each game by their own chance (when a belief is stated, by the chance if right).
 //  4. Of the best FINDER_SHORTLIST, up to five are shown, best first, skipping any that shares more than half its legs (floor(n / 2)) with one
 //     already shown, so the five differ.
+import { FIT_MIN_LINE } from "../altLines";
+import type { Stat } from "../types";
 import type { Cand } from "./ComboBuild";
 import { conditionalOnWin, evaluateGameLegs, pWin, SCREEN_BIV_N, SCREEN_QMC } from "./engine";
 import type { ComboGame, ComboShared, PlayerLeg, TeamWinLeg } from "./types";
@@ -142,6 +144,7 @@ export function runFinder(inp: FinderInput): FinderResult {
     const g = inp.games[gid];
     if (g === undefined || (only !== null && !only.has(gid)) || out.has(c.leg.player_id)) continue;
     if (!inp.useAlt && c.kind === "alt") continue;
+    if (c.kind === "alt" && c.leg.line < FIT_MIN_LINE[c.leg.stat as Stat]) continue; // B1: below the rung map's fit floor is never offered
     if (!(c.p >= lo && c.p <= hi)) continue;
     let pr = c.p;
     const w = winLeg(gid);

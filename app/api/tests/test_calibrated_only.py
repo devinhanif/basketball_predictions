@@ -225,9 +225,10 @@ def test_no_ladder_or_line_reading_mixes_calibrated_and_model_only_percentages(
     unlisted = max(r["line"] for r in c["rung_cal"]["lines"]) + 3
     m = client.get(f"/api/breakdown/{gid}/{pid}/pts", params={"line": unlisted}).json()["model"]
     assert m["no_cal_here"] is True and m["p_hit"] is None and m["p_over"] is None
-    # a prop with no calibrated number anywhere keeps its model-only chances on every line
+    # a prop with no calibrated number anywhere carries no percentage either (B2, adversary
+    # 2026-12-01)
     ast = client.get(f"/api/breakdown/{gid}/{pid}/ast").json()
-    assert ast["ladder"] and all(r["model_over"] is not None for r in ast["ladder"])
+    assert ast["ladder"] and all(r["model_over"] is None for r in ast["ladder"])
     assert all(r["model_source"] == "model" for r in ast["ladder"])
 
 

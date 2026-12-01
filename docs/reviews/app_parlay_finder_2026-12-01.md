@@ -43,3 +43,18 @@ Honesty on screen: "If you are right about X" beside the conditional, "Overall" 
 ## Not done
 
 Spread, total, half legs (no checked chance). The belief is not itself a leg of the parlay. Must-include / leave-out are one player each, chosen from a list.
+
+## Adversary fixes (review 043b3063, WOUNDED): what was fixed and the test that pins each
+
+| id | fix | pinned by |
+|---|---|---|
+| B1 | The fit range is applied at the source: the API (`forecast.in_fit_range`, same numbers as `altLines.FIT_MIN_LINE` and `FIT_R_RANGE`) refuses an out-of-fit rung in `shown_probs` and drops it from the `rung_cal` the API serves (`views._in_fit`), so Swipe, Explore, the leg page and the player card cannot offer or print it; the web filters `offeredLines` and `offeredLegLines` by the stat's floor as well; the finder refuses an alt candidate below the floor. | `web/src/fitRange.test.ts` (a 4.5-points rung is not offered by `offeredLines` or `offeredLegLines`), `combo/finder.test.ts` "never returns an out-of-fit rung", `api/tests/test_export_store.py` (lines beyond the fit are not served as checked) |
+| B2 | The leg page prints no model-only chance: `breakdown._model` and the ladder hide the number whenever the chance source is `model` (not only when the prop has a calibrated number elsewhere). Where the source IS checked, the "In plain words" paragraph no longer prints the last-10 hit count beside it (it says "averaged X over his last N games") and the hit-rate-versus-model sentence is gone (`_disagree`): a checked chance never sits beside a hit count. | `api/tests/test_dissect.py` (`test_no_dissection_or_model_say_carries_a_percent_when_the_source_is_the_model`, and the template tests), `test_breakdown.py`, `test_calibrated_only.py` |
+| M1 | `combineSlip` returns `{ value, failed }`; a throw is logged to the console and the card is replaced by "We could not work out the chance of this combination." (the combo screens may not use the word "price"). | `finder.test.ts` "M1" (a forced throw) |
+| M2 | A planted `book_main_line` (27.5, where the books carry 26.5) is read by the game page, the breakdown and the key props; the old vacuous `assert seen >= 0` is gone. | `api/tests/test_export_store.py::test_a_planted_book_main_line_is_the_line_on_every_screen` |
+| m1 | The market-lens note names DraftKings' main line (views.py). | existing views tests |
+| m5 | A whole three-letter team code outranks a name prefix. | `buildSearch.ts` (score 4); not separately tested |
+| m7 | Under tooltip: "A line other than the book's line is checked for the over only." | text only |
+| m8 | A real player with no checked line: "No checked line for X tonight" (not "check the spelling"). | `noCheckedLine` in `ComboBuild.tsx`; not separately tested |
+
+Not done of the minors: m2 (label on the line slider), m3 ("+ slip" on an under card adds an under leg), m4 (say when tipped games' legs are dropped), m6 (driver fails on console errors). Also, the noRawChance tests had to move their synthetic card from points to threes (2.5 points is below the points fit floor of 5.5).
