@@ -21,7 +21,15 @@ from typing import Any
 
 import duckdb
 
-from nba.export import guard, line_cal_fields, reader, rung_cal_fields, sits_schema
+from nba.export import (
+    game_lines,
+    guard,
+    line_cal_fields,
+    reader,
+    rung_cal_fields,
+    sits_schema,
+    team_factors,
+)
 from nba.export.parlay import parlay_of_day
 
 SCHEMA_VERSION = 2  # additive changes keep 2: the app refuses unknown versions
@@ -222,6 +230,10 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "teammate_sits": list(sits_schema.COLUMNS),
     "players": [("player_id", "INTEGER"), ("full_name", "VARCHAR")],
     "teams": [("team_id", "INTEGER"), ("abbr", "VARCHAR"), ("full_name", "VARCHAR")],
+    # docs/contracts/game_lines_export_v1.md: team-market quotes (additive; empty = absent)
+    "game_lines": list(game_lines.COLUMNS),
+    # docs/contracts/team_game_factors_export_v1.md: four factors and pace (additive)
+    "team_game_factors": list(team_factors.COLUMNS),
 }
 
 
@@ -543,6 +555,72 @@ def _scripts_stage(
         }  # fmt: skip
 
 
+def _factors_stage(
+    src: duckdb.DuckDBPyConnection, day: date, enabled: bool
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """``team_game_factors`` rows and the manifest block; can never fail the export."""
+    if not enabled:
+        return [], {"status": "disabled"}
+    try:
+        rows = team_factors.read(src, day)
+    except guard.ExportRefused:
+        raise
+    except Exception as exc:
+        logging.getLogger(__name__).warning("team_game_factors skipped: %s: %s",
+                                            type(exc).__name__, exc)  # fmt: skip
+        return [], {"status": f"error:{type(exc).__name__}", "detail": str(exc)[:200]}
+    n_game = sum(1 for r in rows if r["row_kind"] == "game")
+    return rows, {
+        "status": "ok", "season": guard.LIVE_SEASON, "game_rows": n_game,
+        "season_to_date_rows": len(rows) - n_game,
+        "games": len({r["game_id"] for r in rows if r["row_kind"] == "game"}),
+        "poss_sources": {s: sum(1 for r in rows if r["row_kind"] == "game"
+                                and r["poss_source"] == s) for s in ("pbp", "box_estimate")},
+    }  # fmt: skip
+
+
+def _game_lines_stage(
+    games: list[dict[str, Any]],
+    made_at: datetime,
+    odds_db: Path | None,
+    odds_con: duckdb.DuckDBPyConnection | None,
+    enabled: bool,
+) -> game_lines.GameLinesBundle:
+    """``game_lines`` from the capture store (read-only, one filtered read, then closed); can
+    never fail the export: a missing store, a lock or any error leaves the table empty and the
+    manifest says why."""
+    if not enabled:
+        return game_lines.GameLinesBundle([], 0, "disabled")
+    tips = {str(g["game_id"]): g["tipoff"] for g in games if g.get("tipoff") is not None}
+    try:
+        if odds_con is not None:
+            raw, post, status = game_lines.fetch_raw(odds_con, tips)
+        elif odds_db is None:
+            return game_lines.GameLinesBundle([], 0, "not_requested")
+        else:
+            try:
+                con = reader.open_odds_read_only(odds_db)
+            except duckdb.IOException as exc:
+                from nba.db.connect import is_lock_error
+
+                if not is_lock_error(exc):
+                    raise
+                return game_lines.GameLinesBundle([], 0, "locked")
+            try:
+                raw, post, status = game_lines.fetch_raw(con, tips)
+            finally:
+                if con is not None:
+                    con.close()
+        if status != "ok":
+            return game_lines.GameLinesBundle([], 0, status)
+        return game_lines.GameLinesBundle(game_lines.build_rows(raw, tips, made_at), post, "ok")
+    except guard.ExportRefused:
+        raise
+    except Exception as exc:
+        logging.getLogger(__name__).warning("game_lines skipped: %s: %s", type(exc).__name__, exc)
+        return game_lines.GameLinesBundle([], 0, f"error:{type(exc).__name__}")
+
+
 def build_export(
     src_db: Path,
     out_dir: Path,
@@ -566,6 +644,7 @@ def build_export(
     kalshi_db: Path | None = None,
     paper_db: Path | None = None,
     game_model: Path | None = None,
+    team_markets: bool = True,
 ) -> dict[str, Any]:
     """Build the export for ``day``; returns the manifest dict (also written to ``manifest.json``).
 
@@ -586,6 +665,10 @@ def build_export(
     record) feed only the picks' ``market`` block.
     ``odds_db`` is the live capture store (``data/markets/market_asof.duckdb``), opened read-only
     for ``prop_lines``; None (or an absent file) exports no lines and says so in the manifest.
+    ``team_markets`` (default on) adds two additive tables, ``game_lines`` (team-market quotes from
+    ``odds_db``, docs/contracts/game_lines_export_v1.md) and ``team_game_factors`` (four factors and
+    pace, docs/contracts/team_game_factors_export_v1.md); neither changes any other table, and
+    neither can fail the export (off: both tables exist and are empty, the manifest says so).
     Raises ``guard.ExportRefused`` before reading anything when a holdout season is requested."""
     allowed = guard.resolve_seasons(seasons)
     out_dir = Path(out_dir)
@@ -616,6 +699,7 @@ def build_export(
             src, day, fwd, teams_of, report, made_at, sits_model_root, sits_budget_s
         )
         scripts_hist, hist_status = _history_stage(src, day) if scripts else (None, "disabled")
+        factor_rows, factors_info = _factors_stage(src, day, team_markets)
     finally:
         if own:
             src.close()
@@ -626,6 +710,7 @@ def build_export(
     rung = rung_cal_fields.attach(fwd.prop_grids, lines.rows, grids)
     line_cal = line_cal_fields.attach(fwd.prop_grids, lines.rows, grids)
     parlay = parlay_of_day(parlay_dir or REPO_ROOT / "reports" / "parlay", day.isoformat())
+    glines = _game_lines_stage(fwd.games, made_at, odds_db, odds_con, team_markets)
 
     players, teams = _names(
         (_ids(fwd.prop_grids, "player_id") | _ids(box, "player_id") | _ids(report, "player_id")
@@ -640,6 +725,7 @@ def build_export(
         "box_scores": box,
         "injury_report": report, "teammate_sits": sits_rows, "players": players, "teams": teams,
         "prop_lines": lines.rows,
+        "game_lines": glines.rows, "team_game_factors": factor_rows,
     }  # fmt: skip
     meta = {
         "schema_version": str(SCHEMA_VERSION), "export_date": day.isoformat(),
@@ -706,6 +792,10 @@ def build_export(
                   "n_unusable": sum(1 for q in lines.rows if q["unusable"])},
         "rung_cal": rung,
         "line_cal": line_cal,
+        "game_lines": {"status": glines.status, "n_rows": len(glines.rows),
+                       "excluded_post_tip": glines.excluded_post_tip,
+                       "markets": game_lines.summary(glines.rows)},
+        "team_game_factors": factors_info,
         "teammate_sits": sits_info,
         "game_scripts": scripts_info,
         "primary_sources": _primary_counts(fwd.prop_grids),
