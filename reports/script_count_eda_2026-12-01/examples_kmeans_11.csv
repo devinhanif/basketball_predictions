@@ -1,0 +1,12 @@
+cluster,game_id,date,home_pts,away_pts,pace,decided_min,lead_changes,garbage_share,n_ot,home,away
+0,0022400662,2025-01-28,125,112,97.0,35.5,5.0,0.0,0.0,Portland Trail Blazers,Milwaukee Bucks
+1,0022401008,2025-03-19,115,99,99.5,14.7,0.0,0.012,0.0,Portland Trail Blazers,Memphis Grizzlies
+2,0022401105,2025-04-02,116,111,98.5,48.0,7.0,0.0,0.0,Washington Wizards,Sacramento Kings
+3,0022400481,2025-01-04,100,136,102.5,13.7,2.0,0.159,0.0,Miami Heat,Utah Jazz
+4,0022400080,2024-10-25,113,101,99.0,34.7,11.0,0.0,0.0,Cleveland Cavaliers,Detroit Pistons
+5,0022400534,2025-01-11,123,114,99.5,45.8,16.0,0.0,0.0,Detroit Pistons,Toronto Raptors
+6,0022400225,2024-11-13,128,123,104.5,48.0,7.0,0.0,0.0,Los Angeles Lakers,Memphis Grizzlies
+7,0022400587,2025-01-18,115,119,99.6,53.0,17.0,0.0,1.0,Boston Celtics,Atlanta Hawks
+8,0022400281,2024-11-25,126,94,97.5,11.1,3.0,0.122,0.0,Boston Celtics,Los Angeles Clippers
+9,0022400931,2025-03-10,102,105,94.0,48.0,5.0,0.0,0.0,Miami Heat,Charlotte Hornets
+10,0022400052,2024-12-03,107,128,101.5,13.9,2.0,0.075,0.0,Detroit Pistons,Milwaukee Bucks

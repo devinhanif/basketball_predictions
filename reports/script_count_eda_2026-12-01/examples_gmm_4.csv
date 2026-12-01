@@ -1,0 +1,5 @@
+cluster,game_id,date,home_pts,away_pts,pace,decided_min,lead_changes,garbage_share,n_ot,home,away
+0,0022400433,2024-12-28,111,114,98.0,48.0,8.0,0.0,0.0,Utah Jazz,Philadelphia 76ers
+1,0022400587,2025-01-18,115,119,99.6,53.0,17.0,0.0,1.0,Boston Celtics,Atlanta Hawks
+2,0022400142,2024-11-02,107,124,100.0,27.0,2.0,0.053,0.0,Philadelphia 76ers,Memphis Grizzlies
+3,0022400548,2025-01-13,106,120,99.5,40.0,5.0,0.0,0.0,Washington Wizards,Minnesota Timberwolves
