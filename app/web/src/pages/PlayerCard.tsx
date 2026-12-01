@@ -24,6 +24,7 @@ import { scriptPrior } from "../combo/engine";
 import { playerCard, type BookLines, type CardProp, type Side, type Skipped } from "../combo/playerCard";
 import { bandsFromQ, rawDotplot } from "../combo/dots";
 import { SeasonTab } from "../combo/SeasonDots";
+import { PlusSlip } from "../combo/PlusSlip";
 import { ScriptBars } from "../combo/ScriptBars";
 import { hasTipped, scriptSampleRange, scriptWords, SCRIPT_NAME } from "../combo/script";
 import type { ComboGame, ComboShared, ComboStat, ScriptName } from "../combo/types";
@@ -230,16 +231,26 @@ export function AltBlock(props: { stat: Stat; gp: PropView; line: number; side: 
 }
 
 /** One prop with its own line picker; the line it reads is local to the prop and starts at the book's line (the page's behaviour before). */
-function PropSlot(props: { gp: PropView | undefined; side: Side; analyst: boolean; open: boolean; base: (picker: ComponentChildren) => ComponentChildren }) {
-  const { gp, side, analyst, open } = props;
+function PropSlot(props: { gameId: string; playerId: number; name: string; gp: PropView | undefined; side: Side; analyst: boolean; open: boolean; base: (picker: ComponentChildren) => ComponentChildren }) {
+  const { gp, side, analyst, open, name } = props;
   const [picked, setPicked] = useState<number | null>(null);
   const line = picked ?? gp?.line ?? 0;
   const picker =
     gp !== undefined && open && gp.line_source === "posted" ? <AltPicker focusKey={gp.stat} p={gp} line={line} onLine={setPicked} analyst={analyst} side={side} /> : undefined;
   if (gp !== undefined && picker !== undefined && picked !== null && Math.abs(picked - gp.line) > 1e-9) {
-    return <AltBlock stat={gp.stat} gp={gp} line={picked} side={side} analyst={analyst} picker={picker} />;
+    return (
+      <>
+        <AltBlock stat={gp.stat} gp={gp} line={picked} side={side} analyst={analyst} picker={picker} />
+        <PlusSlip gameId={props.gameId} playerId={props.playerId} p={gp} line={picked} name={name} />
+      </>
+    );
   }
-  return <>{props.base(picker)}</>;
+  return (
+    <>
+      {props.base(picker)}
+      {gp !== undefined && open ? <PlusSlip gameId={props.gameId} playerId={props.playerId} p={gp} name={name} /> : null}
+    </>
+  );
 }
 
 function SeasonPanel(props: { gameId: string; playerId: number; name: string }) {
@@ -355,11 +366,11 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
         const open = !tipped;
         if (cp && combo && !tipped) {
           const g = combo.game;
-          return <PropSlot key={stat} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <PropBlock stat={stat} prop={cp} side={side} game={g} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} playerId={playerId} minutes={minutesText} pPlay={pPlay} picker={picker} />} />;
+          return <PropSlot key={stat} gameId={gd.game_id} playerId={playerId} name={name} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <PropBlock stat={stat} prop={cp} side={side} game={g} shared={combo.shared} gp={gp} analyst={analyst} highlight={props.script} playerId={playerId} minutes={minutesText} pPlay={pPlay} picker={picker} />} />;
         }
         if (!cp && gp && !tipped) {
           const why = combo === null ? "no_combo" : (card?.skipped.find((k) => k.stat === stat)?.why ?? "no_grid");
-          return <PropSlot key={stat} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <FallbackBlock stat={stat} gp={gp} side={side} why={why} picker={picker} />} />;
+          return <PropSlot key={stat} gameId={gd.game_id} playerId={playerId} name={name} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <FallbackBlock stat={stat} gp={gp} side={side} why={why} picker={picker} />} />;
         }
         return null;
       })}

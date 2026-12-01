@@ -1,0 +1,16 @@
+// "+ slip": puts the line on the Slip screen (a 44 px button; "On slip" takes it off again). Shown only where the line has a checked chance.
+import type { AltSubject } from "../altLines";
+import { plusSlipLeg } from "./slipLeg";
+import { addLeg, removeLeg, useSlip } from "./slipStore";
+
+export function PlusSlip(props: { gameId: string; playerId: number; p: AltSubject; line?: number; name: string }) {
+  const slip = useSlip();
+  const leg = plusSlipLeg(props.gameId, props.playerId, props.p, props.line);
+  if (leg === null) return null;
+  const on = slip.some((l) => l.game_id === leg.game_id && l.player_id === leg.player_id && l.stat === leg.stat && l.line === leg.line);
+  return (
+    <button type="button" class="btn small plus-slip" aria-pressed={on} aria-label={`${on ? "Take off" : "Add"} ${props.name} ${leg.stat} ${on ? "from" : "to"} the slip`} onClick={() => { if (on) removeLeg(leg); else addLeg(leg); }}>
+      {on ? "On slip" : "+ slip"}
+    </button>
+  );
+}

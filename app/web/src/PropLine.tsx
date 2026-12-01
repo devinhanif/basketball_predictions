@@ -9,6 +9,7 @@ import { ChanceTap, InfoTap } from "./Chance";
 import { CalTag } from "./components";
 import { lineText, num, pct, pctBounded } from "./format";
 import { rawDotplot } from "./combo/dots";
+import { PlusSlip } from "./combo/PlusSlip";
 import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText } from "./info";
 import { useMode } from "./prefs";
 import { playerHref } from "./router";
@@ -91,6 +92,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
             </>
           )}
           {reference ? null : <AltHint p={p} />}
+          {reference ? null : <PlusSlip gameId={props.gameId} playerId={p.player_id} p={p} name={p.name} />}
           {props.slot === undefined ? null : <span class="pl-slot">{props.slot}</span>}
           {analyst && !reference ? <span class="pl-q muted small"> q25 {num(p.q25, 0)} · q50 {num(p.q50, 0)} · q75 {num(p.q75, 0)}</span> : null}
         </span>

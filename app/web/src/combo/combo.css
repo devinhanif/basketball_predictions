@@ -844,3 +844,91 @@
 .shell[data-route="slip"] .hstrip {
   display: none;
 }
+
+/* ---- Build as a search (2026-12-01) ---- */
+.cb-search input {
+  min-height: 44px;
+  width: 100%;
+  font-size: 1rem;
+}
+.cb-sgroup-h {
+  margin: var(--sp-4, 16px) 0 var(--sp-2, 8px);
+  font-size: var(--fs-md, 1rem);
+}
+.cb-sresults {
+  display: grid;
+  gap: var(--sp-3, 12px);
+}
+.cb-sres {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.3));
+}
+.cb-sres-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cb-sstat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cb-sstat-n {
+  min-width: 5.5em;
+  color: var(--muted);
+}
+.cb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cb-linechip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 12px;
+  align-items: center;
+  border: 1px solid var(--job-ink);
+  border-radius: var(--pill, 999px);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.cb-linechip[aria-pressed="true"] {
+  background: var(--job-ink);
+  color: var(--job-on, var(--bg));
+  font-weight: 700;
+}
+.cb-linechip[aria-pressed="true"] .muted {
+  color: inherit;
+}
+.cb-linechip:disabled {
+  opacity: 0.5;
+}
+.cb-leg2 {
+  flex-wrap: wrap;
+}
+.cb-legtools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cb-script-seg {
+  flex-wrap: wrap;
+}
+.plus-slip {
+  min-height: 44px;
+  min-width: 44px;
+  position: relative;
+  z-index: 2;
+}
+.plus-slip[aria-pressed="true"] {
+  font-weight: 700;
+}
