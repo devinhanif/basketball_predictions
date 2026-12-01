@@ -54,16 +54,19 @@ export function clearSlip(): void {
   given = [];
   emit();
 }
-export function dropGames(open: ReadonlySet<string>): void {
+/** Takes off the legs whose game is no longer open; returns how many it took off (player, win and given legs together). */
+export function dropGames(open: ReadonlySet<string>): number {
   const keep = legs.filter((l) => open.has(l.game_id));
   const keepW = wins.filter((l) => open.has(l.game_id));
   const keepG = given.filter((l) => open.has(l.game_id));
+  const removed = legs.length - keep.length + (wins.length - keepW.length) + (given.length - keepG.length);
   if (keep.length !== legs.length || keepW.length !== wins.length || keepG.length !== given.length) {
     legs = keep;
     wins = keepW;
     given = keepG;
     emit();
   }
+  return removed;
 }
 
 // ---- team-win legs ("X to win"): one per game, each carrying the game's checked win chance

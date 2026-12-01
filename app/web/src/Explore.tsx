@@ -297,7 +297,7 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
           This line belongs to the what-if only. It starts at {posted !== null ? "the posted line" : "the model's line"} and moves on its own:
           the line card on this page does not follow it, and it does not follow the line card.
         </p>
-        {lines.length > 0 ? <LineSteps id={id} lines={lines} line={line} onLine={setLine} analyst={analystMode} marks={marks} /> : null}
+        {lines.length > 0 ? <LineSteps id={id} lines={lines} line={line} onLine={setLine} analyst={analystMode} marks={marks} label={STAT_LABEL[stat]} /> : null}
         <DistStrip pge={dist} line={line} model={unchanged ? model : null} unit={STAT_LABEL[stat].toLowerCase()} />
         <p class="small muted num ds-key">
           Bars are the chance of each count. Shaded: the middle 80%. Solid line: your line. Accent bars: over.

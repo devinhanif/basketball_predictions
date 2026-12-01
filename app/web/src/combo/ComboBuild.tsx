@@ -97,6 +97,15 @@ export function combineSlip(
     return { value: null, failed: true };
   }
 }
+/** m4 (adversary 2026-12-01): legs taken off because their game has tipped are counted out loud, not dropped silently. */
+export const droppedSentence = (n: number): string => `${n.toString()} ${n === 1 ? "leg was" : "legs were"} removed: their game has tipped`;
+export function DroppedNote(props: { n: number }) {
+  return props.n > 0 ? (
+    <p class="small" role="status">
+      {droppedSentence(props.n)}
+    </p>
+  ) : null;
+}
 /** m8 (adversary 2026-12-01): a real player with no checked line tonight is said so, not called a misspelling. */
 function noCheckedLine(q: string, ctx: Ctx): string {
   const hit = ctx.payload.games.flatMap((g) => g.players).find((p) => searchScore(q, { name: p.name, teams: [] }) > 0);
@@ -113,8 +122,10 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
   const legs = useSlip();
   const { wins, given } = useWins();
   const [q, setQ] = useState("");
+  const [dropped, setDropped] = useState(0);
   useEffect(() => {
-    dropGames(new Set(open.map((g) => g.game_id)));
+    const n = dropGames(new Set(open.map((g) => g.game_id)));
+    if (n > 0) setDropped((d) => d + n);
   }, [open]);
   const hits = useMemo(() => {
     if (q.trim() !== "") return searchRank(q, cands.map((c) => ({ ...c, name: c.player.name, teams: c.searchTeams })));
@@ -172,14 +183,18 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
 
   if (open.length === 0) {
     return (
-      <section class="panel" role="note">
-        <p>{CLOSED_SENTENCE}</p>
-      </section>
+      <>
+        <DroppedNote n={dropped} />
+        <section class="panel" role="note">
+          <p>{CLOSED_SENTENCE}</p>
+        </section>
+      </>
     );
   }
   const rungsExist = cands.some((c) => c.chips.some((x) => x.kind === "alt"));
   return (
     <div class="stack cb-build">
+      <DroppedNote n={dropped} />
       <section class="panel" aria-labelledby="cb-b-h">
         <h2 id="cb-b-h">Build your own</h2>
         <label class="field cb-search">

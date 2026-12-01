@@ -11,6 +11,8 @@ export function LineSteps(props: {
   analyst: boolean;
   marks?: { at: number; name: string }[];
   jumpClass?: string;
+  /** What the line is for (e.g. "Points"): the range input's accessible name is "<label> line". */
+  label?: string;
 }) {
   const { lines, line } = props;
   const found = lines.findIndex((l) => Math.abs(l - line) < 1e-9);
@@ -49,6 +51,7 @@ export function LineSteps(props: {
             max={lines.length - 1}
             step={1}
             value={i}
+            aria-label={props.label !== undefined ? `${props.label} line` : undefined}
             aria-valuetext={`line ${say(line)}`}
             onInput={(e) => { to(Number(e.currentTarget.value)); }}
           />

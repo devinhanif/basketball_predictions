@@ -4,7 +4,7 @@ import { IS_ARTIFACT } from "../env";
 import { priceText, lineText, longDate, pct } from "../format";
 import { useMode } from "../prefs";
 import { bookChance, clampLine, modelPct, nText, ofText, rangeText, chanceSource, rowHits, rowModel, snapHalf } from "../leg";
-import { type LadderRow, type LegBreakdown, type Side } from "../legTypes";
+import { LEG_SHORT, type LadderRow, type LegBreakdown, type Side } from "../legTypes";
 import { SourceButton } from "../Provenance";
 import { Icon } from "../icons";
 import { LineSteps } from "../LineSteps";
@@ -93,7 +93,7 @@ export function LineCard(props: {
       {modelled ? (
         offered.length > 0 ? (
           <>
-            <LineSteps id={id} lines={offered} line={line} onLine={props.onLine} analyst={analyst} />
+            <LineSteps id={id} lines={offered} line={line} onLine={props.onLine} analyst={analyst} label={LEG_SHORT[data.stat]} />
             {nearest !== null && Math.abs(nearest - line) > 1e-9 ? (
               <p class="small">
                 <button type="button" class="linklike" onClick={() => { props.onLine(nearest); }}>

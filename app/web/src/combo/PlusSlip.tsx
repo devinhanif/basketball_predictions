@@ -3,9 +3,9 @@ import type { AltSubject } from "../altLines";
 import { plusSlipLeg } from "./slipLeg";
 import { addLeg, removeLeg, useSlip } from "./slipStore";
 
-export function PlusSlip(props: { gameId: string; playerId: number; p: AltSubject; line?: number; name: string }) {
+export function PlusSlip(props: { gameId: string; playerId: number; p: AltSubject; line?: number; name: string; side?: "over" | "under" }) {
   const slip = useSlip();
-  const leg = plusSlipLeg(props.gameId, props.playerId, props.p, props.line);
+  const leg = plusSlipLeg(props.gameId, props.playerId, props.p, props.line, props.side);
   if (leg === null) return null;
   const on = slip.some((l) => l.game_id === leg.game_id && l.player_id === leg.player_id && l.stat === leg.stat && l.line === leg.line);
   return (

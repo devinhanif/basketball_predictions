@@ -5,13 +5,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import night from "../../../fixtures/combo/combo_2024-11-12.json";
 import { resetPrefsCache, setPref } from "../prefs";
 import type { PropView } from "../types";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { LineSteps } from "../LineSteps";
 import { PlusSlip } from "./PlusSlip";
-import { BuildTab, candidatesOf } from "./ComboBuild";
+import { BuildTab, DroppedNote, candidatesOf, droppedSentence } from "./ComboBuild";
 import type { Ctx } from "./Bits";
 import { searchRank, searchScore, teamWords } from "./buildSearch";
 import { evaluateCombo } from "./engine";
 import { plusSlipLeg } from "./slipLeg";
-import { addLeg, clearSlip, getSlip, removeLeg, setSide, toggleLeg, MAX_SLIP_LEGS } from "./slipStore";
+import { addLeg, clearSlip, dropGames, getSlip, removeLeg, setSide, toggleLeg, MAX_SLIP_LEGS } from "./slipStore";
 import type { ComboPayload } from "./types";
 
 const P = night as unknown as ComboPayload;
@@ -135,5 +138,45 @@ describe("+ slip from a row", () => {
     addLeg(leg);
     expect(getSlip()).toHaveLength(1);
     expect(render(h(PlusSlip, { gameId: "g", playerId: 1, p, name: "Synthetic Star" }))).toContain("On slip");
+  });
+});
+
+describe("m3: + slip takes the side the player card shows", () => {
+  const prop = (): PropView =>
+    ({ stat: "pts", line: 20.5, line_source: "posted", model_p_over: 0.49, model_p_source: "line_cal", q: [], taus: [], rung_cal: { book: "draftkings", main_line: 20.5, price_at: null, map_version: "v", map_sha8: "x", lines: [{ line: 19.5, p_over: 0.55 }, { line: 20.5, p_over: 0.49 }] } }) as unknown as PropView;
+  it("m3 a book-line leg on an under card is an under; an alt-line leg stays over", () => {
+    expect(plusSlipLeg("g", 1, prop(), undefined, "under")).toMatchObject({ line: 20.5, side: "under" });
+    expect(plusSlipLeg("g", 1, prop())).toMatchObject({ side: "over" });
+    expect(plusSlipLeg("g", 1, prop(), 19.5, "under")).toMatchObject({ line: 19.5, side: "over", p_checked: 0.55 });
+    expect(render(h(PlusSlip, { gameId: "g", playerId: 1, p: prop(), name: "Synthetic Star", side: "under" }))).toContain("+ slip");
+  });
+});
+
+describe("m4: legs removed because their game tipped are counted out loud", () => {
+  it("m4 dropGames returns the count; the note is a role=status line, singular for one", () => {
+    const a = plusSlipLeg(G1.game_id, 1, { stat: "pts", line: 20.5, line_source: "posted", model_p_over: 0.49, model_p_source: "line_cal", q: [], taus: [], rung_cal: null } as unknown as PropView);
+    if (a === null) throw new Error("no leg");
+    addLeg(a);
+    addLeg({ ...a, player_id: 2 });
+    expect(dropGames(new Set([G2.game_id]))).toBe(2);
+    expect(getSlip()).toHaveLength(0);
+    expect(dropGames(new Set([G2.game_id]))).toBe(0);
+    expect(droppedSentence(1)).toBe("1 leg was removed: their game has tipped");
+    expect(droppedSentence(3)).toBe("3 legs were removed: their game has tipped");
+    expect(render(h(DroppedNote, { n: 2 }))).toMatch(/role="status"[^>]*>2 legs were removed: their game has tipped/);
+    expect(render(h(DroppedNote, { n: 0 }))).toBe("");
+  });
+});
+
+describe("m2: the line slider has an accessible name", () => {
+  it("m2 LineSteps names its range input '<label> line'; the leg page and Explore pass a label", () => {
+    const out = render(h(LineSteps, { id: "x", lines: [9.5, 14.5, 19.5], line: 14.5, onLine: () => undefined, analyst: false, label: "Points" }));
+    expect(out).toMatch(/<input[^>]*aria-label="Points line"/);
+    const bare = render(h(LineSteps, { id: "x", lines: [9.5, 14.5], line: 9.5, onLine: () => undefined, analyst: false }));
+    expect(bare).not.toContain("aria-label=\"undefined");
+    for (const f of ["../pages/LegLine.tsx", "../Explore.tsx"]) {
+      const text = readFileSync(join(import.meta.dirname, f), "utf8");
+      expect(text).toMatch(/<LineSteps [^>]*label=\{(STAT_LABEL|LEG_SHORT)\[/);
+    }
   });
 });

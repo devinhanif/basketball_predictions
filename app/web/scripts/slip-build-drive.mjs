@@ -1,7 +1,7 @@
 // Drives the slip builder in headless Chrome against the fixtures API: search (partial name, team code, no result), tap chips, same-game and
 // cross-game legs, over/under, remove, 44 px targets, no page-level scroll, at 375 px and 1280 px, both lenses and themes. Run with:
 //   app/scripts/drive.sh app/web/scripts/slip-build-drive.mjs
-// Exits 1 when a check fails.
+// Exits 1 when a check fails, including any page exception or console.error (m6).
 import { launch, sleep } from "./cdp.mjs";
 const base = process.argv[2];
 const b = await launch();
@@ -16,7 +16,7 @@ for (const t of [{ w: 375, lens: "learn", theme: "dark", mode: "simple" }, { w: 
   const type = async (v) => { await b.ev(`(()=>{const i=document.querySelector('.cb-search input'); i.value=${JSON.stringify(v)}; i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(300); };
   const rows = () => b.ev(`document.querySelectorAll('.cb-sres').length`);
   await type("star 1"); const n1 = await rows(); must(n1 === 2, "star 1 -> 2 players, got " + n1);
-  await type("zzz"); must((await rows()) === 0 && /Nobody matches/.test(await txt('.cb-build')), "no result text");
+  await type("zzz"); must((await rows()) === 0 && /Nobody with a checked line matches/.test(await txt('.cb-build')), "no result text");
   await type("bos"); must((await rows()) > 0, "team code finds players");
   await type("fixture home star");
   const tap = async (i) => { await b.ev(`document.querySelectorAll('.cb-linechip')[${i}].click(); 0`); await sleep(250); };
@@ -36,11 +36,24 @@ for (const t of [{ w: 375, lens: "learn", theme: "dark", mode: "simple" }, { w: 
   must((await b.ev(`document.documentElement.scrollWidth - innerWidth`)) <= 0, "no horizontal scroll");
   await b.ev(`document.querySelector('.cb-leg .btn').click(); 0`); await sleep(250);
   legs = await b.ev(`document.querySelectorAll('.cb-leg').length`); must(legs === 2, "removed -> 2, got " + legs);
-  // keyboard: focus the search and tab to a chip
+  // keyboard (m6): focus the search, Tab lands on a control inside the builder, Enter on it changes the slip state
+  const key = async (k, code, vk, text) => {
+    await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, ...(text ? { text } : {}) });
+    await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk });
+    await sleep(250);
+  };
+  const pressed = () => b.ev(`document.querySelectorAll('.cb-build [aria-pressed=true]').length`);
   await b.ev(`document.querySelector('.cb-search input').focus(); 0`);
+  must(await b.ev(`document.activeElement === document.querySelector('.cb-search input')`), "keyboard: focus is on the search box");
+  await key("Tab", "Tab", 9);
+  must(await b.ev(`(()=>{const a=document.activeElement; return !!a && a.tagName==='BUTTON' && !!a.closest('.cb-build')})()`), "keyboard: Tab lands on a button in the builder");
+  const before = await pressed();
+  await key("Enter", "Enter", 13, "\r");
+  must((await pressed()) !== before, "keyboard: Enter on the focused control changes the slip state (pressed " + before + " -> " + (await pressed()) + ")");
   console.log(JSON.stringify(t), "done");
 }
 console.log("problems:", b.problems);
+must(b.problems.length === 0, "page errors or console errors: " + JSON.stringify(b.problems));
 console.log(bad === 0 ? "ALL OK" : bad + " failures");
 b.close();
 process.exit(bad === 0 ? 0 : 1);

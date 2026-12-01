@@ -248,7 +248,7 @@ function PropSlot(props: { gameId: string; playerId: number; name: string; gp: P
   return (
     <>
       {props.base(picker)}
-      {gp !== undefined && open ? <PlusSlip gameId={props.gameId} playerId={props.playerId} p={gp} name={name} /> : null}
+      {gp !== undefined && open ? <PlusSlip gameId={props.gameId} playerId={props.playerId} p={gp} name={name} side={side} /> : null}
     </>
   );
 }
