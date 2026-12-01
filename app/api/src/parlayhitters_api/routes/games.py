@@ -62,6 +62,21 @@ def register(app: FastAPI) -> None:
         rebounds direction only, nothing else. Says why when it has nothing."""
         return game_scenarios(store, _need_game(store, game_id))
 
+    @app.get("/api/games/{game_id}/factors")
+    def game_factors(game_id: GameId, store: StoreDep) -> dict[str, Any]:
+        """How each team has played (four factors and pace), as facts: season so far, before this
+        game; the league's value; a finished game's own rows. No table: ``available: false``."""
+        g = _need_game(store, game_id)
+        return store.team_tables.factors(g)
+
+    @app.get("/api/games/{game_id}/markets")
+    def game_markets(game_id: GameId, store: StoreDep) -> dict[str, Any]:
+        """The sportsbooks' prices for this game (winner, spread, total, each half), as stored:
+        consensus and per book, the market's own chance with the margin removed. Never a model
+        chance (none is checked for these), never an exchange or prediction-market row."""
+        _need_game(store, game_id)
+        return store.team_tables.markets(game_id)
+
     @app.get("/api/games/{game_id}/result")
     def game_result(game_id: GameId, store: StoreDep) -> dict[str, Any]:
         g = _need_game(store, game_id)

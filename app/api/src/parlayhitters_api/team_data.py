@@ -14,10 +14,13 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
+from .export_verify import HOLDOUT_SEASON
+
 Json = dict[str, Any]
 
 PLAIN_MARKET_NOTE = (
-    "These are the market's numbers. We have no checked chance for spreads or totals."
+    "These are the market's numbers, not ours. We have a checked chance for the game winner only: "
+    "for the spread, the total and the halves we have none, so none is shown."
 )
 SECOND_HALF_NOTE = "pre-game price, 2 books"
 
@@ -51,6 +54,10 @@ FACTOR_NOTES = (
 )
 
 
+def _label(book: str) -> str:
+    return BOOK_LABELS.get(book) or book.replace("_", " ").title()
+
+
 def _iso(x: Any) -> str | None:
     if x is None:
         return None
@@ -68,17 +75,32 @@ def _f(x: Any) -> float | None:
 class TeamData:
     """Rows held in memory, already cut to what a screen may show: the newest snapshot per book and the consensus rows."""
 
-    def __init__(self, lines: list[Json] | None = None, factors: list[Json] | None = None) -> None:
+    def __init__(
+        self,
+        lines: list[Json] | None = None,
+        factors: list[Json] | None = None,
+        game_ids: set[str] | None = None,
+    ) -> None:
+        """``game_ids`` (when given) is the games the store serves; a row of any other game is dropped, which keeps a holdout-season game out."""
         self.lines: dict[str, list[Json]] = {}
         for r in lines or []:
-            self.lines.setdefault(str(r["game_id"]), []).append(r)
+            gid = str(r["game_id"])
+            if game_ids is not None and gid not in game_ids:
+                continue
+            ts, tip = r.get("snapshot_ts"), r.get("tipoff")
+            if ts is not None and tip is not None and str(_iso(ts)) >= str(_iso(tip)):
+                continue  # known-at: a quote that arrived at or after tip is never shown, whatever the export says
+            self.lines.setdefault(gid, []).append(r)
         self.std: dict[tuple[str, int], Json] = {}
         self.game_rows: dict[tuple[str, int], Json] = {}
         for r in factors or []:
+            if r.get("season") == HOLDOUT_SEASON:
+                continue
             if r.get("row_kind") == "season_to_date" and r.get("as_of_date") is not None:
                 self.std[(_iso(r["as_of_date"]) or "", int(r["team_id"]))] = r
             elif r.get("row_kind") == "game" and r.get("game_id") is not None:
-                self.game_rows[(str(r["game_id"]), int(r["team_id"]))] = r
+                if game_ids is None or str(r["game_id"]) in game_ids:
+                    self.game_rows[(str(r["game_id"]), int(r["team_id"]))] = r
         self.has_lines = bool(self.lines)
         self.has_factors = bool(self.std or self.game_rows)
 
@@ -101,9 +123,10 @@ class TeamData:
                     }
         return None
 
-    # ------------------------------------------------------------------ team markets (prices: only served with the betting switch on)
+    # ------------------------------------------------------------------ team markets (the sportsbooks' prices; the market lens shows them)
 
-    def markets(self, game_id: str, kalshi: list[Json]) -> Json:
+    def markets(self, game_id: str) -> Json:
+        """Sportsbook rows only. Exchange and prediction-market rows (Kalshi, Polymarket, ...) are a venue board and are never part of this answer."""
         rows = self.lines.get(game_id, [])
         sections: list[Json] = []
         for key, period, kind, title in MARKETS:
@@ -111,24 +134,22 @@ class TeamData:
             if not mrows:
                 continue
             cons = self._consensus(mrows)
-            books = self._books(mrows, "sportsbook")
-            exch = self._books(mrows, "exchange")
-            if cons is None and not books and not exch:
+            books = self._books(mrows)
+            if cons is None and not books:
                 continue
             sections.append(
                 {
                     "market": key, "period": period, "kind": kind, "title": title,
                     "few_books": any(bool(r.get("few_books_pregame")) for r in mrows),
                     "few_books_note": SECOND_HALF_NOTE if period == "h2" else None,
-                    "consensus": cons, "books": books, "exchanges": exch,
+                    "consensus": cons, "books": books,
                 }
             )  # fmt: skip
         return {
             "game_id": game_id,
-            "available": bool(sections) or bool(kalshi),
+            "available": bool(sections),
             "note": PLAIN_MARKET_NOTE,
             "sections": sections,
-            "kalshi": kalshi,
         }
 
     @staticmethod
@@ -136,7 +157,11 @@ class TeamData:
         return not bool(r.get("unusable")) and r.get("unusable_reason") is None
 
     def _consensus(self, mrows: list[Json]) -> Json | None:
-        c = [r for r in mrows if r.get("book") == "consensus" and r.get("p_devig") is not None]
+        c = [
+            r
+            for r in mrows
+            if r.get("book") == "consensus" and r.get("p_devig") is not None and self._usable(r)
+        ]
         if not c:
             return None
         c.sort(key=lambda r: SIDE_ORDER.get(str(r["side"]), 9))
@@ -150,25 +175,25 @@ class TeamData:
             ],
         }
 
-    def _books(self, mrows: list[Json], book_type: str) -> list[Json]:
+    def _books(self, mrows: list[Json]) -> list[Json]:
         by: dict[str, list[Json]] = {}
         for r in mrows:
             if (
                 r.get("book") == "consensus"
-                or r.get("book_type") != book_type
+                or r.get("book_type") != "sportsbook"
                 or not self._usable(r)
             ):
-                continue  # an unknown book, a placeholder or a flagged row is never shown as a price
+                continue  # an exchange, an unknown book, a placeholder or a flagged row is never shown as a price
             by.setdefault(str(r["book"]), []).append(r)
         out: list[Json] = []
-        for book in sorted(by, key=lambda b: (str(BOOK_LABELS.get(b, b)).lower(), b)):
+        for book in sorted(by, key=lambda b: (_label(b).lower(), b)):
             rs = sorted(by[book], key=lambda r: SIDE_ORDER.get(str(r["side"]), 9))
             ts = max(
                 (r["snapshot_ts"] for r in rs if r.get("snapshot_ts") is not None), default=None
             )
             out.append(
                 {
-                    "book": book, "label": BOOK_LABELS.get(book, book), "snapshot_utc": _iso(ts),
+                    "book": book, "label": _label(book), "snapshot_utc": _iso(ts),
                     "sides": [
                         {"side": r["side"], "point": _f(r.get("point")), "price_american": r.get("price_american"), "p": _f(r.get("p_devig"))}
                         for r in rs
@@ -180,40 +205,70 @@ class TeamData:
     # ------------------------------------------------------------------ how each team plays (facts, both lenses)
 
     def factors(self, g: Json) -> Json:
+        """The two teams' season-so-far rows (summed from games before the game's date, so known before tip), the league's value over the same
+        games, and, when the game is final and its own rows are stored, how the game was played. All of it is description of games already
+        played; none of it is a forecast."""
         gid, day = str(g["game_id"]), str(g["date"])
-        home, away = g["home"], g["away"]
         final = bool(g.get("final", g.get("result") is not None))
-        picked: list[tuple[str, Json, Json]] = []
-        kind: str | None = None
-        for side, team in (("home", home), ("away", away)):
-            r = (
-                self.game_rows.get((gid, int(team["id"])))
-                if final
-                else self.std.get((day, int(team["id"])))
-            )
-            if r is not None:
-                picked.append((side, team, r))
-        if picked:
-            kind = "game" if final else "season"
-        teams = [
-            {
-                "side": side, "team": {"id": int(team["id"]), "abbr": team["abbr"]}, "n_games": int(r.get("n_games") or 0),
-                "poss_source": r.get("poss_source"), **{c: _f(r.get(c)) for c in FACTOR_COLS},
-            }
-            for side, team, r in picked
-        ]  # fmt: skip
+        season = self._teams(g, lambda team: self.std.get((day, int(team["id"]))))
+        played = (
+            self._teams(g, lambda team: self.game_rows.get((gid, int(team["id"])))) if final else []
+        )
         return {
             "game_id": gid,
-            "available": bool(teams),
-            "kind": kind,
-            "as_of_date": day if kind == "season" else None,
-            "teams": teams,
+            "available": bool(season) or bool(played),
+            "before_date": day,
+            "season": season,
+            "league": self._league(day) if season else None,
+            "final": final,
+            "played": played if len(played) == 2 else [],
             "notes": list(FACTOR_NOTES),
         }
 
+    @staticmethod
+    def _teams(g: Json, pick: Any) -> list[Json]:
+        out: list[Json] = []
+        for side in ("home", "away"):
+            team = g[side]
+            r = pick(team)
+            if r is None:
+                continue
+            out.append(
+                {
+                    "side": side, "team": {"id": int(team["id"]), "abbr": team["abbr"]},
+                    "n_games": int(r.get("n_games") or 0), "poss_source": r.get("poss_source"),
+                    **{c: _f(r.get(c)) for c in FACTOR_COLS},
+                }
+            )  # fmt: skip
+        return out
 
-def load_from_connection(con: Any, have: set[str]) -> TeamData:
-    """Read the two optional tables from an open export connection. Anything unreadable leaves that half empty, never an error."""
+    def _league(self, day: str) -> Json | None:
+        """The league's value for each factor over the same games: the sums of every team's season-so-far counts for that date (a rate of sums,
+        never an average of team rates)."""
+        rows = [r for (d, _t), r in self.std.items() if d == day]
+        if len(rows) < 2:
+            return None
+
+        def tot(col: str) -> float:
+            return float(sum(float(r.get(col) or 0) for r in rows))
+
+        fga, fta, tov, oreb, dreb = tot("fga"), tot("fta"), tot("tov"), tot("oreb"), tot("dreb")
+        minutes = tot("minutes")
+        if min(fga, minutes) <= 0:
+            return None
+        return {
+            "n_teams": len(rows),
+            "efg_pct": (tot("fgm") + 0.5 * tot("fg3m")) / fga,
+            "tov_pct": tov / (fga + 0.44 * fta + tov) if fga + 0.44 * fta + tov > 0 else None,
+            "oreb_pct": oreb / (oreb + dreb) if oreb + dreb > 0 else None,
+            "ft_rate": fta / fga,
+            "pace": 48.0 * ((tot("poss") + tot("opp_poss")) / 2.0) / (minutes / 5.0),
+        }
+
+
+def read_team_tables(con: Any, have: set[str]) -> tuple[list[Json], list[Json]]:
+    """Read the two optional tables from an open export connection: the newest snapshot of each (game, market, book), and the factor rows of
+    every season but the holdout. Anything unreadable leaves that half empty, never an error."""
     lines: list[Json] = []
     factors: list[Json] = []
     try:
@@ -225,72 +280,11 @@ def load_from_connection(con: Any, have: set[str]) -> TeamData:
         lines = []
     try:
         if "team_game_factors" in have:
-            cur = con.execute("SELECT * FROM team_game_factors")
+            cur = con.execute(
+                "SELECT * FROM team_game_factors WHERE season <> ?", [int(HOLDOUT_SEASON)]
+            )
             cols = [d[0] for d in cur.description]
             factors = [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
     except Exception:  # noqa: BLE001
         factors = []
-    return TeamData(lines, factors)
-
-
-KALSHI_KINDS = {"KXNBAGAME": "winner", "KXNBASPREAD": "spread", "KXNBATOTAL": "total"}
-
-
-def kalshi_contracts(records: list[Json], game_id: str) -> list[Json]:
-    """Kalshi's winner, spread and total contracts for a game from the stored parlay file: the ask (the YES price), the ask's distance from the
-    bid and the fee. Never the model's chance or edge: spreads and totals have no checked chance."""
-    out: list[Json] = []
-    for r in records:
-        t = str(r.get("ticker", ""))
-        kind = KALSHI_KINDS.get(t.split("-")[0])
-        legs = r.get("legs")
-        if (
-            kind is None
-            or r.get("side") != "yes"
-            or not isinstance(legs, list)
-            or not legs
-            or str(legs[0].get("game_id")) != game_id
-        ):
-            continue
-        if r.get("price") is None:
-            continue
-        out.append(
-            {
-                "kind": kind, "ticker": t, "title": str(r.get("title", t)), "ask": float(r["price"]),
-                "width": _f(r.get("spread")), "fee": _f(r.get("fees")), "as_of": r.get("price_ts"),
-            }
-        )  # fmt: skip
-    out.sort(key=lambda c: (c["kind"], c["ticker"]))
-    return out
-
-
-def kalshi_rungs(records: list[Json], game_id: str, player_id: int, stat: str) -> list[Json]:
-    """Every Kalshi rung of one player's stat that the stored parlay file prices: the threshold ("N+") and the ask (the YES price)."""
-    out: list[Json] = []
-    for r in records:
-        legs = r.get("legs")
-        if (
-            r.get("side") != "yes"
-            or r.get("price") is None
-            or not isinstance(legs, list)
-            or len(legs) != 1
-        ):
-            continue
-        leg = legs[0]
-        if (
-            str(leg.get("game_id")) != game_id
-            or int(leg.get("player_id", -1)) != player_id
-            or leg.get("stat") != stat
-            or leg.get("threshold") is None
-        ):
-            continue
-        out.append(
-            {
-                "threshold": float(leg["threshold"]),
-                "ask": float(r["price"]),
-                "width": _f(r.get("spread")),
-                "as_of": r.get("price_ts"),
-            }
-        )
-    out.sort(key=lambda x: x["threshold"])
-    return out
+    return lines, factors

@@ -1,21 +1,48 @@
 # ruff: noqa: E501
-"""WIP, not wired to a route yet: the team markets and four-factors module (team_data.py). Absent tables, no model chance on spread or total,
-placeholders never shown as prices, the consensus fill for market_home."""
+"""Team markets (game_lines) and how each team plays (team_game_factors): the data module, the two routes, the market_home fill.
+
+Rules pinned here, at the API boundary: an absent table is "not available", never an error; no model chance on spread, total or the halves;
+exchange, unknown, placeholder and after-tip rows are never a price; the season-2025 holdout is never read; facts carry n."""
 
 from __future__ import annotations
 
-from datetime import datetime
+import json
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
 
-from parlayhitters_api.team_data import PLAIN_MARKET_NOTE, TeamData, kalshi_contracts, kalshi_rungs
+import duckdb
+import pytest
+from conftest import EXPORT_DAY, edit_db
+from fastapi.testclient import TestClient
+
+from parlayhitters_api.main import create_app, reset_store
+from parlayhitters_api.team_data import PLAIN_MARKET_NOTE, TeamData, read_team_tables
 
 T = datetime(2026, 12, 1, 20, 0, 0)
+TIP = datetime(2026, 12, 1, 23, 0, 0)
+G = {
+    "game_id": "g1",
+    "date": "2026-12-01",
+    "home": {"id": 1, "abbr": "AAA"},
+    "away": {"id": 2, "abbr": "BBB"},
+}
 
 
 def _row(**kw: object) -> dict[str, object]:
     base = {
-        "game_id": "g1", "market": "h2h", "period": "game", "market_kind": "moneyline", "book": "draftkings", "book_type": "sportsbook",
+        "game_id": "g1", "tipoff": TIP, "market": "h2h", "period": "game", "market_kind": "moneyline", "book": "draftkings", "book_type": "sportsbook",
         "side": "home", "point": None, "price_american": -150, "p_devig": 0.58, "snapshot_ts": T, "n_books": None,
         "few_books_pregame": False, "unusable": False, "unusable_reason": None,
+    }  # fmt: skip
+    return {**base, **kw}
+
+
+def _std(team: int, n: int = 20, **kw: object) -> dict[str, object]:
+    base = {
+        "row_kind": "season_to_date", "season": 2026, "as_of_date": date(2026, 12, 1), "team_id": team, "n_games": n, "minutes": 240.0 * n,
+        "fgm": 40 * n, "fga": 90 * n, "fg3m": 12 * n, "fta": 20 * n, "tov": 13 * n, "oreb": 10 * n, "dreb": 34 * n,
+        "poss": 100.0 * n, "opp_poss": 100.0 * n, "pace": 100.0, "efg_pct": 0.5, "tov_pct": 0.12, "oreb_pct": 0.25, "ft_rate": 0.22, "poss_source": "pbp",
     }  # fmt: skip
     return {**base, **kw}
 
@@ -23,90 +50,228 @@ def _row(**kw: object) -> dict[str, object]:
 def test_absent_tables_say_so() -> None:
     t = TeamData([], [])
     assert t.consensus_home("g1") is None
-    m = t.markets("g1", [])
+    m = t.markets("g1")
     assert m["available"] is False and m["sections"] == [] and m["note"] == PLAIN_MARKET_NOTE
-    g = {
-        "game_id": "g1",
-        "date": "2026-12-01",
-        "home": {"id": 1, "abbr": "AAA"},
-        "away": {"id": 2, "abbr": "BBB"},
-    }
-    assert t.factors(g)["available"] is False
+    assert t.factors(G)["available"] is False
+
+
+def test_absent_or_damaged_tables_are_read_as_empty() -> None:
+    con = duckdb.connect(":memory:")
+    assert read_team_tables(con, set()) == ([], [])
+    con.execute(
+        "CREATE TABLE game_lines (x INTEGER)"
+    )  # in the list but without the columns the query needs
+    assert read_team_tables(con, {"game_lines"})[0] == []
 
 
 def test_consensus_fill_and_no_model_chance_on_spread_or_total() -> None:
     rows = [
         _row(book="consensus", book_type="consensus", n_books=9),
-        _row(market="spreads", period="game", market_kind="spread", point=-3.5, book="consensus", book_type="consensus", n_books=8),
+        _row(market="spreads", market_kind="spread", point=-3.5, book="consensus", book_type="consensus", n_books=8),
         _row(market="spreads", market_kind="spread", point=-3.5, price_american=-110, p_devig=0.5),
         _row(market="spreads", market_kind="spread", point=-3.5, price_american=-110, p_devig=0.5, book="polymarket", book_type="exchange", unusable=True, unusable_reason="polymarket_placeholder"),
+        _row(market="spreads", market_kind="spread", point=-3.5, price_american=-110, p_devig=0.5, book="kalshi", book_type="exchange"),
         _row(market="spreads", market_kind="spread", point=-3.5, book="mystery", book_type="unknown"),
         _row(market="spreads_h2", period="h2", market_kind="spread", point=-1.5, few_books_pregame=True),
     ]  # fmt: skip
     t = TeamData(rows, [])
     c = t.consensus_home("g1")
     assert c is not None and c["p"] == 0.58 and c["n_books"] == 9
-    m = t.markets("g1", [])
+    m = t.markets("g1")
     spread = next(s for s in m["sections"] if s["market"] == "spreads")
-    assert [b["book"] for b in spread["books"]] == ["draftkings"] and spread[
-        "exchanges"
-    ] == []  # placeholder and unknown book never shown
-    blob = repr(m).lower()
-    assert "model" not in blob
+    assert [b["book"] for b in spread["books"]] == [
+        "draftkings"
+    ]  # exchange, placeholder and unknown book never shown
+    assert (
+        "kalshi" not in json.dumps(m)
+        and "polymarket" not in json.dumps(m)
+        and "mystery" not in json.dumps(m)
+    )
+    assert "model" not in repr(m).lower().replace(PLAIN_MARKET_NOTE.lower(), "")
     h2 = next(s for s in m["sections"] if s["market"] == "spreads_h2")
     assert h2["few_books_note"] == "pre-game price, 2 books"
+    assert next(s for s in m["sections"] if s["market"] == "h2h")["few_books_note"] is None
 
 
-def test_factors_use_the_season_row_for_the_game_date_and_game_rows_when_final() -> None:
-    std = {
-        "row_kind": "season_to_date",
-        "as_of_date": datetime(2026, 12, 1).date(),
-        "team_id": 1,
-        "n_games": 20,
-        "pace": 99.1,
-        "efg_pct": 0.55,
-        "poss_source": "pbp",
-    }
-    gm = {"row_kind": "game", "game_id": "g1", "team_id": 1, "n_games": 1, "pace": 95.0}
-    t = TeamData([], [std, gm])
-    g = {
-        "game_id": "g1",
-        "date": "2026-12-01",
-        "home": {"id": 1, "abbr": "AAA"},
-        "away": {"id": 2, "abbr": "BBB"},
-    }
-    f = t.factors(g)
+def test_known_at_a_quote_at_or_after_tip_is_never_shown() -> None:
+    t = TeamData(
+        [_row(snapshot_ts=TIP), _row(book="fanduel", snapshot_ts=datetime(2026, 12, 2))], []
+    )
+    assert t.markets("g1")["available"] is False
+
+
+def test_only_the_stores_games_are_kept() -> None:
+    t = TeamData([_row(game_id="holdout-game")], [_std(1)], game_ids={"g1"})
+    assert t.markets("holdout-game")["available"] is False
+
+
+def test_the_holdout_season_is_never_read() -> None:
+    t = TeamData([], [_std(1, season=2025), _std(2, season=2025)])
+    assert t.has_factors is False and t.factors(G)["available"] is False
+    con = duckdb.connect(":memory:")
+    con.execute("CREATE TABLE team_game_factors (season INTEGER, team_id INTEGER)")
+    con.execute("INSERT INTO team_game_factors VALUES (2025, 1), (2026, 2)")
+    assert read_team_tables(con, {"team_game_factors"})[1] == [{"season": 2026, "team_id": 2}]
+
+
+def test_factors_season_rows_league_value_and_count_of_games() -> None:
+    a, b, c = _std(1, 20, efg_pct=0.55), _std(2, 3, efg_pct=0.48), _std(3, 20)
+    t = TeamData([], [a, b, c])
+    f = t.factors(G)
     assert (
         f["available"]
-        and f["kind"] == "season"
-        and f["teams"][0]["n_games"] == 20
-        and len(f["teams"]) == 1
+        and f["before_date"] == "2026-12-01"
+        and f["final"] is False
+        and f["played"] == []
     )
-    assert t.factors({**g, "final": True})["kind"] == "game"
+    assert [x["team"]["abbr"] for x in f["season"]] == ["AAA", "BBB"] and [
+        x["n_games"] for x in f["season"]
+    ] == [20, 3]  # the few-game team keeps its count
+    lg = f["league"]
+    assert lg["n_teams"] == 3
+    # league = rate of summed counts: efg = (sum fgm + 0.5 sum fg3m) / sum fga, never a mean of team rates
+    assert lg["efg_pct"] == pytest.approx((43 * 40 + 0.5 * 43 * 12) / (43 * 90))
+    assert lg["ft_rate"] == pytest.approx(20 / 90)
+    assert lg["pace"] == pytest.approx(
+        100.0
+    )  # 48 x (mean of the two sides' possessions) / (player-minutes / 5)
+    assert (
+        "chance" not in json.dumps(f).lower()
+        and "edge" not in json.dumps(f).lower()
+        and "expected" not in json.dumps(f).lower()
+    )
 
 
-def test_kalshi_contracts_carry_no_model_number() -> None:
-    rec = {
-        "ticker": "KXNBASPREAD-X",
-        "side": "yes",
-        "price": 0.52,
-        "spread": 0.02,
-        "fees": 0.02,
-        "title": "A wins by over 3.5",
-        "model_prob": 0.5,
-        "legs": [{"game_id": "g1"}],
-        "price_ts": "t",
+def test_factors_use_the_row_for_the_game_date_not_a_later_one() -> None:
+    t = TeamData(
+        [],
+        [
+            _std(1, 20),
+            _std(2, 21),
+            _std(1, 30, as_of_date=date(2026, 12, 2)),
+            _std(2, 31, as_of_date=date(2026, 12, 2)),
+        ],
+    )
+    assert [x["n_games"] for x in t.factors(G)["season"]] == [20, 21]
+
+
+def test_factors_final_game_adds_its_own_rows_and_keeps_the_season_rows() -> None:
+    gm = {
+        "row_kind": "game",
+        "season": 2026,
+        "game_id": "g1",
+        "team_id": 1,
+        "n_games": 1,
+        "pace": 95.0,
     }
-    out = kalshi_contracts([rec], "g1")
-    assert out and "model_prob" not in out[0] and out[0]["ask"] == 0.52
-    prop = {
-        "ticker": "KXNBAPTS-1",
-        "side": "yes",
-        "price": 0.7,
-        "spread": 0.01,
-        "legs": [{"game_id": "g1", "player_id": 5, "stat": "pts", "threshold": 15.0}],
-        "price_ts": "t",
+    gm2 = {**gm, "team_id": 2, "pace": 97.0}
+    t = TeamData([], [_std(1), _std(2), gm, gm2])
+    f = t.factors({**G, "final": True})
+    assert [x["pace"] for x in f["played"]] == [95.0, 97.0] and len(f["season"]) == 2
+    assert t.factors(G)["played"] == []  # a game not yet played never carries game rows
+    only_one = TeamData([], [_std(1), _std(2), gm])
+    assert only_one.factors({**G, "final": True})["played"] == []  # half a pair is not shown
+
+
+# ------------------------------------------------------------------ the routes, on both stores
+
+
+@pytest.mark.parametrize("which", ["client", "export_client"])
+def test_routes_on_both_stores(which: str, request: pytest.FixtureRequest) -> None:
+    c: TestClient = request.getfixturevalue(which)
+    gid = "0022400001" if which == "client" else "0022400023"
+    f = c.get(f"/api/games/{gid}/factors").json()
+    m = c.get(f"/api/games/{gid}/markets").json()
+    assert f["available"] and len(f["season"]) == 2 and f["league"]["n_teams"] >= 2
+    assert all(x["n_games"] > 0 and x["efg_pct"] and x["pace"] for x in f["season"])
+    assert m["available"] and m["note"] == PLAIN_MARKET_NOTE
+    blob = json.dumps(m).lower()
+    for banned in (
+        "kalshi",
+        "polymarket",
+        "mystery_book",
+        "999",
+    ):  # exchange, placeholder, unknown book, the planted after-tip price
+        assert banned not in blob, banned
+    assert "model" not in blob.replace(PLAIN_MARKET_NOTE.lower(), "")
+    assert all("model" not in k for s in m["sections"] for k in s)
+    titles = {s["market"] for s in m["sections"]}
+    assert {"h2h", "spreads", "totals", "h2h_h1", "h2h_h2"} <= titles
+    h2 = [s for s in m["sections"] if s["period"] == "h2"]
+    assert h2 and all(
+        s["few_books_note"] == "pre-game price, 2 books" and len(s["books"]) == 2 for s in h2
+    )
+    for s in m["sections"]:
+        assert (
+            s["consensus"] is not None
+            and s["consensus"]["n_books"]
+            and s["consensus"]["snapshot_utc"]
+        )
+        for b in s["books"]:
+            assert b["snapshot_utc"] and all(x["price_american"] is not None for x in b["sides"])
+
+
+@pytest.mark.parametrize("which", ["client", "export_client"])
+def test_unknown_game_is_refused_by_name(which: str, request: pytest.FixtureRequest) -> None:
+    c: TestClient = request.getfixturevalue(which)
+    for tail in ("factors", "markets"):
+        r = c.get(f"/api/games/0099999999/{tail}")
+        assert r.status_code == 404 and r.json()["field"] == "game_id"
+
+
+def test_market_home_is_filled_from_the_consensus_moneyline(
+    export_client: TestClient, export_dir: Path
+) -> None:
+    con = duckdb.connect(str(export_dir / "export.duckdb"), read_only=True)
+    want = {
+        r[0]: (r[1], r[2])
+        for r in con.execute(
+            "SELECT game_id, p_devig, n_books FROM game_lines WHERE market='h2h' AND book='consensus' AND side='home'"
+        ).fetchall()
     }
-    assert kalshi_rungs([prop], "g1", 5, "pts") == [
-        {"threshold": 15.0, "ask": 0.7, "width": 0.01, "as_of": "t"}
-    ]
+    con.close()
+    for gid in ("0022400023", "0022400024"):
+        wp = export_client.get(f"/api/games/{gid}").json()["win_probability"]
+        assert wp["market_home"] == pytest.approx(want[gid][0])
+        assert wp["market_name"] == f"Sportsbooks (consensus of {want[gid][1]}, de-vigged)"
+        assert wp["market_snapshot_utc"].endswith("Z")
+        assert wp["model_home"] is not None  # our own number is still the existing one
+    assert (
+        export_client.get("/api/games/0022400023/markets").json()["sections"][0]["market"] == "h2h"
+    )
+
+
+def test_an_export_without_the_tables_still_serves(
+    export_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    edit_db(export_dir, "DROP TABLE game_lines", "DROP TABLE team_game_factors")
+    monkeypatch.setenv("APP_EXPORT_DIR", str(export_dir))
+    reset_store()
+    with TestClient(create_app()) as c:
+        g = c.get("/api/games/0022400023")
+        assert g.status_code == 200 and g.json()["win_probability"]["market_home"] is None
+        assert g.json()["win_probability"]["market_name"] == "no market price in this export"
+        assert c.get("/api/games/0022400023/factors").json()["available"] is False
+        assert c.get("/api/games/0022400023/markets").json() == {
+            "game_id": "0022400023", "available": False, "note": PLAIN_MARKET_NOTE, "sections": [],
+        }  # fmt: skip
+    reset_store()
+
+
+def test_a_holdout_season_factor_row_in_the_export_is_not_served(
+    export_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    edit_db(export_dir, "UPDATE team_game_factors SET season = 2025")
+    monkeypatch.setenv("APP_EXPORT_DIR", str(export_dir))
+    reset_store()
+    with TestClient(create_app()) as c:
+        assert c.get("/api/games/0022400023/factors").json()["available"] is False
+    reset_store()
+
+
+def test_final_game_of_the_export_has_its_own_rows(export_client: TestClient) -> None:
+    f: dict[str, Any] = export_client.get("/api/games/0022400021/factors").json()
+    assert f["final"] is True and len(f["played"]) == 2 and f["played"][0]["n_games"] == 1
+    tonight = export_client.get("/api/games/0022400023/factors").json()
+    assert tonight["final"] is False and tonight["played"] == []
+    assert EXPORT_DAY == tonight["before_date"]

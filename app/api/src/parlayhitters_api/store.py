@@ -17,6 +17,7 @@ from typing import Any
 
 from .export_store import ExportStore, has_export, manifest_path
 from .history import History
+from .team_data import TeamData
 
 Json = dict[str, Any]
 
@@ -51,6 +52,16 @@ class Store:
             self.history = History(data)
             if any(v[1] > int(self.manifest["max_season"]) for v in self.history.games.values()):
                 raise ValueError("breakdown history is beyond the season cap")
+        # Optional team tables, export row shape (synthetic: fixtures/build_team_tables.py).
+        self.team_tables: TeamData = TeamData()
+        if (self.root / "team_tables.json").exists():
+            raw = self._load("team_tables.json")
+            self._team_raw: tuple[list[Json], list[Json]] = (
+                raw["game_lines"],
+                raw["team_game_factors"],
+            )
+        else:
+            self._team_raw = ([], [])
         for entry in self.manifest["slates"]:
             slate = self._load(entry["file"])
             if int(slate["season"]) > int(self.manifest["max_season"]):
@@ -59,6 +70,7 @@ class Store:
             for g in slate["games"]:
                 self.games[g["game_id"]] = g
                 self.game_slate[g["game_id"]] = slate["date"]
+        self.team_tables = TeamData(*self._team_raw, game_ids=set(self.games))
 
     def _load(self, rel: str) -> Json:
         with (self.root / rel).open("r", encoding="utf-8") as fh:  # read-only by construction

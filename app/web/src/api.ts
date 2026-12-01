@@ -2,7 +2,9 @@ import type {
   Calibration,
   CardView,
   GameDetail,
+  FactorsView,
   GameKnows,
+  MarketsView,
   GuessDeck,
   GuessReveal,
   PlayerKnows,
@@ -113,7 +115,20 @@ export async function getScenarios(id: string): Promise<Loaded<ScenariosView>> {
   return getJson<ScenariosView>(path);
 }
 
+/** A copy of the API or a saved page that has no route for these answers (404) means "not available", never an error screen. */
+async function getOptional<T extends { available: boolean }>(path: string, none: T): Promise<Loaded<T>> {
+  const r = await answer(path);
+  if (r.status === 404) return { data: none, fromCache: r.fromCache };
+  if (r.status < 200 || r.status >= 300) throw refusal(r, path);
+  return { data: r.body as T, fromCache: r.fromCache };
+}
+
+const NO_FACTORS = (id: string): FactorsView => ({ game_id: id, available: false, before_date: "", season: [], league: null, final: false, played: [], notes: [] });
+const NO_MARKETS = (id: string): MarketsView => ({ game_id: id, available: false, note: "", sections: [] });
+
 export const api = {
+  gameFactors: (id: string) => getOptional<FactorsView>(`/api/games/${encodeURIComponent(id)}/factors`, NO_FACTORS(id)),
+  gameMarkets: (id: string) => getOptional<MarketsView>(`/api/games/${encodeURIComponent(id)}/markets`, NO_MARKETS(id)),
   combo: getCombo,
   comboNights: getComboNights,
   topParlays: getTopParlays,

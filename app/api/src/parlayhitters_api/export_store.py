@@ -70,6 +70,7 @@ from .export_verify import (
 from .forecast import reference_line
 from .history import STAT_ORDER, History
 from .honesty_data import Records, Scores, StripFacts, capture_records, load_scores, load_strip
+from .team_data import TeamData, read_team_tables
 
 Json = dict[str, Any]
 log = logging.getLogger("parlayhitters")
@@ -117,6 +118,8 @@ class ExportStore:
                 for r in con.execute("SELECT table_name FROM information_schema.tables").fetchall()
             }
             tables["p_play"] = _table(con, "p_play") if "p_play" in have else []
+            # optional (game_lines and team_game_factors contracts): an older export has neither
+            team_lines, team_factors = read_team_tables(con, have)
             # optional: an export built before the 'if a teammate sits' step has no such table
             tables["teammate_sits"] = (
                 _table(con, "teammate_sits") if "teammate_sits" in have else []
@@ -175,6 +178,7 @@ class ExportStore:
         for r in tables["teammate_sits"]:
             self.sits_rows[str(r["game_id"])].append(r)
         self.made_at: str = self.manifest["made_at"]
+        self._team_raw = (team_lines, team_factors)
         self.data_version: str = self.manifest["data_version"]
         self._build(tables, props)
         self.parlay: Json = self._parlay()
@@ -289,6 +293,21 @@ class ExportStore:
             self.games[gid] = game
             self.game_slate[gid] = d
         self.slates = dict(sorted(self.slates.items(), reverse=True))  # newest night first
+        self.team_tables: TeamData = TeamData(*self._team_raw, game_ids=set(self.games))
+        del self._team_raw
+        for gid, game in self.games.items():
+            cons = self.team_tables.consensus_home(gid)
+            # the sportsbooks' chance for the home side, margin removed; none when no price
+            if cons is not None:
+                wp = game["win_probability"]
+                wp["market_home"] = cons["p"]
+                n = cons["n_books"]
+                wp["market_name"] = (
+                    f"Sportsbooks (consensus of {n}, de-vigged)"
+                    if n
+                    else "Sportsbooks (consensus, de-vigged)"
+                )
+                wp["market_snapshot_utc"] = cons["snapshot_utc"]
         for s in self.slates.values():
             s["counts"] = {
                 "games": len(s["games"]),

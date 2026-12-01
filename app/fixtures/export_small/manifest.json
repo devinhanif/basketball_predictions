@@ -10,14 +10,18 @@
  "files": {
   "export.duckdb": {
    "bytes": 4993024,
-   "sha256": "f2db4607ff2aeaba907a5ba4f83fb7c6d3b0d99c4d36524efdc1df63aefd5dcc"
+   "sha256": "c0b38e70d0799ff8df34389ebae20f6359212303d94601470f167a112f5c01b9"
   },
   "parlay_of_day.json": {
    "bytes": 178,
    "sha256": "1342b6bebd035582427bcd09c3c6d4aa87ed9cd163fa4cd0e322c1a0df88da91"
   }
  },
- "fixture_note": "best-model columns and rows added by app/fixtures/add_best_model_rows.py",
+ "fixture_note": "best-model columns and rows added by app/fixtures/add_best_model_rows.py; game_lines and team_game_factors (synthetic) added by app/fixtures/build_team_tables.py",
+ "game_lines": {
+  "n_rows": 1180,
+  "status": "ok"
+ },
  "git_dirty": true,
  "git_sha": "bbdb1537f3f0e82cc376f853de73552e56656015",
  "lines": {
@@ -39,6 +43,7 @@
  },
  "row_counts": {
   "box_scores": 262,
+  "game_lines": 1180,
   "games": 10,
   "injury_report": 5,
   "model_stamps": 6,
@@ -47,11 +52,17 @@
   "prop_grids": 635,
   "prop_lines": 5680,
   "settled_scores": 22,
+  "team_game_factors": 36,
   "teams": 4,
   "win_probs": 12
  },
  "schema_version": 2,
  "seasons": [
   2024
- ]
+ ],
+ "team_game_factors": {
+  "game_rows": 16,
+  "season": 2024,
+  "status": "ok"
+ }
 }

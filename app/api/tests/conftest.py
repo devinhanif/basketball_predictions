@@ -82,6 +82,8 @@ def downgrade_to_v1(d: Path) -> None:
     con = duckdb.connect(str(d / "export.duckdb"))
     strip_best_model(con)
     con.execute("DROP TABLE prop_lines")
+    con.execute("DROP TABLE IF EXISTS game_lines")
+    con.execute("DROP TABLE IF EXISTS team_game_factors")
     for col in ("team_id", "team_source"):
         con.execute(f"ALTER TABLE prop_grids DROP COLUMN {col}")
     for col in ("stl", "blk", "tov"):

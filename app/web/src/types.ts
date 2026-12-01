@@ -551,3 +551,78 @@ export interface SeasonLog {
   n: number;
   games: SeasonGame[];
 }
+
+/** How each team plays (GET /api/games/{id}/factors): facts about games already played, never a forecast. */
+export interface FactorTeam {
+  side: "home" | "away";
+  team: { id: number; abbr: string };
+  n_games: number;
+  poss_source: string | null;
+  pace: number | null;
+  efg_pct: number | null;
+  tov_pct: number | null;
+  oreb_pct: number | null;
+  ft_rate: number | null;
+  opp_efg_pct: number | null;
+  opp_tov_pct: number | null;
+  opp_oreb_pct: number | null;
+  opp_ft_rate: number | null;
+}
+export interface FactorLeague {
+  n_teams: number;
+  pace: number | null;
+  efg_pct: number | null;
+  tov_pct: number | null;
+  oreb_pct: number | null;
+  ft_rate: number | null;
+}
+export interface FactorsView {
+  game_id: string;
+  available: boolean;
+  /** the game's date: the season rows sum the games played before it */
+  before_date: string;
+  season: FactorTeam[];
+  league: FactorLeague | null;
+  final: boolean;
+  /** the game's own rows, only for a finished game */
+  played: FactorTeam[];
+  notes: string[];
+}
+
+/** The sportsbooks' prices for a game (GET /api/games/{id}/markets): the market's own numbers, never ours. */
+export interface MarketSide {
+  side: "home" | "away" | "draw" | "over" | "under";
+  point: number | null;
+  /** the market's chance with the book's margin removed (a book's own quote may carry none) */
+  p: number | null;
+}
+export interface MarketBookSide extends MarketSide {
+  price_american: number | null;
+}
+export interface MarketConsensus {
+  n_books: number | null;
+  snapshot_utc: string | null;
+  sides: { side: MarketSide["side"]; point: number | null; p: number }[];
+}
+export interface MarketBook {
+  book: string;
+  label: string;
+  snapshot_utc: string | null;
+  sides: MarketBookSide[];
+}
+export interface MarketSection {
+  market: string;
+  period: "game" | "h1" | "h2";
+  kind: "moneyline" | "moneyline_3way" | "spread" | "total";
+  title: string;
+  few_books: boolean;
+  few_books_note: string | null;
+  consensus: MarketConsensus | null;
+  books: MarketBook[];
+}
+export interface MarketsView {
+  game_id: string;
+  available: boolean;
+  note: string;
+  sections: MarketSection[];
+}

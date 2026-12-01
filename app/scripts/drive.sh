@@ -4,7 +4,7 @@
 #
 #   app/scripts/drive.sh app/web/scripts/slip-build-drive.mjs [--betting] [args...]
 #
-# Env: VISUAL_API_PORT (default 8142), VISUAL_WEB_PORT (default 5282).
+# Env: VISUAL_API_PORT (default 8142), VISUAL_WEB_PORT (default 5282). DRIVE_EXPORT_DIR: serve this export (read-only) instead of the fixtures.
 set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_PORT="${VISUAL_API_PORT:-8142}"
@@ -49,7 +49,9 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-(cd "$APP_DIR/api" && exec env -u APP_EXPORT_DIR -u PH_PRIVATE -u PH_BETTING "APP_LIVE_DIR=$APP_DIR/fixtures/live" ${sw_api[@]+"${sw_api[@]}"} \
+# APP_EXPORT_DIR is cleared unless DRIVE_EXPORT_DIR names an export to read (never written).
+export_env=(); [ -z "${DRIVE_EXPORT_DIR:-}" ] || export_env=("APP_EXPORT_DIR=$DRIVE_EXPORT_DIR")
+(cd "$APP_DIR/api" && exec env -u APP_EXPORT_DIR -u PH_PRIVATE -u PH_BETTING "APP_LIVE_DIR=$APP_DIR/fixtures/live" ${export_env[@]+"${export_env[@]}"} ${sw_api[@]+"${sw_api[@]}"} \
   uv run uvicorn parlayhitters_api.main:app --app-dir src --host 127.0.0.1 --port "$API_PORT") >"$LOG_DIR/api.log" 2>&1 &
 API_PID=$!
 (cd "$APP_DIR/web" && exec env -u VITE_PH_BETTING "API_ORIGIN=http://127.0.0.1:$API_PORT" ${sw_web[@]+"${sw_web[@]}"} \

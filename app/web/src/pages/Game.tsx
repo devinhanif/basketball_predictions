@@ -16,6 +16,7 @@ import { winSentence } from "../words";
 import { OnThisPage, PageHead, SoWhat, Tabs } from "../ui";
 import { count } from "../format";
 import { SourceButton } from "../Provenance";
+import { HowTheyPlay } from "./GameTeams";
 
 function Body({ g }: { g: GameDetail }) {
   const [show, setShow] = useState(false);
@@ -135,6 +136,8 @@ function Body({ g }: { g: GameDetail }) {
         ) : null}
       </section>
       ) : null}
+
+      <HowTheyPlay gameId={g.game_id} showPlayed={show && g.final} />
 
       <section class="panel">
         <div class="row between wrap">

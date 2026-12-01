@@ -25,6 +25,7 @@ import "./combo/combo.css";
 import "./colour.css";
 import "./terminal.css";
 import "./uipass.css";
+import "./team.css";
 
 applyTheme(getPrefs().theme);
 applyDensity(getPrefs().density);

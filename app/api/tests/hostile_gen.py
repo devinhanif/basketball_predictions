@@ -36,6 +36,8 @@ ROUTES: list[tuple[str, tuple[str, ...], dict[str, str]]] = [
     ("/api/games/{game_id}", ("game_id",), {}),
     ("/api/games/{game_id}/scenarios", ("game_id",), {}),
     ("/api/games/{game_id}/result", ("game_id",), {}),
+    ("/api/games/{game_id}/factors", ("game_id",), {}),
+    ("/api/games/{game_id}/markets", ("game_id",), {}),
     ("/api/props/{game_id}/{player_id}/{stat}", ("game_id", "player_id", "stat"), {"line": "20.5"}),
     ("/api/card/{game_id}/{player_id}/{stat}", ("game_id", "player_id", "stat"), {}),
     ("/api/season-log/{game_id}/{player_id}", ("game_id", "player_id"), {}),

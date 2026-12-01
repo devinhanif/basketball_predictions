@@ -1,0 +1,90 @@
+/* "How these teams play" and the team markets on the game page. Tokens only; both themes and both looks read the same variables. */
+.hf-list,
+.mk-list {
+  list-style: none;
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-4);
+}
+.hf-row {
+  min-width: 0;
+}
+.hf-head {
+  position: relative; /* the info popover opens under its own row */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.hf-name {
+  font-size: var(--fs-base);
+}
+.hf-says {
+  margin: 2px 0 var(--sp-2);
+}
+.hf-bars {
+  display: grid;
+  gap: 6px;
+}
+.hf-bar {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) 4.6rem;
+  align-items: center;
+  column-gap: var(--sp-2);
+  row-gap: 2px;
+}
+.hf-team {
+  font-family: var(--display);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-sm);
+}
+.hf-track {
+  position: relative;
+  display: block;
+  height: 14px;
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+  min-width: 0;
+}
+.hf-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--muted);
+  opacity: 0.75;
+}
+.hf-bar[data-side="home"] .hf-fill {
+  background: var(--job-fill);
+  opacity: 1;
+}
+.hf-lg {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.hf-val {
+  text-align: right;
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.hf-played,
+.hf-allows {
+  grid-column: 2 / -1;
+  color: var(--muted);
+}
+.hf-scale {
+  margin: 4px 0 0;
+}
+.hf-early {
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--line-strong);
+  background: var(--surface-2);
+}
+.hf-through {
+  margin: var(--sp-2) 0 0;
+}
