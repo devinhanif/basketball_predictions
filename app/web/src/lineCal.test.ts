@@ -95,15 +95,15 @@ describe("line_cal absent or null", () => {
     expect(r.p_cal).toBe(0.6);
     const none = read({ ...old, rung_cal: null }, 2.5);
     expect(none.p_cal).toBeNull();
-    expect(none.p_over).toBeCloseTo(0.65);
+    expect(none.p_over).toBeNull();
   });
 
-  it.each(Object.keys(LINE_CAL_REASONS))("reason %s shows the model number alone with its sentence", (code) => {
+  it.each(Object.keys(LINE_CAL_REASONS))("reason %s shows no number, with its sentence", (code) => {
     // no calibrated number anywhere on the prop (no rung map either): the model-only number, with the reason
     const r = read({ ...input, line_cal: null, rung_cal: null, line_cal_null_reason: code }, 2.5);
     expect(r.p_cal).toBeNull();
     expect(r.source).toBe("model");
-    expect(r.p_over).toBeCloseTo(0.65);
+    expect(r.p_over).toBeNull();
     expect(r.cal_note).toBe(LINE_CAL_REASONS[code]);
     expect(calibratedLine(r)).toBeNull();
   });

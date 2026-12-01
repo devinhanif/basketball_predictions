@@ -66,6 +66,11 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
     return out.sort((a, b) => a.line - b.line);
   }, [entry, posted, rung]);
   const lines = options.map((o) => o.line);
+  // A rung line that is the book's own posted line (its main line differs from the combo file's) is the book's line, not an "alt line".
+  const bookLine = entry === undefined || player === undefined || detail === null || detail.gid !== gameId ? null : (() => {
+    const gp = detail.g.players.find((x) => x.player_id === player.player_id)?.props[entry[0] as Stat];
+    return gp !== undefined && gp.line_source === "posted" ? gp.line : null;
+  })();
   const [lineSel, setLineSel] = useState<number | null>(null);
   const line = lineSel !== null && lines.includes(lineSel) ? lineSel : (entry?.[1].main_line != null && lines.includes(entry[1].main_line) ? entry[1].main_line : posted[0] ?? lines[Math.floor(lines.length / 2)]);
   const kind = options.find((o) => o.line === line)?.kind;
@@ -173,7 +178,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
               {lines.map((l) => (
                 <option key={l} value={l.toString()}>
                   {l.toString()}
-                  {options.find((o) => o.line === l)?.kind === "posted" ? " (posted)" : options.find((o) => o.line === l)?.kind === "alt" ? ` (${nPlus(l).toString()}+, alt line)` : " (no checked chance)"}
+                  {options.find((o) => o.line === l)?.kind === "posted" ? " (posted)" : options.find((o) => o.line === l)?.kind === "alt" ? (bookLine !== null && Math.abs(l - bookLine) < 1e-9 ? " (posted)" : ` (${nPlus(l).toString()}+, alt line)`) : " (no checked chance)"}
                 </option>
               ))}
             </select>

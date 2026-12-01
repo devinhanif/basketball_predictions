@@ -211,7 +211,7 @@ function readLineCal(input: SliderInput, line: number, lc: LineCal): Reading {
 }
 
 /** A line with no calibrated number on a prop that has one elsewhere: say so, print no percentage. */
-function hidden(input: SliderInput, line: number): Reading {
+function hidden(input: SliderInput, line: number, note: string = NO_CAL_HERE): Reading {
   return {
     ...common(input, line),
     p_over: null,
@@ -219,7 +219,7 @@ function hidden(input: SliderInput, line: number): Reading {
     no_cal_here: true,
     p_cal: null,
     cal_book: input.line_cal?.book ?? input.rung_cal?.book ?? null,
-    cal_note: NO_CAL_HERE,
+    cal_note: note,
     source: "model",
     label: NO_CAL_HERE,
     plain: NO_CAL_HERE,
@@ -234,54 +234,39 @@ export function read(input: SliderInput, line: number): Reading {
   const atMain = mainLine !== null && Math.abs(line - mainLine) < 1e-9;
   if (lc !== null && atMain) return readLineCal(input, line, lc);
   const known = lineCalReason(reason);
-  // The export knows why there is no line-calibrated number: at the book's line say so and show the
-  // raw number alone (the rung map is not substituted); elsewhere the rung map keeps its own rules.
+  // The export knows why there is no line-calibrated number: at the book's line say so and print no
+  // number (the rung map is not substituted; a raw model-only chance is never shown); elsewhere the rung map keeps its own rules.
   if (known !== null && (atMain || input.rung_cal === null)) {
-    if (hasCalibrated(input)) return hidden(input, line);
-    const raw = pOver(input.p_ge, line);
-    const approx = input.method === "quantile" ? " Read off a 19-point quantile grid, so rougher." : "";
-    return {
-      ...common(input, line),
-      no_cal_here: false,
-      p_over: raw,
-      p_under: 1 - raw,
-      p_cal: null,
-      cal_book: null,
-      cal_note: known,
-      source: "model",
-      label: MODEL_ONLY + approx,
-      plain: PLAIN_MODEL_ONLY + (input.method === "quantile" ? " A rougher estimate." : ""),
-    };
+    return hidden(input, line, hasCalibrated(input) ? NO_CAL_HERE : known); // raw model-only chances are hidden everywhere (Devin, 2026-11-30)
   }
   const rung = input.rung_cal?.lines.find((r) => Math.abs(r.line - line) < 1e-9);
   const raw = pOver(input.p_ge, line);
-  const calibrated = rung !== undefined;
-  if (!calibrated && hasCalibrated(input)) return hidden(input, line);
-  const p_over = rung !== undefined ? rung.p_over : raw;
+  if (rung === undefined) {
+    // raw model-only chances are hidden everywhere (Devin, 2026-11-30); the reason stays
+    const why = hasCalibrated(input)
+      ? NO_CAL_HERE
+      : input.rung_cal === null
+        ? input.book_main_line === null
+          ? CAL_NO_LINE
+          : CAL_NOT_EXPORTED
+        : raw < 0.5
+          ? CAL_OUT_OF_FIT
+          : CAL_OUT_OF_RANGE;
+    return hidden(input, line, why);
+  }
+  const p_over = rung.p_over;
   const tail = isTail(input.p_ge, line);
-  const cal_note = calibrated
-    ? null
-    : input.rung_cal === null
-      ? input.book_main_line === null
-        ? CAL_NO_LINE
-        : CAL_NOT_EXPORTED
-      : raw < 0.5
-        ? CAL_OUT_OF_FIT
-        : CAL_OUT_OF_RANGE;
-  const approx = input.method === "quantile" ? " Read off a 19-point quantile grid, so rougher." : "";
-  const base =
-    input.rung_cal !== null && calibrated ? calibratedLabel(input.rung_cal.map_version) : MODEL_ONLY;
   return {
     line,
     p_over,
     p_under: 1 - p_over,
     no_cal_here: false,
-    p_cal: rung !== undefined ? rung.p_over : null,
+    p_cal: p_over,
     cal_book: input.rung_cal?.book ?? null,
-    cal_note,
-    source: calibrated ? "rung_cal" : "model",
-    label: base + (calibrated ? "" : approx),
-    plain: calibrated ? PLAIN_CALIBRATED : PLAIN_MODEL_ONLY + (input.method === "quantile" ? " A rougher estimate." : ""),
+    cal_note: null,
+    source: "rung_cal",
+    label: calibratedLabel(input.rung_cal?.map_version ?? ""),
+    plain: PLAIN_CALIBRATED,
     tail,
     tail_note: tail ? TAIL_NOTE : null,
     is_posted: input.posted_line !== null && Math.abs(line - input.posted_line) < 1e-9,

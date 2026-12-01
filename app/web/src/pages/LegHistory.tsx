@@ -102,7 +102,7 @@ export function Games({ data, side, line, row }: { data: LegBreakdown; side: Sid
 export function ModelPanel({ data, side, line, row }: { data: LegBreakdown; side: Side; line: number; row: LadderRow | null }) {
   const m = data.model;
   const mode = useMode();
-  const p = row ? rowModel(row, side) : m.p_hit;
+  const p = chanceSource(row, m) === "model" ? null : row ? rowModel(row, side) : m.p_hit;
   if (!m.available) {
     return (
       <section class="panel" aria-label="The model">
@@ -126,7 +126,7 @@ export function ModelPanel({ data, side, line, row }: { data: LegBreakdown; side
             <CalTag source={chanceSource(row, m)} />
           </>
         ) : (
-          "No calibrated number at this line."
+          "No checked chance at this line yet."
         )}
       </p>
       <p class="small">
@@ -175,7 +175,7 @@ export function Ladder(props: { data: LegBreakdown; line: number; side: Side; on
           </thead>
           <tbody>
             {rows.map((r) => {
-              const p = rowModel(r, side);
+              const p = r.model_source === "model" ? null : rowModel(r, side);
               const px = rowPrice(r, side);
               return (
                 <tr key={r.line} aria-current={r.line === line ? "true" : undefined}>
@@ -202,7 +202,7 @@ export function Ladder(props: { data: LegBreakdown; line: number; side: Side; on
                         {modelPct(p)} <CalTag source={r.model_source} />
                       </>
                     ) : model ? (
-                      <span class="muted small" style={{ whiteSpace: "normal" }}>no calibrated number here</span>
+                      <span class="muted" title="No checked chance at this line yet" aria-label="No checked chance at this line yet">&ndash;</span>
                     ) : (
                       <span class="muted">none yet</span>
                     )}
@@ -214,6 +214,7 @@ export function Ladder(props: { data: LegBreakdown; line: number; side: Side; on
           </tbody>
         </table>
       </div>
+      {rows.some((r) => r.model_source === "model") ? <p class="small muted">A dash means no checked chance at this line yet: we show a chance only where it has been tested against real games.</p> : null}
     </section>
   );
 }

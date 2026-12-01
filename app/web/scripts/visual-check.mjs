@@ -193,7 +193,7 @@ const STRUCTURE = `(() => {
     // a stretched link (an absolutely positioned ::after that covers its positioned ancestor, e.g. .pl-name) is as big as that ancestor
     const af = getComputedStyle(el, '::after');
     if (af.content !== 'none' && af.position === 'absolute' && parseFloat(af.top) === 0 && parseFloat(af.left) === 0 && parseFloat(af.right) === 0 && parseFloat(af.bottom) === 0) {
-      let box = el.parentElement;
+      let box = el;
       while (box && getComputedStyle(box).position === 'static') box = box.parentElement;
       if (box) r = box.getBoundingClientRect();
     }

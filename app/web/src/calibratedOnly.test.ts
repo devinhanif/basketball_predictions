@@ -76,28 +76,27 @@ describe("what the number on screen is", () => {
     expect(m.p_cal).toBeNull();
     expect(calibratedLine(m)).toBeNull();
   });
-  it("a prop with no calibrated number anywhere keeps its model-only chances, labelled", () => {
+  it("a prop with no calibrated number anywhere shows no chance (raw model-only chances are hidden, Devin 2026-11-30)", () => {
     const none: SliderInput = { ...input, line_cal: null, rung_cal: null };
     const m = read(none, 6.5);
-    expect(m.no_cal_here).toBe(false);
-    expect(m.p_over).toBeCloseTo(PGE[7] ?? 0, 12);
-    expect(m.plain).toMatch(/Model only/);
+    expect(m.no_cal_here).toBe(true);
+    expect(m.p_over).toBeNull();
+    expect(m.p_under).toBeNull();
+    expect(m.plain).toBe("No calibrated number at this line.");
   });
   it("no ladder of lines mixes calibrated and model-only percentages", () => {
     const lines = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5];
-    for (const inp of [input, { ...input, line_cal: null }, { ...input, rung_cal: null }]) {
+    for (const inp of [input, { ...input, line_cal: null }, { ...input, rung_cal: null }, { ...input, line_cal: null, rung_cal: null }]) {
       const rs = lines.map((l) => read(inp, l));
       const shown = rs.filter((r) => r.p_over !== null);
-      // every percentage on a calibrated prop is a calibrated one
+      // every percentage is a calibrated one
       expect(shown.every((r) => r.source !== "model")).toBe(true);
       // and the others carry the plain "no calibrated number" line, not a percentage
       expect(rs.filter((r) => r.p_over === null).every((r) => r.no_cal_here && r.plain === "No calibrated number at this line.")).toBe(true);
     }
-    // a prop with no calibrated number at all shows only model-only percentages, and they are monotone
+    // a prop with no calibrated number at all shows no percentage anywhere
     const none = lines.map((l) => read({ ...input, line_cal: null, rung_cal: null }, l));
-    expect(none.every((r) => r.p_over !== null && r.source === "model")).toBe(true);
-    const ps = none.map((r) => r.p_over ?? 0);
-    expect(ps.every((p, i) => i === 0 || p <= (ps[i - 1] ?? 1))).toBe(true);
+    expect(none.every((r) => r.p_over === null && r.p_under === null)).toBe(true);
   });
   it("the source word is calibrated or model only", () => {
     expect(sourceWord("line_cal")).toBe("calibrated");

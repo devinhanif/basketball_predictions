@@ -23,17 +23,18 @@ export function withBookLines(game: ComboGame, detail: GameDetail, shared: Combo
         stats[st] = withMainLine(grid, null);
         continue;
       }
-      if (gp === undefined || (grid.main_line !== null && Math.abs(gp.line - grid.main_line) < 1e-9 && gp.line_source === "posted")) {
-        stats[st] = grid; // nothing to compare, or already the same line
+      if (gp === undefined) {
+        stats[st] = grid; // nothing to compare
         continue;
       }
       let line: number | null = null;
+      // one rule for same-line and re-pointed stats: the whole percent must agree with the page's (the player card's rule)
       if (gp.line_source === "posted" && isHalf(gp.line) && lineInRange(grid, gp.line)) {
         const leg: PlayerLeg = { kind: "player", game_id: game.game_id, player_id: pl.player_id, stat: st, line: gp.line, side: "over" };
         const p = evaluateGameLegs([leg], game, shared).p_joint;
         if (Math.round(p * 100) === Math.round(gp.model_p_over * 100)) line = gp.line;
       }
-      stats[st] = withMainLine(grid, line);
+      stats[st] = line !== null && grid.main_line !== null && Math.abs(line - grid.main_line) < 1e-9 ? grid : withMainLine(grid, line);
     }
     return { ...pl, stats };
   });

@@ -931,5 +931,6 @@ export function simSpec(legs: readonly Leg[], game: ComboGame, shared: ComboShar
 
 /** The same grid pointed at another main line. The uncalibrated chance recorded at the old main line does not apply to the new one, so it is dropped. */
 export function withMainLine(grid: StatGrid, line: number | null): StatGrid {
-  return { ...grid, main_line: line, raw_at_main: null };
+  // the History counts were taken at the old main line: keep none under another line
+  return { ...grid, main_line: line, raw_at_main: null, ...(line === grid.main_line ? {} : { hist: undefined }) };
 }

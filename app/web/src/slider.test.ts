@@ -128,19 +128,19 @@ describe("the honesty labels", () => {
     expect(r.label).not.toContain("calibrated using");
   });
 
-  it("with no calibrated number anywhere, the model-only number is shown at an unlisted line", () => {
+  it("with no calibrated number anywhere, no model-only number is shown at an unlisted line", () => {
     const r = read({ ...base, rung_cal: null }, 3.5);
     expect(r.source).toBe("model");
-    expect(r.p_over).toBeCloseTo(0.35);
-    expect(r.label).toBe(MODEL_ONLY);
-    expect(r.label).toContain("model only, not calibrated off the main line");
+    expect(r.p_over).toBeNull();
+    expect(r.no_cal_here).toBe(true);
+    expect(r.label).toBe(NO_CAL_HERE);
   });
 
-  it("with no rung_cal at all, even the posted line is model only", () => {
+  it("with no rung_cal at all, even the posted line shows no chance", () => {
     const r = read({ ...base, rung_cal: null }, 2.5);
     expect(r.source).toBe("model");
-    expect(r.p_over).toBeCloseTo(0.65);
-    expect(r.label).toBe(MODEL_ONLY);
+    expect(r.p_over).toBeNull();
+    expect(r.label).toBe(NO_CAL_HERE);
   });
 
   it("adds the tail note beyond the 10th-90th percentile, calibrated or not", () => {
@@ -151,11 +151,10 @@ describe("the honesty labels", () => {
     expect(read(base, 2.5).tail_note).toBeNull();
   });
 
-  it("marks the model's line and says the quantile grid is rougher", () => {
+  it("marks the model's line and prints no raw number on a quantile grid", () => {
     expect(read(base, 2.5).is_model_line).toBe(true);
     const q = read({ ...base, method: "quantile", rung_cal: null }, 1.5);
-    expect(q.label).toContain(MODEL_ONLY);
-    expect(q.label).toContain("rougher");
+    expect(q.p_over).toBeNull();
   });
 
   it("never prints an EV, a take-it word or hype", () => {

@@ -20,3 +20,20 @@ Tests: `app/web/src/fixRound.test.ts` (new), `app/web/src/combo/dots.test.ts`; t
 | m7 season-log disclosure | needs a DECISIONS row, which is outside app/; left to the main session | | open |
 | m8 season tab header chance | the "chance to play" line is hidden on the His season tab | PlayerCard (source) | |
 | m9 44 px targets | `min-height: 44px` on combo tabs, seg buttons, select and buttons (uipass.css) | visual.sh --no-pixels (375 px gate) | |
+
+## Addendum, 2026-11-30 (re-review WOUNDED: N1 to N5)
+
+Devin's decision stands: a raw "model only" chance is hidden everywhere. This round closes the places the re-review found.
+
+| Finding | Change | Pinned by |
+|---|---|---|
+| N1 leg page and sliders | `slider.ts` `read()`: every model-only return (reason known, no rung map, line not in the rung map) is now the hidden branch (`p_over` null, "No calibrated number at this line."), keeping the reason in `cal_note`. `LegHistory.tsx`: `ModelPanel` and `Ladder` null out sources of kind `model`, so the cell shows a dash (aria-label and title "No checked chance at this line yet") and a note under the table says what the dash means; the long sentence in the cell itself overflowed the 375 px Price column in the visual gate. Swipe (`CardDetail.tsx`) and Explore (`Explore.tsx`, `Lab` now exported for the test) inherit it through `read()`. Calibrated sources (line_cal, rung_cal) are unchanged. | `noRawChance.test.ts` (synthetic inputs): ModelPanel and Ladder in Simple and Analyst, Swipe slider, Explore leg view in both lenses, each asserts no visible `\d+%` on a model-only source and that a calibrated source still prints its number. Older slider and calibrated-only tests that expected a raw number were rewritten to expect none. |
+| N2 stale History counts | `withMainLine` drops `hist` when the stat moves to another line. | `noRawChance.test.ts` N2 |
+| N3 one rounding path | `withBookLines` applies the whole-percent agreement test to a same-line stat too, so the slip, Props and the card agree (Tari Eason 3PM over 0.5 now offers no posted leg). | not run on the real export (this worktree did not open it) |
+| N4 label | In the slip's line picker a rung line equal to the book's own posted line reads "(posted)", not "(N+, alt line)". | source read; no dedicated test |
+| N5 checker | `visual-check.mjs` starts the stretched-link walk at the link itself. | visual gate |
+
+Open:
+- `TodaysPicks.tsx:48` (`pct(c.model_prob)`, desk picks) and `LiveParts.tsx:403` (the in-game model) are NOT changed. Devin has not said whether "everywhere" covers them.
+- Explore's minutes what-if: once the user moves the minutes, the scaled chance (`overAt(dist, line)`) is still printed, labelled "Scaled model ... model only, and rougher". It is a user-driven scenario, not the stored chance; whether it counts is Devin's call. Unchanged.
+- m6 and m7 from the first round are still open.

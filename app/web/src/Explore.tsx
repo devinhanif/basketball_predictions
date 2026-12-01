@@ -246,7 +246,7 @@ function Soon(props: { title: string; body: string }) {
   );
 }
 
-function Lab({ card, lens }: { card: CardView; lens: Lens }) {
+export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
   const pge = card.dist.p_ge;
   const mi = card.minutes ?? null;
   const baseline = mi?.baseline ?? null;
