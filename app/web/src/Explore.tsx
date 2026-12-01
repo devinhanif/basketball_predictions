@@ -5,7 +5,7 @@ import { Explain, View } from "./components";
 import { priceText, lineText, pct } from "./format";
 import type { Lens } from "./prefs";
 import { evVerdict } from "./plain";
-import { hideBook, modelLine, calibratedLine, percentAlong, quantile, read, sliderRange, snapHalf } from "./slider";
+import { hideBook, modelLine, calibratedLine, hasCalibrated, percentAlong, quantile, read, sliderRange, snapHalf } from "./slider";
 import { STAT_LABEL, type CardView, type MinutesInfo } from "./types";
 import { SitsPicker } from "./TeammateSits";
 import { useLoad } from "./useLoad";
@@ -345,7 +345,8 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
           </>
         ) : (
           <p class="ls-read ls-nocal" aria-live="polite">
-            <b>No calibrated number at this line.</b> Step back to the calibrated line to read a chance; the bars above are the forecast itself.
+            <b>No checked chance at this line yet.</b>{" "}
+          {hasCalibrated(input) ? "Step back to the calibrated line to read a chance; the bars above are the forecast itself." : "No line for this prop has a checked chance, so the bars above are the forecast itself."}
           </p>
         )}
         <p class="small ls-say">

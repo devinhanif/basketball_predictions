@@ -85,7 +85,8 @@ function () {
       if (lines > text.split(/\s+/).length) broken.push({ text: text.slice(0, 40), sel: sel(el), width: Math.round(er.width), lines });
     }
     // Content cut off by an ancestor that clips or scrolls (a wide table in a scroll box): the reader loses it.
-    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    // Screen-reader-only text is clipped to 1px by design; its unwrapped text range is not a reader losing content.
+    for (let n = el.closest(".sr-only, .sr") ? null : el.parentElement; n && n !== document.body; n = n.parentElement) {
       const ox = getComputedStyle(n).overflowX;
       if (ox === "visible") continue;
       if (n.matches(SCROLLERS)) break;

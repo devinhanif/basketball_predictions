@@ -88,6 +88,8 @@ export interface PlayerLeg {
    * latent bound from this chance exactly as it does from the grid's.
    */
   p_checked?: number;
+  /** Set on an alt-form leg whose line is the book's own posted line: the slip calls it "posted", not "alt line". */
+  is_book_line?: boolean;
 }
 export interface TeamMarginLeg {
   kind: "team_margin";

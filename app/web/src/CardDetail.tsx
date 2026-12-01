@@ -4,7 +4,7 @@ import { priceText, bookName, lineText, num, pct } from "./format";
 import { Explain, View } from "./components";
 import { plainModel } from "./plain";
 import { gameHref } from "./router";
-import { calibrationFooter, hideBook, percentAlong, modelLine, calibratedLine, quantile, read, sliderRange, snapHalf } from "./slider";
+import { calibrationFooter, hideBook, percentAlong, modelLine, calibratedLine, hasCalibrated, quantile, read, sliderRange, snapHalf } from "./slider";
 import { Chips, DistStrip, ProbBar } from "./Viz";
 import { wilson } from "./stats";
 import { useLoad } from "./useLoad";
@@ -241,7 +241,8 @@ export function LineSlider({ card }: { card: CardView }) {
         </>
       ) : (
         <p class="ls-read ls-nocal" aria-live="polite">
-          <b>No calibrated number at this line.</b> Step back to the calibrated line to read a chance; the bars above are the forecast itself.
+          <b>No checked chance at this line yet.</b>{" "}
+          {hasCalibrated(input) ? "Step back to the calibrated line to read a chance; the bars above are the forecast itself." : "No line for this prop has a checked chance, so the bars above are the forecast itself."}
         </p>
       )}
       <div class="ls-pair small num" aria-live="polite">

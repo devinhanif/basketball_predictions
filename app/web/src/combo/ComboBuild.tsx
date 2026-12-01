@@ -121,7 +121,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame }) {
     if (game === undefined || player === undefined || entry === undefined || line === undefined || legs.length >= MAX_LEGS || blocked !== null) return;
     const p = kind === "alt" ? rung.get(line) : undefined;
     if (kind === "alt" && p === undefined) return;
-    const leg: PlayerLeg = { kind: "player", game_id: game.game_id, player_id: player.player_id, stat: entry[0], line, side, ...(p === undefined ? {} : { p_checked: p }) };
+    const leg: PlayerLeg = { kind: "player", game_id: game.game_id, player_id: player.player_id, stat: entry[0], line, side, ...(p === undefined ? {} : { p_checked: p }), ...(p !== undefined && bookLine !== null && Math.abs(line - bookLine) < 1e-9 ? { is_book_line: true } : {}) };
     if (legs.some((l) => legKey(l) === legKey(leg))) return;
     setLegs([...legs, leg]);
   };

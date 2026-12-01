@@ -8,11 +8,8 @@
 import { bookName, pct } from "./format";
 import type { LineCal, RungCal } from "./types";
 
-export const MODEL_ONLY =
-  "model only, not calibrated off the main line (alt-line test T494)";
 export const TAIL_NOTE = "tail: low confidence";
 
-export const PLAIN_MODEL_ONLY = "Model only: straight from the model, not adjusted.";
 export const PLAIN_CALIBRATED = "Calibrated: adjusted using how past lines like this one actually finished.";
 
 export const CAL_LABEL = "Model, calibrated";
@@ -75,7 +72,7 @@ export function calibrationFooter(lineCal: LineCal | null | undefined, rungCal: 
 
 /** The plain-word line for a calibrated number, or null when none exists. The model's own
  * (uncalibrated) number is never printed beside it: where there is no calibrated number the screen
- * shows the one number, labelled model only (PLAIN_MODEL_ONLY), and says why (cal_note). */
+ * shows no chance at all (the bars are the forecast itself) and says why (cal_note). */
 export function calibratedLine(r: Pick<Reading, "p_cal" | "cal_book" | "source">): string | null {
   if (r.p_cal === null) return null;
   const book = r.cal_book !== null ? bookName(r.cal_book) : "book";

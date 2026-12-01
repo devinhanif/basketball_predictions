@@ -37,3 +37,19 @@ Open:
 - `TodaysPicks.tsx:48` (`pct(c.model_prob)`, desk picks) and `LiveParts.tsx:403` (the in-game model) are NOT changed. Devin has not said whether "everywhere" covers them.
 - Explore's minutes what-if: once the user moves the minutes, the scaled chance (`overAt(dist, line)`) is still printed, labelled "Scaled model ... model only, and rougher". It is a user-driven scenario, not the stored chance; whether it counts is Devin's call. Unchanged.
 - m6 and m7 from the first round are still open.
+
+## Addendum 2, 2026-11-30 (re-review 2: N6 blocking, N4', N7, N8, N9)
+
+Source: `agent/adversary-app-fixround-2:docs/reviews/app_fixround_rereview2_2026-11-30.md`. App-only changes under `app/web`.
+
+| Finding | Change | Pinned by |
+|---|---|---|
+| N6 (blocking) "The whole forecast, as stored" | `DistributionPanel` takes the chance source at the line (`Leg.tsx` passes `chanceSource(row, data.model)`). For source `model`: the "reach k or more (the over side of ...)" count tile becomes "No checked chance at this line yet." and the "Stored chances at whole-number marks" percent table is hidden. Bands, mean, spread, chance to play and minutes stay (none states a chance at the line). Calibrated or absent source: panel unchanged. `Body` is exported for the test. | `noRawChance.test.ts` N6: no `\d+ of \d+`, no "Reaches" table, no "86", no-checked-chance text present, bands kept; calibrated sources still print "86 of 199" and the table. Simple and Analyst. |
+| N7 dash | The ladder dash is `aria-hidden` plus an `sr-only` span with the sentence; `title` and `aria-label` removed. `scripts/audit-dom.js` (visual gate) now skips `.sr-only` and `.sr` text in its "clipped by an overflow ancestor" check: that text is 1px by design and its unwrapped range read as clipped. | `noRawChance.test.ts` (3 sr-only spans, no aria-label on the dash) |
+| N4' slip wording | `ComboBuild` sets `is_book_line` on an alt-form leg whose line equals the book's posted line; `legWords` writes "(posted, over 16.5)" for it, "(alt line, ...)" otherwise. | `noRawChance.test.ts` N4' |
+| N8 copy | Swipe and Explore say "No checked chance at this line yet." and add the step-back sentence only when the prop has a calibrated line somewhere (`hasCalibrated`); otherwise a plain sentence says no line for this prop has a checked chance. | `noRawChance.test.ts` N8 |
+| N9 dead text | `MODEL_ONLY` and `PLAIN_MODEL_ONLY` removed from `slider.ts`; stale comment fixed; `slider.test.ts` import and use dropped. | tsc, eslint, vitest |
+
+Left alone by decision: N3' (the whole-percent rule stays strict).
+
+Open (Devin decides, not touched): `TodaysPicks.tsx:48` desk picks; `LiveParts.tsx:403` in-game model; Explore's minutes what-if scaled chance (`Explore.tsx:279`); `LegContext.tsx:224` "Edge after fees" (prints "Model NN% vs ask" from stored parlay records). Also still open: m6, m7. Not run: the n6 check on the real export (this worktree does not open it); no screen reader run for N7.

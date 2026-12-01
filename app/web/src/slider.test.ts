@@ -9,7 +9,6 @@ import {
   CAL_LABEL,
   CAL_WHY,
   calibratedLine,
-  MODEL_ONLY,
   TAIL_NOTE,
   calibratedLabel,
   isHalfPoint,
@@ -163,7 +162,7 @@ describe("the honesty labels", () => {
       const r = read(base, l);
       expect(`${r.label} ${r.tail_note ?? ""}`).not.toMatch(words);
     }
-    expect(`${MODEL_ONLY} ${TAIL_NOTE} ${calibratedLabel("v")}`).not.toMatch(words);
+    expect(`${TAIL_NOTE} ${calibratedLabel("v")}`).not.toMatch(words);
   });
 });
 

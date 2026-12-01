@@ -40,7 +40,10 @@ export const matchup = (ctx: Ctx, g: ComboGame): string => `${teamName(ctx, g.aw
 export function legWords(leg: Leg, g: ComboGame): string {
   if (leg.kind !== "player") return leg.kind === "total" ? `total ${leg.side} ${leg.line.toString()}` : "margin leg";
   const name = playerOf(g, leg.player_id).name;
-  if (leg.p_checked !== undefined) return `${name} ${nPlus(leg.line).toString()}+ ${STAT_NAME[leg.stat] ?? leg.stat} (alt line, over ${leg.line.toString()})`;
+  if (leg.p_checked !== undefined) {
+    const tag = leg.is_book_line === true ? "posted" : "alt line";
+    return `${name} ${nPlus(leg.line).toString()}+ ${STAT_NAME[leg.stat] ?? leg.stat} (${tag}, over ${leg.line.toString()})`;
+  }
   return `${name} ${leg.side} ${leg.line.toString()} ${STAT_NAME[leg.stat] ?? leg.stat}`;
 }
 

@@ -202,7 +202,10 @@ export function Ladder(props: { data: LegBreakdown; line: number; side: Side; on
                         {modelPct(p)} <CalTag source={r.model_source} />
                       </>
                     ) : model ? (
-                      <span class="muted" title="No checked chance at this line yet" aria-label="No checked chance at this line yet">&ndash;</span>
+                      <>
+                        <span class="muted" aria-hidden="true">&ndash;</span>
+                        <span class="sr-only">No checked chance at this line yet</span>
+                      </>
                     ) : (
                       <span class="muted">none yet</span>
                     )}

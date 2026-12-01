@@ -5,6 +5,8 @@ import { render } from "preact-render-to-string";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LineSlider } from "./CardDetail";
 import { Lab } from "./Explore";
+import { Body as DistributionBody } from "./Distribution";
+import { legWords } from "./combo/Bits";
 import { Ladder, ModelPanel } from "./pages/LegHistory";
 import { resetPrefsCache, setPref } from "./prefs";
 import { withMainLine } from "./combo/engine";
@@ -12,6 +14,8 @@ import { read } from "./slider";
 import type { StatGrid } from "./combo/types";
 import type { CardView } from "./types";
 import type { LegBreakdown } from "./legTypes";
+import type { Distribution } from "./honesty";
+import type { ComboGame, PlayerLeg } from "./combo/types";
 
 const PGE = [1, 0.95, 0.85, 0.65, 0.35, 0.15, 0.05];
 const model = (source: "line_cal" | "rung_cal" | "model") => ({
@@ -96,7 +100,8 @@ describe("no raw model-only chance on the leg page, Swipe slider or Explore leg 
       expect(chances(render(h(ModelPanel, { data: d, side: "over", line: 2.5, row: null })))).toEqual([]);
       const table = render(h(Ladder, { data: d, line: 2.5, side: "over", onLine: () => undefined, market: false }));
       expect(chances(table)).toEqual([]);
-      expect(table.match(/aria-label="No checked chance at this line yet"/g)?.length).toBe(3);
+      expect(table.match(/<span class="sr-only">No checked chance at this line yet<\/span>/g)?.length).toBe(3);
+      expect(table).not.toContain('aria-label="No checked chance');
       expect(table).toContain("no checked chance at this line yet");
       expect(table).not.toContain("model only");
     });
@@ -144,5 +149,74 @@ describe("N2: no History counts under a line they were not taken at", () => {
     expect(withMainLine(g, 22.5).hist).toBeUndefined();
     expect(withMainLine(g, null).hist).toBeUndefined();
     expect(withMainLine(g, 20.5).hist).toEqual({ over: 3 });
+  });
+});
+
+const dist = (): Distribution =>
+  ({
+    game_id: "g",
+    player_id: 1,
+    stat: "pts",
+    available: true,
+    locked: false,
+    lock_text: null,
+    model_name: "synthetic",
+    version: "v0",
+    made_at: null,
+    taus: Array.from({ length: 19 }, (_, i) => (i + 1) / 20),
+    q_grid: Array.from({ length: 19 }, (_, i) => i / 2),
+    mean: 4.5,
+    std: 2,
+    support: null,
+    p_ge_full: { n: 199, counts: [199, 180, 140, 86, 40, 10], k_from: 1 },
+    p_play: { value: null, source: null, detail: null },
+    proj_minutes: 30,
+    conditional: { p_play_used: 0.9, p_ge_given_plays: { "4": 0.43 }, p_ge_unconditional: { "4": 0.39 }, mean_given_plays: 5, mean_unconditional: 4.5 },
+    kalshi_dnp_note: null,
+    missing: [],
+  });
+
+describe("N6: the whole-forecast panel states no raw chance at the line for a model-only source", () => {
+  for (const analyst of [false, true]) {
+    it(`model source (${analyst ? "analyst" : "simple"}): no count of samples, no percent table, the no-checked-chance text, bands kept`, () => {
+      const out = render(h(DistributionBody, { d: dist(), line: 3.5, market: false, analyst, source: "model" }));
+      expect(out).not.toMatch(/\d+ of \d+/);
+      expect(out).not.toContain("86");
+      expect(out).not.toContain("Reaches");
+      expect(out).not.toContain("the over side of");
+      expect(out).toContain("No checked chance at this line yet");
+      expect(out).toContain("Half of the stored range sits between");
+    });
+    it(`calibrated or absent source (${analyst ? "analyst" : "simple"}): the panel is unchanged`, () => {
+      for (const source of ["line_cal", "rung_cal", undefined] as const) {
+        const out = render(h(DistributionBody, { d: dist(), line: 3.5, market: false, analyst, ...(source === undefined ? {} : { source }) }));
+        expect(out).toContain("86 of 199");
+        expect(out).toContain("the over side of 3.5");
+        expect(out).toContain("Reaches");
+        expect(out).not.toContain("No checked chance");
+      }
+    });
+  }
+});
+
+describe("N4': the slip words a rung leg at the book's own line as posted", () => {
+  const g = { players: [{ player_id: 1, name: "Synthetic Star" }] } as unknown as ComboGame;
+  const base = { kind: "player", game_id: "g", player_id: 1, stat: "pts", line: 16.5, side: "over", p_checked: 0.6 } as unknown as PlayerLeg;
+  it("posted flag says posted; otherwise alt line", () => {
+    expect(legWords({ ...base, is_book_line: true }, g)).toContain("(posted, over 16.5)");
+    expect(legWords({ ...base, is_book_line: true }, g)).not.toContain("alt line");
+    expect(legWords(base, g)).toContain("(alt line, over 16.5)");
+  });
+});
+
+describe("N8: Swipe and Explore word a prop with no calibrated line anywhere on its own", () => {
+  it("no step-back sentence when nothing is calibrated; kept when a calibrated line exists elsewhere", () => {
+    for (const out of [render(h(LineSlider, { card: card(false) })), render(h(Lab, { card: card(false), lens: "base" }))]) {
+      expect(out).toContain("No checked chance at this line yet.");
+      expect(out).not.toContain("Step back");
+    }
+    const off = card(true);
+    const moved = { ...off, dist: { ...off.dist, p_ge: PGE }, line: 4.5 };
+    expect(render(h(LineSlider, { card: moved }))).toContain("Step back to the calibrated line");
   });
 });

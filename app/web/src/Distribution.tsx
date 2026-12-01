@@ -6,6 +6,7 @@ import { count, decimal, lineText, MISSING, percent } from "./format";
 import { hasPriceWords, honestyApi, type Distribution, type Maybe } from "./honesty";
 import type { LegStat } from "./legTypes";
 import { useLens, useMode } from "./prefs";
+import type { PSource } from "./types";
 import { termHref } from "./terms";
 import { stamp } from "./time";
 import { ChartFrame, Table, Tile } from "./ui";
@@ -58,8 +59,12 @@ function Fan(props: { q: readonly number[]; line: number }) {
   );
 }
 
-function Body(props: { d: Distribution; line: number; market: boolean; analyst: boolean }) {
+const NO_CHECKED_CHANCE = "No checked chance at this line yet";
+
+/** `source` is the chance source at the line on screen; "model" means no checked chance, so no chance at the line is printed (Devin, 2026-11-30). */
+export function Body(props: { d: Distribution; line: number; market: boolean; analyst: boolean; source?: PSource }) {
   const { d, line, market, analyst } = props;
+  const noChance = props.source === "model";
   const learnOk = (t: string | null | undefined): boolean => !!t && (market || !hasPriceWords(t));
   if (d.locked) {
     return (
@@ -94,7 +99,7 @@ function Body(props: { d: Distribution; line: number; market: boolean; analyst: 
             which comes from the availability model when one is stored. Mean if he plays {decimal(c2.mean_given_plays, 2)}; mean counting the chance he sits{" "}
             {decimal(c2.mean_unconditional, 2)}.
           </p>
-          {thresholds.length > 0 ? (
+          {thresholds.length > 0 && !noChance ? (
             <Table
               caption="Stored chances at whole-number marks"
               rows={thresholds}
@@ -129,8 +134,8 @@ function Body(props: { d: Distribution; line: number; market: boolean; analyst: 
       )}
       <div class="dist-tiles">
         <Tile
-          label={`stored samples reach ${k.toString()} or more (the over side of ${lineText(line)})`}
-          value={surv ? `${c === null ? "none" : count(c)} of ${count(surv.n)}` : MISSING}
+          label={noChance ? `stored samples at ${lineText(line)}` : `stored samples reach ${k.toString()} or more (the over side of ${lineText(line)})`}
+          value={noChance ? `${NO_CHECKED_CHANCE}.` : surv ? `${c === null ? "none" : count(c)} of ${count(surv.n)}` : MISSING}
           n={surv ? `n = ${count(surv.n)} samples${analyst ? "; whole-number support" : ""}` : "The whole-number survival table is not stored for this forecast."}
         />
         <Tile
@@ -180,7 +185,7 @@ function Body(props: { d: Distribution; line: number; market: boolean; analyst: 
   );
 }
 
-export function DistributionPanel(props: { gameId: string; playerId: number; stat: LegStat; line: number }) {
+export function DistributionPanel(props: { gameId: string; playerId: number; stat: LegStat; line: number; source?: PSource }) {
   const market = useLens() === "market";
   const mode = useMode();
   const [state, reload] = useLoad(() => honestyApi.distribution(props.gameId, props.playerId, props.stat), [props.gameId, props.playerId, props.stat]);
@@ -194,7 +199,7 @@ export function DistributionPanel(props: { gameId: string; playerId: number; sta
               <strong>Not in this snapshot.</strong> {m.why}
             </p>
           ) : (
-            <Body d={m.data} line={props.line} market={market} analyst={mode === "analyst"} />
+            <Body d={m.data} line={props.line} market={market} analyst={mode === "analyst"} {...(props.source === undefined ? {} : { source: props.source })} />
           )
         }
       </View>
