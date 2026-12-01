@@ -170,7 +170,7 @@ FTr 0.277, pace 98.2 over 606 team-games) are descriptive only. TOV 0.127 is abo
 - pytest, targeted: tests/export, tests/test_layering.py, tests/markets, tests/ops/test_app_export.py,
   tests/ops/test_daily_script_flags.py, tests/explain/test_local_names.py and tests/parlay/{test_combo, test_combo_night,
   test_rung_cal, test_top_source}.py, plus tests/odds: **893 passed, 2 skipped, 0 failed** in 379 s. Exit 1 comes only from
-  the project-wide coverage floor (`Required test coverage of 70% not reached. Total coverage: 27.82%`), which a subset run cannot meet.
+  the project-wide coverage floor (`Required test coverage of 70% not reached. Total coverage: 12.22%`), which a subset run cannot meet.
 - Full pytest: not completed. Stopped at 7% (about 13 min in, no failures up to then) because a serial full run takes about 3 h.
   Not run: everything outside the targeted set, e.g. tests/daily, tests/forward, tests/research and app tests.
 
