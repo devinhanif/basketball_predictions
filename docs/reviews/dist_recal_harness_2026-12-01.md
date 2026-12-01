@@ -133,3 +133,5 @@ released by every run that loaded the DB or the odds store.
   version), F6 (bar unreachable by construction), F9 (sizing script row order) fail. Rule not frozen; rev 3 needs Devin's or the main
   session's choice on: K's fit objective, the 199- vs 19-point common grid, regenerating the OOF rows, F9 determinism, G1's cost.
   Reverses if: a rev 3 with those fixes passes F1-F9."
+
+**Parked 2026-12-01 (Devin):** DIST_RECAL is parked at draft rev 2, not frozen; see the PARKED block at the top of docs/prereg/DIST_RECAL_DRAFT.md.

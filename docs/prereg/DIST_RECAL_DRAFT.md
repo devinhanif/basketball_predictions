@@ -1,5 +1,17 @@
 # DIST_RECAL: one honest forecast. Can the stored integer-grid distribution of production props be recalibrated so that every chance at any line, every band and every simulated joint is read from it and is honest? (pre-registration)
 
+> **PARKED 2026-12-01 (Devin). Not frozen; nothing fitted.**
+> State: rule text rev 2 (block sha256 acb023b7, commit ecae6fc1); harness commit 0969b39a. Its before-freeze checklist: F1, F7 and F8
+> pass; F2, F3, F4, F5, F6 and F9 fail (docs/reviews/dist_recal_harness_2026-12-01.md).
+> Rev 3 was planned and NOT applied (five changes):
+> - a smooth fit objective for K (continuous pinball before rounding);
+> - the 199-point common grid;
+> - 2023-24 OOF rows regenerated on today's data, with the comparators L and R settled;
+> - a total ORDER BY in the sizing script;
+> - batched fits for G1.
+> Un-parks on: LINE_CAL_LIVE's verdict, and whether extending the existing line map to Pinnacle lines (LINE_CAL_LIVE section 9) covers
+> most of the props that show no checked chance today.
+
 Status: **DRAFT, revision 2. Not frozen. No map fitted, no outcome read, no row scored.** Branch `agent/modeler-dist-recal`.
 - Revision 0: commit `978c0d4c`, committer time 2026-12-01 13:39:58 CST (read with `git log`). Its "written at" times were not clock
   readings and are withdrawn (review M9).
