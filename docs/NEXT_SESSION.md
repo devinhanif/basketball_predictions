@@ -1,6 +1,6 @@
-# UPDATE 2026-12-01 ~15:00 CST: roadmap, Devin's app list, three lanes running (read this first)
+# UPDATE 2026-12-01 13:5x CST (time corrected; first written as a guess): roadmap, Devin's app list, three lanes running (read this first)
 
-**UPDATE 12-01 ~16:00 CST (supersedes rows of the block below where they differ):**
+**UPDATE 12-01 14:3x CST (time corrected; first written as a guess) (supersedes rows of the block below where they differ):**
 - DIST_RECAL is PARKED (Devin). Draft rev 2 + harness on agent/modeler-dist-recal; checklist 3 of 9 pass; un-park conditions in DECISIONS. Do not queue a freeze.
 - DIST_RECAL leftovers (kept, not chased): parked commit b3f3c581; regenerated 2023-24 OOF rows at reports/prereg_dist_recal/model_rows_20261201/ (37 MB, git-ignored; sha256 prefixes 2023 fc246c39b48279f8, 2024 9917d095738f57ff). Finding to remember: today's 2024 points rows (27,701) match the LOWER_TAIL arm's stored score exactly; the 2026-10-10 reports/odds_history rows (27,583) are the ones that lag current data, so any new work that reuses those rows (T493-T496 inputs) should regenerate first.
 - Script count: two exploratory runs, both say keep four (agent/modeler-script-count 03783c1b); line closed. Open with Devin: add a named "regular game" (decided by 6-14, total within 12 of expected; 23% of 2022-23 games) to GAME_SCRIPTS_FORWARD before it freezes; relabel scripts in fan words; label per-script shifts as "if this happens" views. Eight plain-language game types go in an explainer (Devin: yes).
