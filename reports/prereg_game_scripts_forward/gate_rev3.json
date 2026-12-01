@@ -1,0 +1,533 @@
+{
+ "A_2026_label_free": {
+  "export_s_legs_rate": {
+   "days": [
+    {
+     "date": "2026-11-24",
+     "games": 3,
+     "games_with_legs": 3,
+     "legs": 135
+    },
+    {
+     "date": "2026-11-25",
+     "games": 9,
+     "games_with_legs": 9,
+     "legs": 415
+    },
+    {
+     "date": "2026-11-27",
+     "games": 11,
+     "games_with_legs": 11,
+     "legs": 536
+    },
+    {
+     "date": "2026-11-28",
+     "games": 5,
+     "games_with_legs": 5,
+     "legs": 200
+    },
+    {
+     "date": "2026-11-29",
+     "games": 10,
+     "games_with_legs": 0,
+     "legs": 0
+    },
+    {
+     "date": "2026-11-30",
+     "games": 7,
+     "games_with_legs": 7,
+     "legs": 358
+    },
+    {
+     "date": "2026-12-01",
+     "games": 8,
+     "games_with_legs": 8,
+     "legs": 382
+    }
+   ],
+   "label_free": true,
+   "legs_per_listed_game": 38.23
+  },
+  "finals_through_2026_11_30": 303,
+  "forecasts": {
+   "bad_tip_or_stamp": 0,
+   "closed_form_max_dev": 1.1102230246251565e-16,
+   "first_date": "2026-10-20",
+   "games_stamped": 303,
+   "games_stamped_final": 303,
+   "label_free": true,
+   "last_date": "2026-11-30",
+   "p": {
+    "blowout": {
+     "max": 0.6237,
+     "mean": 0.3456,
+     "min": 0.2874,
+     "p10": 0.2891,
+     "p50": 0.3222,
+     "p90": 0.4324
+    },
+    "close": {
+     "max": 0.3134,
+     "mean": 0.2792,
+     "min": 0.1307,
+     "p10": 0.2286,
+     "p50": 0.2923,
+     "p90": 0.3124
+    },
+    "grind": {
+     "max": 0.2706,
+     "mean": 0.262,
+     "min": 0.2535,
+     "p10": 0.2553,
+     "p50": 0.2624,
+     "p90": 0.2685
+    },
+    "regular": {
+     "max": 0.1901,
+     "mean": 0.1786,
+     "min": 0.117,
+     "p10": 0.1615,
+     "p50": 0.1834,
+     "p90": 0.1898
+    },
+    "shootout": {
+     "max": 0.2706,
+     "mean": 0.2619,
+     "min": 0.2535,
+     "p10": 0.2555,
+     "p50": 0.2613,
+     "p90": 0.2687
+    }
+   },
+   "win_model_versions": {
+    "v2": 303
+   }
+  },
+  "not_computed": "no 2026 margin, total, realised script or leg outcome was read; realised 2026 counts for shootout/grind/regular are forecast-relative (they use mu_t) and blowout/close counts beside the mean P of the same games would be a pre-freeze calibration number",
+  "scheduled_regular_season": 1226,
+  "status_s_legs_assume_freeze_2026_11_23": {
+   "s_legs": 1644,
+   "s_legs_games": 35,
+   "window_final_and_stamped": 45
+  }
+ },
+ "B_history_2023_24_season_only_mu_t": {
+  "2023": {
+   "blowout": {
+    "date_design_effect": 1.064,
+    "dbrier_own_sd_per_game": 0.07805,
+    "dbrier_vs_own_mean_p": [
+     -0.00278,
+     -0.00657,
+     0.00113
+    ],
+    "gap_date_ci": [
+     -0.0295,
+     -0.0554,
+     -0.0032
+    ],
+    "mean_p": 0.3539,
+    "realised_share": 0.3244,
+    "sd_per_game": 0.4654
+   },
+   "close": {
+    "date_design_effect": 1.126,
+    "dbrier_own_sd_per_game": 0.03421,
+    "dbrier_vs_own_mean_p": [
+     -0.00163,
+     -0.00358,
+     0.0004
+    ],
+    "gap_date_ci": [
+     -0.0415,
+     -0.0661,
+     -0.0162
+    ],
+    "mean_p": 0.2748,
+    "realised_share": 0.2333,
+    "sd_per_game": 0.4212
+   },
+   "grind": {
+    "date_design_effect": 1.224,
+    "dbrier_own_sd_per_game": 0.00457,
+    "dbrier_vs_own_mean_p": [
+     -0.00019,
+     -0.00046,
+     7e-05
+    ],
+    "gap_date_ci": [
+     0.0427,
+     0.0145,
+     0.0719
+    ],
+    "mean_p": 0.2622,
+    "realised_share": 0.3049,
+    "sd_per_game": 0.4603
+   },
+   "n_dates": 160,
+   "n_games": 1230,
+   "regular": {
+    "date_design_effect": 1.037,
+    "dbrier_own_sd_per_game": 0.01217,
+    "dbrier_vs_own_mean_p": [
+     -0.00022,
+     -0.00088,
+     0.00045
+    ],
+    "gap_date_ci": [
+     0.0322,
+     0.0085,
+     0.0551
+    ],
+    "mean_p": 0.1768,
+    "realised_share": 0.2089,
+    "sd_per_game": 0.4064
+   },
+   "shootout": {
+    "date_design_effect": 1.151,
+    "dbrier_own_sd_per_game": 0.00439,
+    "dbrier_vs_own_mean_p": [
+     -4e-05,
+     -0.0003,
+     0.00022
+    ],
+    "gap_date_ci": [
+     -0.0235,
+     -0.0496,
+     0.0021
+    ],
+    "mean_p": 0.2617,
+    "realised_share": 0.2382,
+    "sd_per_game": 0.4261
+   }
+  },
+  "2024": {
+   "blowout": {
+    "date_design_effect": 0.918,
+    "dbrier_own_sd_per_game": 0.08234,
+    "dbrier_vs_own_mean_p": [
+     -0.00415,
+     -0.00887,
+     0.0006
+    ],
+    "gap_date_ci": [
+     -0.0178,
+     -0.043,
+     0.0072
+    ],
+    "mean_p": 0.3574,
+    "realised_share": 0.3396,
+    "sd_per_game": 0.4694
+   },
+   "close": {
+    "date_design_effect": 1.069,
+    "dbrier_own_sd_per_game": 0.03753,
+    "dbrier_vs_own_mean_p": [
+     -0.00188,
+     -0.00395,
+     0.00035
+    ],
+    "gap_date_ci": [
+     -0.0207,
+     -0.0462,
+     0.0057
+    ],
+    "mean_p": 0.2729,
+    "realised_share": 0.2522,
+    "sd_per_game": 0.4323
+   },
+   "grind": {
+    "date_design_effect": 0.934,
+    "dbrier_own_sd_per_game": 0.00421,
+    "dbrier_vs_own_mean_p": [
+     0.00011,
+     -0.00013,
+     0.00036
+    ],
+    "gap_date_ci": [
+     -0.0176,
+     -0.0405,
+     0.0059
+    ],
+    "mean_p": 0.2617,
+    "realised_share": 0.2441,
+    "sd_per_game": 0.4298
+   },
+   "n_dates": 162,
+   "n_games": 1225,
+   "regular": {
+    "date_design_effect": 0.95,
+    "dbrier_own_sd_per_game": 0.01259,
+    "dbrier_vs_own_mean_p": [
+     -6e-05,
+     -0.00075,
+     0.00068
+    ],
+    "gap_date_ci": [
+     0.0028,
+     -0.0179,
+     0.0241
+    ],
+    "mean_p": 0.176,
+    "realised_share": 0.1788,
+    "sd_per_game": 0.3832
+   },
+   "shootout": {
+    "date_design_effect": 0.914,
+    "dbrier_own_sd_per_game": 0.00446,
+    "dbrier_vs_own_mean_p": [
+     5e-05,
+     -0.00022,
+     0.0003
+    ],
+    "gap_date_ci": [
+     0.0153,
+     -0.0092,
+     0.0393
+    ],
+    "mean_p": 0.2622,
+    "realised_share": 0.2776,
+    "sd_per_game": 0.448
+   }
+  },
+  "label_free": false,
+  "mu_t": "season-only, app construction",
+  "seasons": [
+   2023,
+   2024
+  ]
+ },
+ "C_projection_coverage_1": {
+  "2026-12-03": {
+   "coverage_assumed": 1.0,
+   "date_reaching_n": {
+    "150": "2026-12-28",
+    "300": "2027-01-17",
+    "450": "2027-02-06",
+    "600": "2027-03-03",
+    "750": "2027-03-24",
+    "900": "2027-04-11"
+   },
+   "freeze_et_date": "2026-12-03",
+   "scheduled_after_freeze": 901,
+   "window_starts": "2026-12-04"
+  },
+  "2026-12-10": {
+   "coverage_assumed": 1.0,
+   "date_reaching_n": {
+    "150": "2026-12-31",
+    "300": "2027-01-20",
+    "450": "2027-02-09",
+    "600": "2027-03-07",
+    "750": "2027-03-27",
+    "900": null
+   },
+   "freeze_et_date": "2026-12-10",
+   "scheduled_after_freeze": 875,
+   "window_starts": "2026-12-11"
+  },
+  "2026-12-17": {
+   "coverage_assumed": 1.0,
+   "date_reaching_n": {
+    "150": "2027-01-06",
+    "300": "2027-01-26",
+    "450": "2027-02-14",
+    "600": "2027-03-13",
+    "750": "2027-04-02",
+    "900": null
+   },
+   "freeze_et_date": "2026-12-17",
+   "scheduled_after_freeze": 832,
+   "window_starts": "2026-12-18"
+  }
+ },
+ "data_version": {
+  "code": "main 0774cf42 (scored paths identical at a744ffcc)",
+  "combo_params": "1a85bb31",
+  "export": "data/export/latest/export.duckdb 2026-12-01 17:35 CST",
+  "facts": "data/facts/facts.duckdb copied 2026-12-01 17:51 CST",
+  "joint_model": "a2b4c4a9",
+  "line_cal_map": "c46aef41",
+  "market_asof": "data/markets/market_asof.duckdb read-only 2026-12-01 ~18:00 CST",
+  "nba_duckdb": "data/backups/nba_20261201.duckdb (08:10 CST morning copy; games through 2026-11-30)"
+ },
+ "made_at_utc": "2026-12-01T23:54:07+00:00",
+ "power_tol_0_05": {
+  "blowout": {
+   "600": {
+    "hw": 0.0387,
+    "p_pass_gap_0.0": 0.431,
+    "p_pass_gap_0.02": 0.272,
+    "p_pass_gap_0.03": 0.153,
+    "p_pass_gap_0.04": 0.068,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.173,
+    "p_reject0_gap_0.03": 0.329,
+    "p_reject0_gap_0.04": 0.525
+   },
+   "750": {
+    "hw": 0.0347,
+    "p_pass_gap_0.0": 0.615,
+    "p_pass_gap_0.02": 0.373,
+    "p_pass_gap_0.03": 0.198,
+    "p_pass_gap_0.04": 0.081,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.205,
+    "p_reject0_gap_0.03": 0.396,
+    "p_reject0_gap_0.04": 0.619
+   },
+   "900": {
+    "hw": 0.0316,
+    "p_pass_gap_0.0": 0.745,
+    "p_pass_gap_0.02": 0.451,
+    "p_pass_gap_0.03": 0.234,
+    "p_pass_gap_0.04": 0.09,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.236,
+    "p_reject0_gap_0.03": 0.46,
+    "p_reject0_gap_0.04": 0.698
+   }
+  },
+  "close": {
+   "600": {
+    "hw": 0.0367,
+    "p_pass_gap_0.0": 0.522,
+    "p_pass_gap_0.02": 0.322,
+    "p_pass_gap_0.03": 0.176,
+    "p_pass_gap_0.04": 0.075,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.187,
+    "p_reject0_gap_0.03": 0.36,
+    "p_reject0_gap_0.04": 0.57
+   },
+   "750": {
+    "hw": 0.0328,
+    "p_pass_gap_0.0": 0.695,
+    "p_pass_gap_0.02": 0.42,
+    "p_pass_gap_0.03": 0.219,
+    "p_pass_gap_0.04": 0.086,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.223,
+    "p_reject0_gap_0.03": 0.433,
+    "p_reject0_gap_0.04": 0.666
+   },
+   "900": {
+    "hw": 0.03,
+    "p_pass_gap_0.0": 0.81,
+    "p_pass_gap_0.02": 0.496,
+    "p_pass_gap_0.03": 0.257,
+    "p_pass_gap_0.04": 0.096,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.258,
+    "p_reject0_gap_0.03": 0.501,
+    "p_reject0_gap_0.04": 0.744
+   }
+  },
+  "grind": {
+   "600": {
+    "hw": 0.0407,
+    "p_pass_gap_0.0": 0.344,
+    "p_pass_gap_0.02": 0.223,
+    "p_pass_gap_0.03": 0.13,
+    "p_pass_gap_0.04": 0.061,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.161,
+    "p_reject0_gap_0.03": 0.303,
+    "p_reject0_gap_0.04": 0.486
+   },
+   "750": {
+    "hw": 0.0364,
+    "p_pass_gap_0.0": 0.534,
+    "p_pass_gap_0.02": 0.329,
+    "p_pass_gap_0.03": 0.179,
+    "p_pass_gap_0.04": 0.075,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.189,
+    "p_reject0_gap_0.03": 0.365,
+    "p_reject0_gap_0.04": 0.576
+   },
+   "900": {
+    "hw": 0.0333,
+    "p_pass_gap_0.0": 0.676,
+    "p_pass_gap_0.02": 0.408,
+    "p_pass_gap_0.03": 0.214,
+    "p_pass_gap_0.04": 0.085,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.218,
+    "p_reject0_gap_0.03": 0.424,
+    "p_reject0_gap_0.04": 0.654
+   }
+  },
+  "regular": {
+   "600": {
+    "hw": 0.0331,
+    "p_pass_gap_0.0": 0.682,
+    "p_pass_gap_0.02": 0.412,
+    "p_pass_gap_0.03": 0.216,
+    "p_pass_gap_0.04": 0.085,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.22,
+    "p_reject0_gap_0.03": 0.427,
+    "p_reject0_gap_0.04": 0.658
+   },
+   "750": {
+    "hw": 0.0296,
+    "p_pass_gap_0.0": 0.823,
+    "p_pass_gap_0.02": 0.506,
+    "p_pass_gap_0.03": 0.262,
+    "p_pass_gap_0.04": 0.097,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.263,
+    "p_reject0_gap_0.03": 0.51,
+    "p_reject0_gap_0.04": 0.754
+   },
+   "900": {
+    "hw": 0.027,
+    "p_pass_gap_0.0": 0.904,
+    "p_pass_gap_0.02": 0.584,
+    "p_pass_gap_0.03": 0.305,
+    "p_pass_gap_0.04": 0.108,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.305,
+    "p_reject0_gap_0.03": 0.585,
+    "p_reject0_gap_0.04": 0.826
+   }
+  },
+  "shootout": {
+   "600": {
+    "hw": 0.0385,
+    "p_pass_gap_0.0": 0.444,
+    "p_pass_gap_0.02": 0.279,
+    "p_pass_gap_0.03": 0.156,
+    "p_pass_gap_0.04": 0.069,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.175,
+    "p_reject0_gap_0.03": 0.333,
+    "p_reject0_gap_0.04": 0.531
+   },
+   "750": {
+    "hw": 0.0344,
+    "p_pass_gap_0.0": 0.626,
+    "p_pass_gap_0.02": 0.38,
+    "p_pass_gap_0.03": 0.201,
+    "p_pass_gap_0.04": 0.081,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.207,
+    "p_reject0_gap_0.03": 0.401,
+    "p_reject0_gap_0.04": 0.625
+   },
+   "900": {
+    "hw": 0.0314,
+    "p_pass_gap_0.0": 0.754,
+    "p_pass_gap_0.02": 0.457,
+    "p_pass_gap_0.03": 0.237,
+    "p_pass_gap_0.04": 0.091,
+    "p_reject0_gap_0.0": 0.05,
+    "p_reject0_gap_0.02": 0.239,
+    "p_reject0_gap_0.03": 0.465,
+    "p_reject0_gap_0.04": 0.704
+   }
+  }
+ },
+ "schema": "game_scripts_forward_gate/3"
+}
