@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { Badge, PageHead, StateBlock, TabPanel, Tabs } from "../ui";
 import { api } from "../api";
-import { CalTag, Explain, ModelNote, View } from "../components";
+import { CalTag, Explain, ModelNote, View, WinCaveat } from "../components";
 import { plainModel } from "../plain";
 import { longDate, lineText, num, pct, tipTime } from "../format";
 import { TeamTag } from "../components";
@@ -229,11 +229,14 @@ function ReplayNight(props: { nights: SlateListItem[]; date: string }) {
       </section>
       <View state={slate} reload={reload} errorLevel={2}>
         {(s) => (
-          <div class="rp-grid">
-            {s.games.map((g) => (
-              <ReplayGame key={g.game_id} g={g} locked={isLockedNight(props.date)} analyst={analyst} />
-            ))}
-          </div>
+          <>
+            {s.games.length > 0 ? <WinCaveat /> : null}
+            <div class="rp-grid">
+              {s.games.map((g) => (
+                <ReplayGame key={g.game_id} g={g} locked={isLockedNight(props.date)} analyst={analyst} />
+              ))}
+            </div>
+          </>
         )}
       </View>
     </div>

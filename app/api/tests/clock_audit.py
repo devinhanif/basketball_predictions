@@ -1,10 +1,11 @@
 # ruff: noqa: E501
 """Wall-clock audit tool (test-only). With PH_FAKE_NOW=<ISO instant> in the environment, `datetime.now()` / `utcnow()` and `time.time()` read that
 instant (and then run forward in real time) in the app and in the tests, so a test that depends on today's date can be shown to fail at, for
-example, 00:30 Eastern. Load it with `-p clock_audit`; without the variable it does nothing.
+example, 00:30 Eastern. Load it with `-p clock_audit` and `PYTHONPATH=tests` (the plugin is imported before pytest adds any path, so the directory has to be on
+the path already); without the variable it does nothing.
 
-    PH_FAKE_NOW=2026-12-02T05:30:00Z uv run pytest -p clock_audit ...      (00:30 Eastern)
-    PH_FAKE_NOW=2026-12-02T04:30:00Z uv run pytest -p clock_audit ...      (23:30 Eastern, Dec 1)
+    PH_FAKE_NOW=2026-12-02T05:30:00Z PYTHONPATH=tests uv run pytest -p clock_audit ...      (00:30 Eastern)
+    PH_FAKE_NOW=2026-12-02T04:30:00Z PYTHONPATH=tests uv run pytest -p clock_audit ...      (23:30 Eastern, Dec 1)
 """
 
 from __future__ import annotations

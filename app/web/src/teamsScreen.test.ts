@@ -46,8 +46,13 @@ describe("the Teams screen, rendered", () => {
     expect(open(out)).toContain("Our game model's number is not checked against results.");
     expect(out).toMatch(/Sportsbook/i);
   });
-  it("the sentence is drawn once under the bars, not once per game", () => {
-    setPref("lens", "base");
-    expect(html().match(/is not checked against results\./g)).toHaveLength(1);
+  it("the sentence is drawn once, above the list of bars (n-2), in both looks", () => {
+    for (const lens of ["base", "market"] as const) {
+      setPref("lens", lens);
+      const out = open(html());
+      expect(out.match(/is not checked against results\./g), lens).toHaveLength(1);
+      expect(out.indexOf("is not checked against results."), lens).toBeLessThan(out.indexOf('class="games"'));
+      expect(out.indexOf("is not checked against results."), lens).toBeLessThan(out.indexOf("Our model"));
+    }
   });
 });

@@ -60,7 +60,7 @@ describe("the list", () => {
       expect(visible.replace(/&#39;/g, "'"), `showBook ${String(showBook)}`).toContain("Our game model's number is not checked against results.");
       expect(html).toContain("Our model"); // the rest of the legend is kept
     }
-    expect(read("./pages/Teams.tsx")).toContain("<WinLegend showBook={market} />");
+    expect(read("./pages/Teams.tsx")).toContain("<WinLegend showBook={market} caveat={false} />"); // the screen says it itself, once, above the list (n-2)
   });
 });
 

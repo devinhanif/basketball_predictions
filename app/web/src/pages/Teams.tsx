@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { Q } from "../questions";
 import { api } from "../api";
-import { View, WinLegend } from "../components";
+import { View, WinCaveat, WinLegend } from "../components";
 import { longDate } from "../format";
 import { chronological, defaultNight } from "../nights";
 import { useLens } from "../prefs";
@@ -58,12 +58,13 @@ export function TeamsNight(props: { date: string; nights: string[]; onStale: (s:
             </StateBlock>
           ) : (
             <>
+              <WinCaveat />
               <div class="games">
                 {s.games.map((g) => (
                   <GameRow key={g.game_id} g={g} market={market} live={liveOf(g)} chips />
                 ))}
               </div>
-              <WinLegend showBook={market} />
+              <WinLegend showBook={market} caveat={false} />
             </>
           )
         }

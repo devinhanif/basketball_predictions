@@ -303,11 +303,17 @@ export function WinBars(props: { wp: WinProbability; home: Team; away: Team; sho
 /** Said in the open under every win bar, in both looks: the game model's number has not been tested against results. */
 export const WIN_CAVEAT = "Our game model's number is not checked against results.";
 
-export function WinLegend(props: { showBook?: boolean; marketName?: string }) {
+/** The sentence, once per screen, in the open: put it above the list of win bars (the folded legend below keeps its explanation). */
+export function WinCaveat() {
+  return <p class="small muted win-caveat">{WIN_CAVEAT}</p>;
+}
+
+/** `caveat` false where the screen shows the sentence itself, once, above its bars (Teams, Tonight). */
+export function WinLegend(props: { showBook?: boolean; marketName?: string; caveat?: boolean }) {
   if (props.showBook === false) {
     return (
       <>
-        <p class="small muted win-caveat">{WIN_CAVEAT}</p>
+        {props.caveat === false ? null : <WinCaveat />}
         <Explain>
           <p>
             The bar splits 100% between the two teams. <strong>Our model</strong> is our own forecast, made before the game using only what
@@ -319,7 +325,7 @@ export function WinLegend(props: { showBook?: boolean; marketName?: string }) {
   }
   return (
     <>
-      <p class="small muted win-caveat">{WIN_CAVEAT}</p>
+      {props.caveat === false ? null : <WinCaveat />}
       <Explain>
         <p>
           Each bar splits 100% between the two teams. <strong>Our model</strong> is our own forecast, made before the game using only what was

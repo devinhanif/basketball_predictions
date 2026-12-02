@@ -6,7 +6,7 @@ import { Briefing } from "../Briefing";
 import { InfoTap } from "../Chance";
 import { EarlyNote } from "../Early";
 import { madeAtOf, trainedOn } from "../info";
-import { ModelNote, TeamTag, View, WinBar, WinBars } from "../components";
+import { ModelNote, TeamTag, View, WinBar, WinBars, WinCaveat } from "../components";
 import { changePct, longDate, tipTime } from "../format";
 import { headline } from "../headline";
 import { briefingText, moverText } from "../home";
@@ -210,6 +210,7 @@ function Night(props: { date: string; nights: string[]; onStale: (s: boolean) =>
           ))}
         </nav>
       </div>
+      {slate.status === "ready" && slate.data.games.length > 0 ? <WinCaveat /> : null}
       <LiveStrip date={date} games={liveGames} />
       {market ? <VerdictStrip date={date} eng={eng} tp={tp} reloadEng={reloadEng} reloadTp={reloadTp} /> : null}
       {market ? (
