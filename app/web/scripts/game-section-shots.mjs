@@ -43,6 +43,15 @@ for (const id of ids) {
       must((await b.ev(`document.documentElement.scrollWidth - innerWidth`)) <= 0, `${tag}: an open info popover makes the page scroll sideways`);
       const c2 = await b.ev(`(()=>{const s=document.querySelector('.panel.hf'); if(!s) return null; const r=s.getBoundingClientRect(); return {x:0,y:r.top+scrollY,width:innerWidth,height:r.height}})()`);
       if (c2) await shot(`${tag}-popover.png`, c2);
+      const pop = await b.ev(`(()=>{const p=document.querySelector('.hf .pop-panel'); if(!p) return null; const r=p.getBoundingClientRect(); return {w:Math.round(r.width), right:Math.round(r.right), text:p.innerText.slice(0,80)}})()`);
+      must(pop !== null && pop.right <= 375, `${tag}: the info popover is open and inside the screen ${JSON.stringify(pop)}`);
+    }
+    if (t.w === 375 && t.lens === "market") {
+      await b.ev(`document.querySelectorAll('.mk details').forEach((d,i)=>{ if(i<3) d.open=true }); 0`);
+      await sleep(300);
+      must((await b.ev(`document.documentElement.scrollWidth - innerWidth`)) <= 0, `${tag}: open book lists make the page scroll sideways`);
+      const c3 = await b.ev(`(()=>{const h=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==='What the sportsbooks say'); const s=h?.closest('section'); if(!s) return null; const r=s.getBoundingClientRect(); return {x:0,y:r.top+scrollY,width:innerWidth,height:Math.min(r.height,2600)}})()`);
+      if (c3) await shot(`${tag}-books-open.png`, c3);
     }
   }
 }

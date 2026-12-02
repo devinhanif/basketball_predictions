@@ -275,3 +275,18 @@ def test_final_game_of_the_export_has_its_own_rows(export_client: TestClient) ->
     tonight = export_client.get("/api/games/0022400023/factors").json()
     assert tonight["final"] is False and tonight["played"] == []
     assert EXPORT_DAY == tonight["before_date"]
+
+
+@pytest.mark.parametrize("which", ["client", "export_client"])
+def test_the_winner_section_and_the_bar_say_the_same_market_number_on_the_export(
+    which: str, request: pytest.FixtureRequest
+) -> None:
+    """On the export the bar's market_home IS the consensus home chance of the winner section; on the replay it is the fixture's own."""
+    c: TestClient = request.getfixturevalue(which)
+    gid = "0022400023" if which == "export_client" else "0022400001"
+    wp = c.get(f"/api/games/{gid}").json()["win_probability"]
+    h2h = next(
+        s for s in c.get(f"/api/games/{gid}/markets").json()["sections"] if s["market"] == "h2h"
+    )
+    home = next(x for x in h2h["consensus"]["sides"] if x["side"] == "home")["p"]
+    assert abs(home - wp["market_home"]) < (1e-9 if which == "export_client" else 1e-3)

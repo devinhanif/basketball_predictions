@@ -17,6 +17,7 @@ import { OnThisPage, PageHead, SoWhat, Tabs } from "../ui";
 import { count } from "../format";
 import { SourceButton } from "../Provenance";
 import { HowTheyPlay } from "./GameTeams";
+import { GameMarkets } from "./GameMarkets";
 
 function Body({ g }: { g: GameDetail }) {
   const [show, setShow] = useState(false);
@@ -87,7 +88,7 @@ function Body({ g }: { g: GameDetail }) {
           {g.arena ? ` · ${g.arena}` : ""}
         </p>
         <WinBars wp={g.win_probability} home={g.home} away={g.away} showBook={lens === "market"} />
-        <WinLegend showBook={lens === "market"} />
+        <WinLegend showBook={lens === "market"} marketName={g.win_probability.market_name} />
         <Explain label="Where did this forecast come from?">
           <p>
             Forecast stamp: <span class="mono">{g.win_probability.model_stamp ?? "none"}</span>. In plain terms, the model was
@@ -136,6 +137,8 @@ function Body({ g }: { g: GameDetail }) {
         ) : null}
       </section>
       ) : null}
+
+      <GameMarkets gameId={g.game_id} home={g.home} away={g.away} wp={g.win_probability} market={lens === "market"} />
 
       <HowTheyPlay gameId={g.game_id} showPlayed={show && g.final} />
 
