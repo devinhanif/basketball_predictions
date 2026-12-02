@@ -1,0 +1,22 @@
+# Capture heal job (nba.ops.capture_heal; ops/nba_capture_heal.sh; ops/launchd/local.nba.capture-heal.plist).
+# Fills holes in the live market capture AFTER the fact, into the backfill stores only (capture_mode='backfill';
+# never kalshi_prices, live_book_odds or any table a frozen rule reads). docs/reviews/capture_heal_build_2026-12-02.md
+#
+# When it runs: hourly at :10 (launchd), and never inside `quiet_before_tip_min` before any tip or while a game can be
+# live (tip .. tip + `quiet_after_tip_min`): it shares the vendors with the live capture, which always comes first.
+quiet_before_tip_min: 120
+quiet_after_tip_min: 240
+max_wall_s: 480              # stop starting new requests after 8 minutes; the hard alarm is this + 60 s
+kalshi:
+  enabled: true              # public, unauthenticated candles: free, no key
+  start_from: "2026-12-01T00:00:00"   # UTC; holes before this were filled by the 2026-12-02 one-off backfill
+  window_h: 6.0              # pre-tip window per game (the snapshot series' declared use)
+  max_requests_per_run: 240  # per-run request cap
+  rate_per_s: 1.0            # a gentle pace: one request per second
+  use_batch: true            # batch route, 100 tickers per call
+  settle_min: 30             # look only at the series up to now - 30 min
+odds:
+  enabled: false             # Devin's switch: with false the job plans, prices and logs, and spends NOTHING
+  max_credits_per_day: 2000  # with enabled: true, a hard daily cap (events calls included); the server floor of
+                             # configs/odds_backfill.yaml (min_server_remaining) still applies
+  config: configs/odds_backfill.yaml   # stores, raw dir, state, ledger, snapshot specs (shared with the one-off)

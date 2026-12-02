@@ -247,7 +247,39 @@ def assert_backfill_db(path: Path) -> Path:
         raise BackfillRefused(f"refusing to write {p.name}: it belongs to another writer")
     if p.suffix != ".duckdb" or "backfill" not in p.name:
         raise BackfillRefused(f"backfill store must be a *backfill*.duckdb file, not {p.name}")
+    why = _hard_link_problem(p)
+    if why:
+        raise BackfillRefused(f"refusing to write {why}")
     return p
+
+
+#: stores of other writers by path, for the inode check (a hard link defeats a name check)
+FORBIDDEN_DB_PATHS: tuple[Path, ...] = (
+    ROOT / "data" / "markets" / "market_asof.duckdb",
+    ROOT / "data" / "odds" / "odds_history.duckdb",
+    ROOT / "nba.duckdb",
+    ROOT / "data" / "kalshi" / "kalshi.duckdb",
+    ROOT / "data" / "lineups" / "lineups.duckdb",
+)
+
+
+def _hard_link_problem(p: Path, forbidden: Sequence[Path] = FORBIDDEN_DB_PATHS) -> str | None:
+    """Adversary 2026-12-02, minor 1: an existing target with more than one link, or with the
+    (device, inode) of another writer's store, is refused. A missing target is fine."""
+    try:
+        st = p.stat()
+    except OSError:
+        return None
+    if st.st_nlink > 1:
+        return f"{p.name}: it has {st.st_nlink} hard links (a backfill store has exactly one)"
+    for q in forbidden:
+        try:
+            sq = q.stat()
+        except OSError:
+            continue
+        if (sq.st_dev, sq.st_ino) == (st.st_dev, st.st_ino):
+            return f"{p.name}: it is the same file as {q}"
+    return None
 
 
 # ----------------------------------------------------------------------------------------------

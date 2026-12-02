@@ -136,11 +136,45 @@ class BackfillStoreRefused(RuntimeError):
 # store access
 
 
+#: the live stores by path (the repo's data root), for the inode check against hard links
+PROTECTED_STORE_PATHS: tuple[Path, ...] = (
+    Path(DEFAULT_KALSHI_DB),
+    DEFAULT_DATA_DIR / "markets" / "market_asof.duckdb",
+    DEFAULT_DATA_DIR / "lineups" / "lineups.duckdb",
+    DEFAULT_DATA_DIR / "odds" / "odds_history.duckdb",
+    DEFAULT_DATA_DIR.parent / "nba.duckdb",
+)
+
+
+def _file_id(p: Path) -> tuple[int, int] | None:
+    try:
+        st = p.stat()
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino)
+
+
+def refuse_hard_links(p: Path, protected: Iterable[Path] = PROTECTED_STORE_PATHS) -> str | None:
+    """Why an existing target must be refused as a hard link, or None. A name check cannot see a
+    hard link (adversary 2026-12-02, minor 1): refuse a file with more than one link, and any file
+    whose (device, inode) is that of a protected store."""
+    fid = _file_id(p)
+    if fid is None:
+        return None  # does not exist yet: a new file cannot be a link to anything
+    if p.stat().st_nlink > 1:
+        return f"{p} has {p.stat().st_nlink} hard links (a backfill store has exactly one)"
+    for q in protected:
+        if _file_id(q) == fid:
+            return f"{p} is the same file as the live store {q}"
+    return None
+
+
 def assert_backfill_target(path: str | Path) -> Path | None:
     """Return the resolved writable target, or raise :class:`BackfillStoreRefused`.
 
     ``:memory:`` is allowed (tests). A file must not resolve (symlinks followed) to a protected
-    store or to the live Kalshi DB, and its name must contain ``backfill``."""
+    store or to the live Kalshi DB, its name must contain ``backfill``, and an existing file must
+    not be a hard link (link count above 1, or the inode of a protected store)."""
     if str(path) == ":memory:":
         return None
     p = Path(path).expanduser().resolve()
@@ -150,6 +184,9 @@ def assert_backfill_target(path: str | Path) -> Path | None:
         raise BackfillStoreRefused(
             f"refusing to write {p}: a backfill store's file name must contain 'backfill'"
         )
+    why = refuse_hard_links(p)
+    if why:
+        raise BackfillStoreRefused(f"refusing to write {why}")
     return p
 
 
@@ -529,7 +566,8 @@ class FetchReport:
     done: int = 0
     cached: int = 0
     failed: int = 0
-    stopped: str | None = None  # 'rate_limited' | 'unauthorized' | 'cap' | None
+    #: 'rate_limited' | 'unauthorized' | 'cap' | 'consecutive_failures' | 'time_limit' | None
+    stopped: str | None = None
     statuses: dict[str, int] = field(default_factory=dict)
 
 
@@ -589,23 +627,37 @@ def fetch(
     backoff_base_s: float = 2.0,
     backoff_cap_s: float = 60.0,
     max_requests: int | None = None,
+    max_consecutive_failures: int = 3,
+    deadline: float | None = None,
+    monotonic: Callable[[], float] = time.monotonic,
+    skip: Callable[[Request], bool] | None = None,
 ) -> FetchReport:
     """Execute ``p``: cached raw files are re-read with zero calls; new responses are written once.
 
     Exponential backoff on HTTP 429, 5xx and transport errors (Kalshi sends no Retry-After). A
     request still rate-limited after ``max_attempts`` stops the run (resume later); a 401/403 stops
-    it too (the batch route wanting a key means: switch to the single route, never add a key)."""
+    it too (the batch route wanting a key means: switch to the single route, never add a key).
+    ``max_consecutive_failures`` failed requests in a row that are neither a rate limit nor an
+    auth refusal (404s, 400s) stop the run as ``consecutive_failures``. ``deadline`` (a
+    ``monotonic`` value) stops it as ``time_limit`` before the next request; everything done so far
+    is on disk and the next run resumes. ``skip`` drops requests the caller has given up on."""
     state_path = state_path or (raw_root / STATE_FILE_NAME)
     get = getter or default_getter(p.rate_per_s)
     rep = FetchReport()
     limit = p.max_requests if max_requests is None else max_requests
+    consecutive = 0
     for req in p.requests:
         path = raw_path_for(req, raw_root)
         if path.exists():
             rep.cached += 1
             continue
+        if skip is not None and skip(req):
+            continue
         if rep.calls >= limit:
             rep.stopped = "cap"
+            break
+        if deadline is not None and monotonic() >= deadline:
+            rep.stopped = "time_limit"
             break
         outcome: dict[str, Any] = {"request_id": req.request_id, "path": req.path}
         for attempt in range(max_attempts):
@@ -645,11 +697,17 @@ def fetch(
         if outcome.get("outcome") != "done":
             outcome["outcome"] = "failed"
             rep.failed += 1
+            consecutive += 1
+        else:
+            consecutive = 0
         key = str(outcome.get("status"))
         rep.statuses[key] = rep.statuses.get(key, 0) + 1
         outcome["at"] = clock().isoformat()
         _append_state(state_path, outcome)
         if rep.stopped:
+            break
+        if consecutive >= max_consecutive_failures:
+            rep.stopped = "consecutive_failures"
             break
     return rep
 
@@ -745,28 +803,92 @@ def load(
 ) -> LoadReport:
     """Parse every raw file under ``raw_root`` into ``kalshi_backfill_prices`` (idempotent: a file's
     rows replace that request's earlier rows; key (ticker, vendor_ts, period_s))."""
+    return load_files(_raw_files(raw_root), db)
+
+
+#: rows per bulk insert (about 50 MB of Python tuples at the real store's row width)
+LOAD_BATCH_ROWS = 200_000
+
+_ARROW_TYPES: dict[str, str] = {
+    "ticker": "string",
+    "vendor_ts": "ts",
+    "fetched_at": "ts",
+    "capture_mode": "string",
+    "period_s": "int32",
+    "tier": "string",
+    "raw_path": "string",
+    "request_id": "string",
+}
+
+
+def _arrow_batch(rows: Sequence[tuple[Any, ...]]) -> Any:
+    """Column-wise Arrow table of ``rows`` (the table's column order)."""
+    import pyarrow as pa
+
+    def typ(c: str) -> Any:
+        t = _ARROW_TYPES.get(c, "float64")
+        return pa.timestamp("us") if t == "ts" else getattr(pa, t)()
+
+    cols = list(zip(*rows, strict=True)) if rows else [() for _ in _COLS]
+    return pa.table({c: pa.array(list(v), type=typ(c)) for c, v in zip(_COLS, cols, strict=True)})
+
+
+def _flush(con: duckdb.DuckDBPyConnection, rows: list[tuple[Any, ...]], req_ids: list[str]) -> None:
+    """Replace the batch's requests in one statement each: delete their earlier rows, then insert
+    the batch with the last file winning a key that two files share (the same result, row for row,
+    as the file-by-file ``INSERT OR REPLACE`` it replaces: a split window's boundary minute)."""
+    if req_ids:
+        con.execute(f"DELETE FROM {TABLE} WHERE list_contains(?, request_id)", [req_ids])
+    if not rows:
+        return
+    last: dict[tuple[Any, Any, Any], tuple[Any, ...]] = {}
+    for r in rows:
+        last[(r[0], r[1], r[4])] = r  # (ticker, vendor_ts, period_s): later files overwrite
+    con.register("_backfill_batch", _arrow_batch(list(last.values())))
+    try:
+        con.execute(
+            f"INSERT OR REPLACE INTO {TABLE} ({','.join(_COLS)}) "
+            f"SELECT {','.join(_COLS)} FROM _backfill_batch"
+        )
+    finally:
+        con.unregister("_backfill_batch")
+
+
+def load_files(
+    files: Iterable[Path],
+    db: str | Path | duckdb.DuckDBPyConnection = DEFAULT_BACKFILL_DB,
+    *,
+    batch_rows: int = LOAD_BATCH_ROWS,
+) -> LoadReport:
+    """:func:`load` for an explicit list of raw files (the heal job loads only what it fetched).
+    Bulk: rows go in as Arrow batches of about ``batch_rows`` (the file-by-file ``executemany``
+    took over an hour for the 2.6 million real rows)."""
     own = not isinstance(db, duckdb.DuckDBPyConnection)
     con = open_backfill_store(db) if own else db  # type: ignore[arg-type]
     assert isinstance(con, duckdb.DuckDBPyConnection)
     con.execute(SCHEMA_SQL)
     rep = LoadReport()
-    placeholders = ",".join("?" for _ in _COLS)
+    pending: list[tuple[Any, ...]] = []
+    req_ids: list[str] = []
     try:
-        for f in _raw_files(raw_root):
+        con.execute("BEGIN TRANSACTION")
+        for f in files:
             with gzip.open(f, "rt") as fh:
                 raw = json.load(fh)
             rows, refused = parse_raw(raw, str(f))
             rep.files += 1
             rep.refused_not_yet_closed += refused
-            con.execute(
-                f"DELETE FROM {TABLE} WHERE request_id = ?", [str(raw["request"]["request_id"])]
-            )
-            if rows:
-                con.executemany(
-                    f"INSERT OR REPLACE INTO {TABLE} ({','.join(_COLS)}) VALUES ({placeholders})",
-                    rows,
-                )
             rep.rows += len(rows)
+            req_ids.append(str(raw["request"]["request_id"]))
+            pending.extend(rows)
+            if len(pending) >= batch_rows:
+                _flush(con, pending, req_ids)
+                pending, req_ids = [], []
+        _flush(con, pending, req_ids)
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
     finally:
         if own:
             con.close()
@@ -794,6 +916,15 @@ def reparse(
 # display helper (read-only; not wired to the app or the export)
 
 
+def sql_path_literal(path: str | Path) -> str:
+    """A path as a single-quoted SQL string literal (``ATTACH`` takes no bound parameter): every
+    ``'`` doubled, and a NUL byte refused (adversary 2026-12-02, minor 5)."""
+    s = str(Path(path))
+    if "\x00" in s:
+        raise ValueError("path contains a NUL byte")
+    return "'" + s.replace("'", "''") + "'"
+
+
 def prices_with_backfill(
     live_db: str | Path,
     backfill_db: str | Path,
@@ -810,8 +941,8 @@ def prices_with_backfill(
     tick = sorted(set(tickers))
     con = duckdb.connect(":memory:")
     try:
-        con.execute(f"ATTACH '{Path(live_db)}' AS live (READ_ONLY)")
-        con.execute(f"ATTACH '{Path(backfill_db)}' AS bf (READ_ONLY)")
+        con.execute(f"ATTACH {sql_path_literal(live_db)} AS live (READ_ONLY)")
+        con.execute(f"ATTACH {sql_path_literal(backfill_db)} AS bf (READ_ONLY)")
         rows = con.execute(
             f"""
             SELECT ticker, ts AS price_ts, 'live' AS capture_mode, ts AS known_at,

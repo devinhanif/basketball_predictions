@@ -194,6 +194,10 @@ Backfilled rows are display ("filled in later from the vendor's archive"), marke
 pre-registered rules that declare them. They are never "captured live before tip": LINE_CAL_LIVE, the forward
 scorecard, CAL_FORWARD, GAME_SCRIPTS_FORWARD, INGAME_LINE_CAL_FWD, JARVIS, EV and paper trades never read
 `book_odds_backfill`. No model prediction is read or joined anywhere in this tool.
+Readers (adversary 2026-12-02, minors 6 and 7): any later use takes `requested_at` or `snapshot_ts` as known-at, never
+the book's `last_update` (20,458 t60 rows carry a `last_update` up to 21 s after `snapshot_ts`); rows from novig and
+prophetx with absurd prices (|American| > 5,000) or no implied chance (`implied_prob IS NULL`) must be filtered out
+by the reader.
 
 ## 8. Not verified
 

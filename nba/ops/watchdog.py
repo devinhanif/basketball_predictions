@@ -157,6 +157,20 @@ JOBS: tuple[JobSpec, ...] = (
         optional=True,
     ),
     JobSpec(
+        # the capture heal job (nba.ops.capture_heal, ops/launchd/local.nba.capture-heal.plist):
+        # hourly at :10. Judged as an interval job with a two-hour grace (a slot skipped for the
+        # daily lock or heavy.lock writes no start; two skipped hours are normal on a fit day).
+        # The 6th consecutive skip alerts. Optional: silent until installed. Its open gaps are
+        # evaluate_heal_gaps.
+        "capture-heal",
+        "local.nba.capture-heal",
+        "interval",
+        timedelta(hours=2),
+        timedelta(hours=1),
+        max_skips=6,
+        optional=True,
+    ),
+    JobSpec(
         "kalshi-snapshot",
         "local.nba.kalshi-snapshot",
         "interval",
@@ -814,6 +828,195 @@ def evaluate_game_day(
     return alerts
 
 
+# ------------------------------------------------------------------------------------------------
+# capture-gap alerts (2026-12-02, docs/reviews/capture_heal_build_2026-12-02.md): each fires at
+# most once per ET day per condition (key ``gameday:<ET date>:<condition>``; see ``dedupe``).
+
+#: power alert: on battery (or low) from this long before a tip until the game may still be live
+POWER_TIP_WINDOW = timedelta(hours=6)
+POWER_LIVE_AFTER = timedelta(hours=4)
+LOW_BATTERY_PCT = 30
+
+
+@dataclass(frozen=True)
+class PowerState:
+    on_battery: bool
+    percent: int | None
+    battery_sleep_min: int | None  # pmset "Battery Power" sleep setting; 0 = never
+
+
+def parse_pmset_batt(text: str) -> tuple[bool, int | None]:
+    """``pmset -g batt``: ("Now drawing from 'Battery Power'", "... 85%; discharging ...")."""
+    m = re.search(r"(\d{1,3})%", text)
+    return "Battery Power" in text, (int(m.group(1)) if m else None)
+
+
+def parse_pmset_battery_sleep(text: str) -> int | None:
+    """``pmset -g custom``: the ``sleep`` value of the "Battery Power:" block, or None."""
+    block = False
+    for line in text.splitlines():
+        if line.strip().endswith(":"):
+            block = line.strip().startswith("Battery Power")
+            continue
+        parts = line.split()
+        if block and len(parts) == 2 and parts[0] == "sleep" and parts[1].isdigit():
+            return int(parts[1])
+    return None
+
+
+def power_state() -> PowerState:
+    """Reads ``pmset -g batt`` (source and charge, the same command as ``on_battery``) and
+    ``pmset -g custom`` (the battery sleep setting). Read only."""
+    batt = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=10)
+    custom = subprocess.run(["pmset", "-g", "custom"], capture_output=True, text=True, timeout=10)
+    on_batt, pct = parse_pmset_batt(batt.stdout)
+    return PowerState(on_batt, pct, parse_pmset_battery_sleep(custom.stdout))
+
+
+def tips_around(data_dir: Path, now: datetime) -> list[datetime]:
+    """Tips of the ET game days of yesterday and today (a late game runs past midnight)."""
+    today = now.astimezone(ET).date()
+    out: list[datetime] = []
+    for d in (today - timedelta(days=1), today):
+        with contextlib.suppress(FileNotFoundError):
+            out += list(todays_tips(data_dir, d).values())
+    return out
+
+
+def evaluate_power(
+    now: datetime,
+    ops_dir: Path,
+    *,
+    power_fn: Callable[[], PowerState] | None = None,
+    tips_fn: Callable[[Path, datetime], list[datetime]] | None = None,
+    data_dir: Path | None = None,
+) -> list[Alert]:
+    """On battery, or on battery under ``LOW_BATTERY_PCT``, within six hours before a tip or while
+    a game may be live (tip .. tip + 4 h): the 11-25..11-30 hole (battery sleep = 1 minute, charge
+    down to 1%). One line per ET day per condition."""
+    data = data_dir if data_dir is not None else ops_dir.parent
+    tips = (tips_fn or tips_around)(data, now)
+    near = [t for t in tips if t - POWER_TIP_WINDOW <= now <= t + POWER_LIVE_AFTER]
+    if not near:
+        return []
+    ps = (power_fn or power_state)()
+    if not ps.on_battery:
+        return []
+    day = f"{now.astimezone(ET):%Y-%m-%d}"
+    nxt = min(near)
+    when = (
+        f"next tip in {int((nxt - now).total_seconds() // 60)} min"
+        if nxt > now
+        else f"a game that tipped at {nxt.astimezone(ET):%H:%M} ET may be live"
+    )
+    pct = f"{ps.percent}%" if ps.percent is not None else "unknown charge"
+    sleep_note = (
+        f" Battery sleep is {ps.battery_sleep_min} min: Devin can run `sudo pmset -b sleep 0`."
+        if ps.battery_sleep_min
+        else ""
+    )
+    alerts = [
+        Alert(
+            f"{GAMEDAY_PREFIX}{day}:power-battery",
+            f"ACTION NEEDED: the Mac is on battery ({pct}) and {when}; plug in AC power or "
+            f"captures stop when it sleeps.{sleep_note}",
+        )
+    ]
+    if ps.percent is not None and ps.percent < LOW_BATTERY_PCT:
+        alerts.append(
+            Alert(
+                f"{GAMEDAY_PREFIX}{day}:power-low",
+                f"ACTION NEEDED: battery at {ps.percent}% (< {LOW_BATTERY_PCT}%) and {when}; "
+                "plug in now (the 11-29 capture died at 1%).",
+            )
+        )
+    return alerts
+
+
+#: the day's logs of the jobs that call the-odds-api.com (live capture ticks, pulls, the heal job)
+ODDS_LOG_PREFIXES = ("lineups_", "pulls_", "capture_heal_")
+_ODDS_AUTH = re.compile(r"DEACTIVATED_KEY|AuthError: HTTP 401")
+
+
+def first_odds_auth_failure(ops_dir: Path, day: date) -> tuple[str, str] | None:
+    """``(log file name, time stamp or '')`` of the first ``DEACTIVATED_KEY`` / ``AuthError: HTTP
+    401`` line in ``day``'s odds capture logs (file date = the Mac's local date), else None. Only
+    the file and the line's leading time stamp are returned, never the line itself."""
+    for prefix in ODDS_LOG_PREFIXES:
+        path = ops_dir / f"{prefix}{day:%Y%m%d}.log"
+        try:
+            fh = path.open("rb")
+        except OSError:
+            continue
+        with fh:
+            last_ts = ""
+            for raw in fh:
+                line = raw.decode("utf-8", "replace")
+                m = re.match(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]", line)
+                if m:
+                    last_ts = m.group(1)
+                if _ODDS_AUTH.search(line):
+                    return path.name, last_ts
+    return None
+
+
+def evaluate_odds_auth(now: datetime, ops_dir: Path) -> list[Alert]:
+    """The first vendor key refusal of the day (dead key 11-14..11-16, and nothing said so)."""
+    local_day = now.astimezone().date()
+    hit = first_odds_auth_failure(ops_dir, local_day)
+    if hit is None:
+        return []
+    name, ts = hit
+    return [
+        Alert(
+            f"{GAMEDAY_PREFIX}{now.astimezone(ET):%Y-%m-%d}:odds-auth",
+            f"ACTION NEEDED: the-odds-api.com refused the key (DEACTIVATED_KEY or HTTP 401) in "
+            f"data/ops/{name}{' at ' + ts if ts else ''}; the sportsbook capture is dark until the "
+            "account is fixed (card or plan: Devin's call).",
+        )
+    ]
+
+
+HEAL_JOB = "capture-heal"
+HEAL_STATUS = f"{HEAL_JOB}.status.json"
+HEAL_OPEN_AFTER = timedelta(hours=24)
+
+
+def evaluate_heal_gaps(now: datetime, ops_dir: Path) -> list[Alert]:
+    """A capture gap older than 24 h that the heal job has not closed, from its status file
+    (``heartbeat/capture-heal.status.json``). Kalshi: a hole whose end is over 24 h ago with
+    requests still pending. Sportsbooks: only while odds healing is switched on (off, the open list
+    is Devin's known choice, not a failure). Silent when the job has never run."""
+    st = read_heartbeat(ops_dir / "heartbeat", HEAL_STATUS.removesuffix(".json"))
+    if not st:
+        return []
+    cut = now.astimezone(UTC).replace(tzinfo=None) - HEAL_OPEN_AFTER
+    old: list[str] = []
+    streams = st.get("streams")
+    for s in streams if isinstance(streams, list) else []:
+        if not isinstance(s, dict):
+            continue
+        if s.get("stream") == "odds" and not s.get("enabled"):
+            continue
+        for item in s.get("open") or []:
+            ref = _parse_ts(item.get("end") or item.get("tip"))
+            if ref is None:
+                continue
+            if ref.tzinfo is not None:
+                ref = ref.astimezone(UTC).replace(tzinfo=None)
+            if ref < cut:
+                old.append(f"{s.get('stream')} {item.get('gap_id') or item.get('key')}")
+    if not old:
+        return []
+    return [
+        Alert(
+            f"{GAMEDAY_PREFIX}{now.astimezone(ET):%Y-%m-%d}:heal-open",
+            f"capture heal: {len(old)} gap(s) older than 24 h still open ({', '.join(old[:3])}"
+            f"{', ...' if len(old) > 3 else ''}); see data/ops/heartbeat/{HEAL_STATUS}",
+        )
+    ]
+
+
 def pulls_problems_default(ops_dir: Path, now: datetime, tips: dict[str, datetime]) -> list[str]:
     from nba.odds.live_close import load_live_config
     from nba.pulls.config import load_pulls_config
@@ -975,6 +1178,22 @@ def check(
         current.append(
             Alert(f"{PROP_HISTORY_JOB}:probe-crash", f"prop history check crashed: {e!r}")
         )
+    for name, fn in (
+        ("power", evaluate_power if gameday is None else None),
+        ("odds-auth", evaluate_odds_auth),
+        ("heal-open", evaluate_heal_gaps),
+    ):
+        if fn is None:  # an injected game-day probe (tests, the drill): no real pmset either
+            continue
+        try:
+            current += fn(now, ops_dir)
+        except Exception as e:  # one check must never take the rest down
+            current.append(
+                Alert(
+                    f"{GAMEDAY_PREFIX}{now.astimezone(ET):%Y-%m-%d}:probe-{name}",
+                    f"{name} check crashed: {type(e).__name__}: {e}",
+                )
+            )
     try:
         current += (gameday or evaluate_game_day)(now, ops_dir)
     except Exception as e:  # the probe must never take the rest of the check down

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -473,3 +474,106 @@ def test_every_writable_connect_goes_through_the_guard() -> None:
     for s in _strings(tree):
         if "ATTACH" in s.upper():
             assert "READ_ONLY" in s.upper(), s
+
+
+# ------------------------------------------------------------------- review minors (2026-12-02)
+
+
+def test_hard_link_to_a_live_store_is_refused(tmp_path: Path) -> None:
+    """Minor 1: a backfill-looking name that is a HARD link to a live store (the name check alone
+    accepted it). Refused by the link count and, separately, by the inode of a protected path."""
+    live = tmp_path / "kalshi.duckdb"
+    live.write_bytes(b"live store")
+    evil = tmp_path / "evil_backfill.duckdb"
+    os.link(live, evil)
+    with pytest.raises(bf.BackfillStoreRefused, match="hard links"):
+        bf.open_backfill_store(evil)
+    assert live.read_bytes() == b"live store"
+    # the inode rule on its own (link count 1 is not the only test): same file as a protected path
+    lone = tmp_path / "lone_backfill.duckdb"
+    lone.write_bytes(b"x")
+    assert bf.refuse_hard_links(lone, (lone,)) is not None
+    assert bf.refuse_hard_links(lone, (live,)) is None
+    assert bf.refuse_hard_links(tmp_path / "new_backfill.duckdb") is None  # missing: fine
+
+
+def test_three_consecutive_404s_stop_the_fetch(tmp_path: Path) -> None:
+    """Minor 4: failures that are neither a rate limit nor auth stop after three in a row."""
+    p = bf.plan(_report(), use_batch=False)  # 65 single requests
+    g = FakeGetter(script=[404] * 10)
+    rep = _fetch(p, tmp_path, g)
+    assert rep.stopped == "consecutive_failures" and rep.failed == 3 and rep.calls == 3
+    # a success between failures resets the count
+    g2 = FakeGetter(script=[404, 404, 200, 404, 404, 200])
+    rep2 = _fetch(bf.plan(_report(), use_batch=False, max_requests=6), tmp_path / "b", g2)
+    assert rep2.stopped is None and rep2.failed == 4 and rep2.done == 2
+
+
+def test_fetch_time_limit_leaves_a_resumable_plan(tmp_path: Path) -> None:
+    p = bf.plan(_report())
+    ticks = iter([0.0, 0.0, 100.0, 100.0])
+    rep = bf.fetch(p, getter=FakeGetter(), raw_root=tmp_path, sleep=lambda s: None,
+                   clock=lambda: FETCHED, deadline=50.0, monotonic=lambda: next(ticks))  # fmt: skip
+    assert rep.stopped == "time_limit" and rep.done == 2
+    rep2 = _fetch(p, tmp_path, FakeGetter())
+    assert (rep2.cached, rep2.done) == (2, 2)
+
+
+def _many_raw(tmp_path: Path) -> Path:
+    """Single-route raw files whose windows overlap at one boundary minute (a split window)."""
+    raw = tmp_path / "raw"
+    p = bf.plan(_report(), use_batch=False, max_requests=7)
+    _fetch(p, raw, FakeGetter())
+    return raw
+
+
+def test_bulk_load_equals_row_by_row_and_reparse(tmp_path: Path) -> None:
+    """Minor 3: the bulk loader gives the same table as the old file-by-file executemany, for every
+    batch size (1 row = a flush per file), and reparse equals load."""
+    raw = _many_raw(tmp_path)
+    q = f"SELECT * FROM {bf.TABLE} ORDER BY ticker, vendor_ts, period_s"
+    ref = bf.open_backfill_store(":memory:")
+    ph = ",".join("?" for _ in bf._COLS)
+    for f in bf._raw_files(raw):
+        import gzip
+
+        with gzip.open(f, "rt") as fh:
+            blob = json.load(fh)
+        rows, _ = bf.parse_raw(blob, str(f))
+        ref.execute(f"DELETE FROM {bf.TABLE} WHERE request_id = ?", [blob["request"]["request_id"]])
+        ref.executemany(f"INSERT OR REPLACE INTO {bf.TABLE} ({','.join(bf._COLS)}) VALUES ({ph})",
+                        rows)  # fmt: skip
+    want = ref.execute(q).fetchall()
+    assert want
+    for size in (1, 3, 10**6):
+        con = bf.open_backfill_store(":memory:")
+        bf.load_files(bf._raw_files(raw), con, batch_rows=size)
+        bf.load_files(bf._raw_files(raw), con, batch_rows=size)  # twice: idempotent
+        assert con.execute(q).fetchall() == want
+    db = tmp_path / "a_backfill.duckdb"
+    bf.load(raw, db)
+    other = tmp_path / "b_backfill.duckdb"
+    bf.reparse(raw, other)
+    a = duckdb.connect(str(db), read_only=True)
+    b = duckdb.connect(str(other), read_only=True)
+    try:
+        assert a.execute(q).fetchall() == b.execute(q).fetchall() == want
+    finally:
+        a.close()
+        b.close()
+
+
+def test_prices_with_backfill_takes_a_path_with_a_quote(tmp_path: Path) -> None:
+    """Minor 5: ATTACH is built from a quoted literal with ' doubled, so a quote in a path works."""
+    d = tmp_path / "devin's copy"
+    d.mkdir()
+    live = d / "live_copy.duckdb"
+    _live_store(live).close()
+    _raw, db0 = _loaded(tmp_path)
+    db = d / "it's_backfill.duckdb"
+    db.write_bytes(db0.read_bytes())
+    rows = bf.prices_with_backfill(live, db, ["KXNBAGAME-26NOV29MEMWAS-MEM"])
+    assert {r["capture_mode"] for r in rows} == {"backfill"}
+    assert bf.sql_path_literal("/a/it's") == "'/a/it''s'"
+    with pytest.raises(ValueError):
+        bf.sql_path_literal("/a/\x00b")

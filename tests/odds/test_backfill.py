@@ -7,6 +7,7 @@ network, no live store, no key beyond a unit-test string.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
@@ -273,3 +274,55 @@ def test_verify_reports_recovery_and_staleness(cfg: bf.BackfillConfig) -> None:
     assert "recovered close (any core row): 1/1 target games" in out
     assert "staleness t60" in out
     assert "capture_mode/fetched_at: 0" in out
+
+
+# ---------------------------------------------------------------------------------------------
+# Review minors (adversary 2026-12-02)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_hard_link_to_another_writers_store_is_refused(tmp_path: Path) -> None:
+    """Minor 1: a *backfill*.duckdb name that is a hard link to market_asof.duckdb."""
+    live = tmp_path / "market_asof.duckdb"
+    live.write_bytes(b"live")
+    link = tmp_path / "odds_backfill.duckdb"
+    os.link(live, link)
+    with pytest.raises(bf.BackfillRefused, match="hard links"):
+        bf.assert_backfill_db(link)
+    with pytest.raises(bf.BackfillRefused):
+        bf.BackfillStore(link)
+    lone = tmp_path / "x_backfill.duckdb"
+    lone.write_bytes(b"x")
+    assert bf._hard_link_problem(lone, (lone,)) is not None  # the inode rule on its own
+    assert bf._hard_link_problem(lone, (live,)) is None
+    assert live.read_bytes() == b"live"
+
+
+def test_history_config_passes_the_floor_and_cap_through(cfg: bf.BackfillConfig) -> None:
+    """Minor 2 (mutants O4, O5): the shared client gets THIS backfill's cap and server floor."""
+    c = replace(cfg, max_credits=1_234, min_server_remaining=4_567_890)
+    h = c.history_config(base_history())
+    assert (h.max_credits, h.min_server_remaining) == (1_234, 4_567_890)
+    assert h.ledger_path == c.ledger_path and h.raw_dir == c.raw_dir
+
+
+def test_server_floor_hit_mid_run_aborts(cfg: bf.BackfillConfig) -> None:
+    """Minor 2: the plan passes the up-front check, then the server's remaining credits reach the
+    floor after the first call; the client refuses the next call and the run reports aborted."""
+    fake = FakeHttp(regions=1)
+    fake.remaining = 4_999_000
+    c = replace(cfg, min_server_remaining=4_998_950)  # events (1) fits; odds (70) would not
+    rep = bf.run_backfill(c, [target()], client=client(c, fake), base_history=base_history())
+    assert rep.aborted and "CreditBudgetExceeded" in rep.aborted
+    assert [x["url"].rsplit("/", 1)[-1] for x in fake.calls] == ["events"]
+    assert rep.done == 0
+
+
+def test_credit_cap_hit_mid_run_aborts(cfg: bf.BackfillConfig) -> None:
+    """Minor 2: the vendor bills more than the plan priced (three regions' worth), so the own cap
+    is reached mid-run; the next call is refused and the run reports aborted."""
+    fake = FakeHttp(regions=3)
+    c = replace(cfg, max_credits=150)  # plan 101 passes; actual 1 + 210 leaves no room for close
+    rep = bf.run_backfill(c, [target()], client=client(c, fake), base_history=base_history())
+    assert rep.aborted and "CreditBudgetExceeded" in rep.aborted
+    assert rep.done == 1 and len(fake.calls) == 2

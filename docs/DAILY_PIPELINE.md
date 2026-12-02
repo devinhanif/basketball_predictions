@@ -1251,3 +1251,45 @@ only: no alert, EV, JARVIS or paper-trade path reads it, it carries no model num
   `data/derived/kalshi_prop_history/`, `data/ops/heartbeat/kalshi-prop-history.json` and `.skip.json`,
   `data/ops/kalshi_prop_history_*.log`, `data/ops/launchd_kalshi-prop-history.out` and `.err`. Delete the heartbeat file too, or the
   watchdog keeps reporting the job stale (it is silent only with no heartbeat and the label not loaded). Code: `git revert` the merge.
+
+## Capture heal job (2026-12-02, prepared; NOT installed)
+
+Fills holes in the live market capture after the fact, into the backfill stores only (standing rule, DECISIONS 2026-12-02:
+`capture_mode='backfill'`, never `kalshi_prices`, `live_book_odds` or a table a frozen rule reads). Build note and review trail:
+`docs/reviews/capture_heal_build_2026-12-02.md`; the survey behind it: `docs/reviews/capture_gaps_backfill_survey_2026-12-02.md`.
+
+* **What runs**: `ops/nba_capture_heal.sh` (launchd `local.nba.capture-heal`, hourly at :10, no RunAtLoad, through `uv run sh`)
+  runs `nice -n 20 uv run --no-sync python -m nba.ops.capture_heal run`. Config `configs/capture_heal.yaml`.
+* **Quiet window**: inside 2 h before any tip, or from tip to tip + 4 h (a game may be live), the run stops at once: no store opened,
+  no vendor call. An unreadable schedule also stops it (never guessed clear). Tips: the watchdog's schedule reader (cache plus live
+  tips parquet), ET days yesterday, today, tomorrow.
+* **Kalshi** (on; free, public, no key): from the high-water mark in `data/ops/capture_heal_state.json` (first run: `start_from`,
+  2026-12-01, the one-off covered earlier holes), one short read-only look at `kalshi.duckdb`, holes > 30 min in the `source='live'`
+  series, 1-minute candles for the pre-tip windows (T-6 h..tip), at most 240 calls per run at 1 per second, into
+  `data/kalshi/kalshi_backfill.duckdb` (bulk Arrow load). Raw write-once under `data/raw/kalshi_backfill_<date>/`; a rerun of a healed
+  hole makes zero calls. A request the vendor answers 400/404/410/422 is recorded once (`kalshi_gave_up`) and never retried; three
+  failures in a row stop the run; 429 backs off then stops; 401/403 stops (switch `kalshi.use_batch: false`, never add a key).
+* **Sportsbooks** (OFF by default; money is Devin's): tipped season-2026 games with no live Pinnacle T-60 props or pre-tip close are
+  planned with `nba.odds.backfill` (stores read-only) and priced. With `odds.enabled: false` the plan and its cost go to the status
+  and the log, no client is built, no key is read, nothing is spent, and the script does not pass `--env-file`. With `true`: whole
+  games in tip order while they fit `odds.max_credits_per_day` (2,000; own daily tally), the shared client's cap set to exactly that,
+  the server floor of `configs/odds_backfill.yaml` (100,000) kept; rows into `data/odds/odds_backfill.duckdb`.
+* **Limits**: own lock `data/ops/capture_heal_lock` (pid + start time; never stolen from a live owner, never kills anything); skips
+  while `data/ops/lock` or `heavy.lock` is held; no new request after 8 minutes (`max_wall_s`), a SIGALRM at 9 minutes; Nice 20,
+  `ProcessType Background`, `LowPriorityIO`. Every finished request is on disk, so a stop leaves resumable state.
+* **Files**: heartbeat `data/ops/heartbeat/capture-heal.json` (start, end, rc, one-line summary), status
+  `data/ops/heartbeat/capture-heal.status.json` (per stream: healed, open with the reason, unhealable), skip record, state, log
+  `data/ops/capture_heal_<YYYYMMDD>.log`, `data/ops/launchd_capture-heal.{out,err}`, lines in `data/ops/ALERTS.md`.
+* **Watchdog**: `JobSpec("capture-heal", interval 1 h, grace 2 h, max_skips 6, optional)`; `evaluate_heal_gaps` alerts once a day
+  when a hole older than 24 h is still open (sportsbook holes only while odds healing is on). Two more capture alerts from the same
+  change: `evaluate_power` (on battery, or under 30%, within 6 h before a tip or while a game may be live; reads `pmset -g batt` and
+  the battery `sleep` of `pmset -g custom`) and `evaluate_odds_auth` (the first `DEACTIVATED_KEY` / `AuthError: HTTP 401` line in the
+  day's `lineups_`, `pulls_` or `capture_heal_` log). Each is one ALERTS.md line per ET day per condition.
+* **Replay oracle**: the branch touches `ops/`, launchd, `nba/ops/watchdog.py` and `nba/kalshi/__main__.py` (imported by
+  `nba/daily/replay_season.py`), so the merge waits for an unchanged oracle and Devin's go.
+* **Install** (Devin, after the merge): `cp ops/launchd/local.nba.capture-heal.plist ~/Library/LaunchAgents/ && launchctl bootstrap
+  gui/$(id -u) ~/Library/LaunchAgents/local.nba.capture-heal.plist`. Check after the next :10 outside a game window:
+  `cat data/ops/heartbeat/capture-heal.json data/ops/heartbeat/capture-heal.status.json`.
+* **Rollback**: `launchctl bootout gui/$(id -u)/local.nba.capture-heal && rm ~/Library/LaunchAgents/local.nba.capture-heal.plist`,
+  then delete `data/ops/heartbeat/capture-heal.json` and `.status.json` (or the watchdog keeps judging it). The backfill stores can
+  stay; nothing live reads them.
