@@ -28,6 +28,8 @@ import { scriptPrior } from "../combo/engine";
 import { playerCard, type BookLines, type CardProp, type Side, type Skipped } from "../combo/playerCard";
 import { bandsFromQ, rawDotplot } from "../combo/dots";
 import { SeasonTab } from "../combo/SeasonDots";
+import { PropRun } from "../PropRunBlock";
+import type { RunState } from "../RunNights";
 import { PlusSlip } from "../combo/PlusSlip";
 import { ScriptBars } from "../combo/ScriptBars";
 import { hasTipped, scriptSampleRange, scriptWords, SCRIPT_NAME } from "../combo/script";
@@ -48,6 +50,14 @@ function usually(p: PropView | undefined, stat: Stat): string | null {
 
 function infoFor(p: PropView | undefined, madeAt: string | null, rests: string | null, status: InfoFields["status"]): InfoFields {
   return { model: p?.model_label ?? null, madeAt: madeAt ?? madeAtOf(p?.forecast_stamp), rests, status };
+}
+
+/** The run mirrors exactly the chance this card shows in each state: tonight's, and each game shape's own (the four mini bars). */
+export function cardRunStates(prop: CardProp, side: Side): RunState[] {
+  return [
+    { key: "tonight", label: "Tonight", line: prop.line, chance: prop.now[side], side },
+    ...SCRIPTS.map((s): RunState => ({ key: s, label: SCRIPT_NAME[s], line: prop.line, chance: prop.script[s][side].p, side, chanceLabel: `Our chance if the game goes ${SCRIPT_NAME[s].toLowerCase()}` })),
+  ];
 }
 
 function PropBlock(props: {
@@ -78,6 +88,7 @@ function PropBlock(props: {
   const now = prop.now[side];
   const by = Object.fromEntries(SCRIPTS.map((s) => [s, prop.script[s][side]])) as Record<ScriptName, { p: number; change: number }>;
   const what = `${STAT_LABEL[stat]} ${side} ${lineText(prop.line)}`;
+  const runStates = cardRunStates(prop, side);
   return (
     <section class="panel pc-prop" aria-label={what}>
       <div class="pc-prop-head">
@@ -107,6 +118,7 @@ function PropBlock(props: {
         highlight={props.highlight}
         rule={(s) => `${SCRIPT_NAME[s]}: ${scriptWords(s, game, shared)}; tonight ${pct(scriptPrior(s, game, shared))}`}
       />
+      <PropRun gameId={game.game_id} playerId={props.playerId} stat={stat} states={runStates} />
     </section>
   );
 }
@@ -116,7 +128,7 @@ function PropBlock(props: {
  * half line (then NO chance is shown, only the labelled bands), or the combo grid's number at this line does not match the page's (then
  * the page's own chance is shown, as on the Props row, without script bars). Never a fall back to another line.
  */
-function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipped["why"] | "no_combo"; picker?: ComponentChildren }) {
+function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp: PropView; side: Side; why: Skipped["why"] | "no_combo"; picker?: ComponentChildren }) {
   const { stat, gp, side, why } = props;
   const reference = gp.line_source === "reference";
   // no chance without a checked source: a model-only number is never shown (Devin, 2026-11-30)
@@ -163,7 +175,9 @@ function FallbackBlock(props: { stat: Stat; gp: PropView; side: Side; why: Skipp
             </li>
           ))}
         </ul>
-      ) : null}
+      ) : (
+        <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "line", label: "At this line", line: gp.line, chance: p, side }]} />
+      )}
     </section>
   );
 }
@@ -187,7 +201,7 @@ export function altView(gp: PropView, stat: Stat, line: number, side: Side) {
  * without one says so and shows only the labelled bands, never a model-only number. No script bars here: the script model is checked
  * at the book's line only, and a conditional ladder is not invented for other lines. The dots follow the chance on screen (U9).
  */
-export function AltBlock(props: { stat: Stat; gp: PropView; line: number; side: Side; analyst: boolean; picker: ComponentChildren }) {
+export function AltBlock(props: { gameId?: string; playerId?: number; stat: Stat; gp: PropView; line: number; side: Side; analyst: boolean; picker: ComponentChildren }) {
   const { stat, gp, line, side, analyst } = props;
   const { r, what, detail, chance, dots } = altView(gp, stat, line, side);
   return (
@@ -226,9 +240,12 @@ export function AltBlock(props: { stat: Stat; gp: PropView; line: number; side: 
           </ul>
         </>
       ) : (
-        <p class="pc-sub small muted">
-          {IF_HE_PLAYS} {NO_SCRIPT_AT_ALT}
-        </p>
+        <>
+          <p class="pc-sub small muted">
+            {IF_HE_PLAYS} {NO_SCRIPT_AT_ALT}
+          </p>
+          {props.gameId !== undefined && props.playerId !== undefined ? <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "alt", label: "At this line", line, chance, side }]} /> : null}
+        </>
       )}
     </section>
   );
@@ -244,7 +261,7 @@ function PropSlot(props: { gameId: string; playerId: number; name: string; gp: P
   if (gp !== undefined && picker !== undefined && picked !== null && Math.abs(picked - gp.line) > 1e-9) {
     return (
       <>
-        <AltBlock stat={gp.stat} gp={gp} line={picked} side={side} analyst={analyst} picker={picker} />
+        <AltBlock gameId={props.gameId} playerId={props.playerId} stat={gp.stat} gp={gp} line={picked} side={side} analyst={analyst} picker={picker} />
         <PlusSlip gameId={props.gameId} playerId={props.playerId} p={gp} line={picked} name={name} />
         <RungAsksSlot gameId={props.gameId} playerId={props.playerId} stat={gp.stat} p={gp} />
         {open && !IS_ARTIFACT ? <ForecastInputs gameId={props.gameId} playerId={props.playerId} stat={gp.stat} level={3} collapsible /> : null}
@@ -379,7 +396,7 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
         }
         if (!cp && gp && !tipped) {
           const why = combo === null ? "no_combo" : (card?.skipped.find((k) => k.stat === stat)?.why ?? "no_grid");
-          return <PropSlot key={stat} gameId={gd.game_id} playerId={playerId} name={name} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <FallbackBlock stat={stat} gp={gp} side={side} why={why} picker={picker} />} />;
+          return <PropSlot key={stat} gameId={gd.game_id} playerId={playerId} name={name} gp={gp} side={side} analyst={analyst} open={open} base={(picker) => <FallbackBlock gameId={gd.game_id} playerId={playerId} stat={stat} gp={gp} side={side} why={why} picker={picker} />} />;
         }
         return null;
       })}

@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { Q } from "./questions";
 import { api } from "./api";
 import { Avatar } from "./Avatar";
@@ -12,6 +12,7 @@ import { SitsPicker } from "./TeammateSits";
 import { useLoad } from "./useLoad";
 import { DistStrip, ProbBar } from "./Viz";
 import { LineSteps } from "./LineSteps";
+import { RunBlock } from "./RunNights";
 import { useMode } from "./prefs";
 import { sideText } from "./words";
 import {
@@ -289,6 +290,8 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
   marks.push({ at: model, name: "model's line" });
   const showPrice = lens === "market";
   const calLine = unchanged ? calibratedLine(r) : null;
+  // The run draws from the same stored table the strip above draws (rescaled when the minutes what-if moved it), so the picture is the state's own.
+  const runStored = useMemo(() => ({ surv: dist }), [pge, unchanged ? 0 : minutes, unchanged ? false : narrow]);
   const qSide: number | null = side === "over" ? pOver : pUnder;
   return (
     <div class="stack tight xp-lab">
@@ -317,6 +320,20 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
               </div>
             </div>
             <ProbBar over={pOver} label={`At line ${lineText(line)}`} />
+            <RunBlock
+              stat={card.stat}
+              stored={runStored}
+              states={[
+                {
+                  key: "lab",
+                  label: "At this what-if line",
+                  line,
+                  chance: pOver,
+                  side: "over",
+                  ...(unchanged ? {} : { chanceLabel: `Model-only chance, scaled to ${S(minutes)} minutes` }),
+                },
+              ]}
+            />
           </>
         ) : null}
         <p class="small ls-say" hidden={lines.length === 0}>

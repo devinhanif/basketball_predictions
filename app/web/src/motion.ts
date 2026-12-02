@@ -6,7 +6,6 @@
 //
 // Nothing here draws. Pure functions are tested (motion.test.ts); the hooks are thin.
 import { useEffect, useState } from "preact/hooks";
-import type { RefObject } from "preact";
 
 export type Motion = "full" | "off";
 export type MotionPref = "system" | "full" | "off";
@@ -57,10 +56,10 @@ export function useMotion(): boolean {
 }
 
 /** Is the element on screen? (An animation loop pauses when it is not.) With no IntersectionObserver the answer is yes. */
-export function useOnScreen(ref: RefObject<Element>): boolean {
+export function useOnScreen(ref: { current: Element | null }): boolean {
   const [on, setOn] = useState(true);
   useEffect(() => {
-    const el = ref.current as Element | null;
+    const el = ref.current;
     if (el === null || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) setOn(e.isIntersecting);

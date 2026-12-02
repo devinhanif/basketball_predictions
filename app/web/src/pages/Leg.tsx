@@ -12,7 +12,7 @@ import { ExplorePanel } from "../Explore";
 import { PlayerKnowsPanel } from "../Knows";
 import { OnItChip } from "../SharedUI";
 import { lineText, longDate, tipTime } from "../format";
-import { chanceSource, ladderAt, offeredLegLines } from "../leg";
+import { chanceSource, ladderAt, offeredLegLines, rowModel } from "../leg";
 import { gameHref, legHref, topHref } from "../router";
 import { Door, DoorGroup } from "../Doors";
 import { JOBS } from "../jobs";
@@ -20,6 +20,7 @@ import { LEG_SHORT, type LegBreakdown, type LegStat, type Side } from "../legTyp
 import { Headline, LineCard, NoHistory } from "./LegLine";
 import { Books, Games, InWords, Ladder, ModelPanel } from "./LegHistory";
 import { DistributionPanel } from "../Distribution";
+import { PropRun } from "../PropRunBlock";
 import { LegPlaceholders } from "../NeedsFields";
 import { AddToSlipSlot } from "../BetSlots";
 import { EdgePanel, HeadsUp, Opponent, RolePanel, Splits, Teammates } from "./LegContext";
@@ -176,6 +177,7 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
   const offered = offeredLegLines(data);
   const market = lens === "market";
   const modelStat = data.model.available && (data.stat === "pts" || data.stat === "reb" || data.stat === "ast" || data.stat === "fg3m");
+  const runStat = modelStat && (data.stat === "pts" || data.stat === "reb" || data.stat === "ast" || data.stat === "fg3m") ? data.stat : null;
   const depth = (
     <>
       <Ladder data={data} line={shown} side={side} onLine={setLine} market={market} />
@@ -210,6 +212,23 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
       ) : (
         <>
           <Headline data={data} row={row} side={side} line={shown} fresh={fresh} market={market} />
+          {runStat !== null && !IS_ARTIFACT ? (
+            <PropRun
+              gameId={data.game_id}
+              playerId={data.player_id}
+              stat={runStat}
+              states={[
+                {
+                  key: "line",
+                  label: "At this line",
+                  line: shown,
+                  // exactly the chance the Headline tile shows: the checked one, or none
+                  chance: chanceSource(row, data.model) === "model" ? null : row ? rowModel(row, side) : data.model.p_hit,
+                  side,
+                },
+              ]}
+            />
+          ) : null}
           {market ? <EdgePanel data={data} line={shown} /> : null}
           {market ? <LensExplore data={data} modelStat={modelStat} lens={lens} /> : null}
           {modelStat && !IS_ARTIFACT ? <ForecastInputs gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
