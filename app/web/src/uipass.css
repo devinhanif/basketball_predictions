@@ -563,6 +563,38 @@ ul.mb-list li {
 .mb-delta.up {
   color: var(--up);
 }
+.mb-chip {
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+html[data-mode="analyst"] .mb-chip {
+  border-radius: 2px;
+}
+.mb-mid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to right, transparent calc(50% - 0.5px), var(--line-strong) calc(50% - 0.5px), var(--line-strong) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+}
+.mb-off {
+  position: absolute;
+  top: -3px;
+  right: 2px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--muted);
+}
+html[data-mode="simple"] .mb-seg {
+  border-radius: 6px;
+  box-shadow: var(--m-glow);
+}
+.mb-key {
+  margin: 0 0 4px;
+}
 .mb-delta.down {
   color: var(--down);
 }

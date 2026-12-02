@@ -5,7 +5,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { statWord } from "./altLines";
-import { DotRender } from "./combo/DotPlot";
+import { DotRender, STAT_AXIS } from "./combo/DotPlot";
 import { pct, lineText } from "./format";
 import { landedCount, rainAt, useMotion, useOnScreen, usePageVisible } from "./motion";
 import { useMode } from "./prefs";
@@ -258,7 +258,7 @@ function CountTable(props: { run: Run; unit: string }) {
 }
 
 /** The 20-dot plot a lay reader ends on (U3): the same prop in the same state, filled dots = round(20 x the chance). */
-export function TwentyDots(props: { stored: Stored; state: RunState; unit: string }) {
+export function TwentyDots(props: { stored: Stored; state: RunState; unit: string; stat?: string; rerunKey?: string }) {
   const { state } = props;
   const d = twentyDots(props.stored, state.line, state.chance, state.side);
   if (d === null || state.chance === null) return null;
@@ -273,6 +273,8 @@ export function TwentyDots(props: { stored: Stored; state: RunState; unit: strin
         fill={filled}
         caption={caption}
         info={d.dots.map((v) => ({ text: `One of 20 equally likely made-up nights: ${v.toString()} ${props.unit}.` }))}
+        rerunKey={props.rerunKey ?? `${state.key}|${state.side}|${state.line.toString()}|${state.chance.toFixed(4)}`}
+        {...(props.stat !== undefined && STAT_AXIS[props.stat] !== undefined ? { domain: STAT_AXIS[props.stat] } : {})}
       />
       <p class="small run-dots-say" data-filled={n}>
         {caption}: {inTenNights(n / 20)}.
@@ -347,7 +349,7 @@ export function RunPanel(props: {
         <>
           {!analyst && done ? (
             <div class="run-cut">
-              <TwentyDots stored={props.stored} state={state} unit={unit} />
+              <TwentyDots stored={props.stored} state={state} unit={unit} stat={props.stat} />
             </div>
           ) : (
             <RunCanvas

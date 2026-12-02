@@ -26,31 +26,49 @@ const R = 5.4;
 const PAD = 6;
 const MAX_COLS = 15;
 
-export function DotPlot(props: { plot: Dotplot; side: "over" | "under"; bands?: { half: [number, number]; eight: [number, number] } | null; unit?: string }) {
+/**
+ * The axis a stat's dots share across players on a list (wave 1, unit D): wide for points, a few chunky columns for three-pointers, so a low-usage
+ * player and a star look different because they are different. A dot past the end widens the axis to hold it (nothing is ever clipped).
+ */
+export const STAT_AXIS: Record<string, readonly [number, number]> = { pts: [0, 44], reb: [0, 18], ast: [0, 14], fg3m: [0, 7] };
+export type DotProps = { rerunKey?: string; domain?: readonly [number, number] | null };
+
+export function DotPlot(props: { plot: Dotplot; side: "over" | "under"; bands?: { half: [number, number]; eight: [number, number] } | null; unit?: string } & DotProps) {
   const n = props.plot.dots.length;
   // forecast dots are outcomes, not games: no recency; a tap says what one dot is
   const info: DotInfo[] = props.plot.dots.map((v) => ({ text: `One of ${n.toString()} equally likely nights in the forecast: ${v.toString()}${props.unit ? ` ${props.unit}` : ""}.` }));
   const fill = props.side === "over" ? { from: n - props.plot.over, to: n } : { from: 0, to: n - props.plot.over };
-  return <DotRender dots={props.plot.dots} line={props.plot.line} fill={fill} caption={dotCaption(props.plot, props.side)} bands={props.bands ?? null} info={info} />;
+  return (
+    <DotRender
+      dots={props.plot.dots}
+      line={props.plot.line}
+      fill={fill}
+      caption={dotCaption(props.plot, props.side)}
+      bands={props.bands ?? null}
+      info={info}
+      {...(props.rerunKey === undefined ? {} : { rerunKey: props.rerunKey })}
+      {...(props.domain === undefined || props.domain === null ? {} : { domain: props.domain })}
+    />
+  );
 }
 
 /** The drawing itself. `fill` is the index range of the (ascending) dots drawn filled; null (the season tab: real nights, no line) draws every dot outlined and no mark. */
 /** The column each dot is drawn in (columns cut at the line: one edge sits at floor(line) + 1), and the bin width. Pure, so tests can check the picture. */
-export function dotColumns(dots: readonly number[], line: number | null): { col: number[]; bin: number } {
-  const lo = Math.min(dots[0] ?? 0, line === null ? Infinity : Math.floor(line));
-  const hi = Math.max(dots[dots.length - 1] ?? 0, line === null ? -Infinity : Math.ceil(line));
+export function dotColumns(dots: readonly number[], line: number | null, domain?: readonly [number, number] | null): { col: number[]; bin: number } {
+  const lo = Math.min(dots[0] ?? 0, line === null ? Infinity : Math.floor(line), domain?.[0] ?? Infinity);
+  const hi = Math.max(dots[dots.length - 1] ?? 0, line === null ? -Infinity : Math.ceil(line), domain?.[1] ?? -Infinity);
   const bin = Math.max(1, Math.ceil((hi - lo + 1) / MAX_COLS));
   const anchor = line === null ? lo : Math.floor(line) + 1;
   return { col: dots.map((d) => Math.floor((d - anchor) / bin)), bin };
 }
 
-export function DotRender(props: { dots: readonly number[]; line: number | null; fill: { from: number; to: number } | null; caption: string; bands?: { half: [number, number]; eight: [number, number] } | null; info?: readonly DotInfo[] }) {
+export function DotRender(props: { dots: readonly number[]; line: number | null; fill: { from: number; to: number } | null; caption: string; bands?: { half: [number, number]; eight: [number, number] } | null; info?: readonly DotInfo[] } & DotProps) {
   const { dots, line } = props;
   const info = props.info ?? null;
   const [sel, setSel] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const lo = Math.min(dots[0] ?? 0, line === null ? Infinity : Math.floor(line));
-  const hi = Math.max(dots[dots.length - 1] ?? 0, line === null ? -Infinity : Math.ceil(line));
+  const lo = Math.min(dots[0] ?? 0, line === null ? Infinity : Math.floor(line), props.domain?.[0] ?? Infinity);
+  const hi = Math.max(dots[dots.length - 1] ?? 0, line === null ? -Infinity : Math.ceil(line), props.domain?.[1] ?? -Infinity);
   const bin = Math.max(1, Math.ceil((hi - lo + 1) / MAX_COLS));
   // a column edge at the line: values at or above anchor start column 0, values below it are negative columns
   const anchor = line === null ? lo : Math.floor(line) + 1;
@@ -115,7 +133,7 @@ export function DotRender(props: { dots: readonly number[]; line: number | null;
         else if (e.key === "Escape") setSel(null);
       } : undefined}
     >
-      <svg ref={svgRef} class="dotplot" viewBox={`0 0 ${w.toString()} ${h.toString()}`} width="100%" role={interactive ? "presentation" : "img"} aria-label={interactive ? undefined : caption} preserveAspectRatio="xMidYMax meet" onPointerDown={interactive ? (e: PointerEvent) => { pick(e.clientX, e.clientY); } : undefined}>
+      <svg ref={svgRef} key={props.rerunKey} class={`dotplot${props.rerunKey === undefined ? "" : " dp-rerun"}`} viewBox={`0 0 ${w.toString()} ${h.toString()}`} width="100%" role={interactive ? "presentation" : "img"} aria-label={interactive ? undefined : caption} preserveAspectRatio="xMidYMax meet" onPointerDown={interactive ? (e: PointerEvent) => { pick(e.clientX, e.clientY); } : undefined}>
         {props.bands ? band(props.bands.eight, "band-light") : null}
         {props.bands ? band(props.bands.half, "band-dark") : null}
         {placed.map((d, i) => {
@@ -123,7 +141,7 @@ export function DotRender(props: { dots: readonly number[]; line: number | null;
           const recent = age !== undefined && age < RECENT_GAMES;
           const old = age !== undefined && !recent;
           const cls = `${d.filled ? "dot on" : "dot"}${recent ? " recent" : ""}${old ? " old" : ""}`;
-          return <circle key={i} cx={pos[i]?.x} cy={pos[i]?.y} r={old ? R - 1.2 : R} class={cls} opacity={old ? dotOpacity(age, oldest) : undefined} />;
+          return <circle key={i} cx={pos[i]?.x} cy={pos[i]?.y} r={old ? R - 1.2 : R} class={cls} style={{ "--c": d.c.toString() }} opacity={old ? dotOpacity(age, oldest) : undefined} />;
         })}
         {sel !== null && pos[sel] !== undefined ? <circle class="dot-sel" cx={pos[sel].x} cy={pos[sel].y} r={R + 3} /> : null}
         {lineX === null ? null : <line class="dot-line" x1={lineX} x2={lineX} y1={1} y2={h} />}

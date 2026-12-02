@@ -2,6 +2,7 @@
 // status). Both are real buttons; the words come from info.ts and only from fields the export carries.
 import { DotPlot } from "./combo/DotPlot";
 import { dotCaption, type Dotplot } from "./combo/dots";
+import { dotRanges, splitDisagrees } from "./propRun";
 import { bandLines, infoLines, NOT_RECORDED, whyLine, type InfoFields, type RangeDetail } from "./info";
 import { CT_ZONE, stamp } from "./time";
 import { InfoGlyph, Pop } from "./ui/Pop";
@@ -23,7 +24,7 @@ export function ChanceTap(props: {
   range: string | null;
   sure: string;
   align?: "start" | "end";
-  dots?: { plot: Dotplot; side: "over" | "under" } | null;
+  dots?: { plot: Dotplot; side: "over" | "under"; rerun?: string; domain?: readonly [number, number] | null } | null;
   detail?: RangeDetail | null;
   chips?: PanelChip[];
   analyst?: boolean;
@@ -40,8 +41,23 @@ export function ChanceTap(props: {
 export type RangeBodyProps = Omit<Parameters<typeof ChanceTap>[0], "align">;
 
 /** The panel's content on its own (so it can be rendered and tested without opening a popover). */
+/** The split at the line is ours; the spread is the model's. Said once wherever the 20 dots are drawn. */
+export const DOTS_SAY = "The split at the line is our checked chance; the spread on each side is the model's stored range.";
+export const DOTS_RANGE_SAY = "On its own the stored range splits this line differently, so the ranges here are read off these 20 dots.";
+
+/**
+ * The range detail a card shows beside its dots: unchanged where the stored range's own split agrees with the checked chance within one dot; read
+ * off the 20 dots where it differs by more (so the card never holds two answers, U9).
+ */
+export function detailWithDots(d: RangeDetail | null, plot: Dotplot | null): { detail: RangeDetail | null; fromDots: boolean } {
+  if (plot === null || !splitDisagrees(plot)) return { detail: d, fromDots: false };
+  const r = dotRanges(plot.dots);
+  if (r === null || d === null) return { detail: d, fromDots: false };
+  return { detail: { ...d, q10: r.eight[0], q25: r.half[0], q50: r.mid, q75: r.half[1], q90: r.eight[1] }, fromDots: true };
+}
+
 export function RangeBody(props: RangeBodyProps) {
-  const d = props.detail ?? null;
+  const { detail: d, fromDots } = detailWithDots(props.detail ?? null, props.dots?.plot ?? null);
   const bands = d && d.q10 !== null && d.q25 !== null && d.q75 !== null && d.q90 !== null ? { half: [d.q25, d.q75] as [number, number], eight: [d.q10, d.q90] as [number, number] } : null;
   const why = d ? whyLine(d) : null;
   return (
@@ -49,12 +65,12 @@ export function RangeBody(props: RangeBodyProps) {
       <b class="pop-title">{props.what}</b>
       {props.dots ? (
         <span class="pop-dots">
-          <DotPlot plot={props.dots.plot} side={props.dots.side} bands={bands} unit={d?.unit} />
+          <DotPlot plot={props.dots.plot} side={props.dots.side} bands={bands} unit={d?.unit} {...(props.dots.rerun === undefined ? {} : { rerunKey: props.dots.rerun })} domain={props.dots.domain ?? null} />
           <b class="pop-big num">{props.text}</b>
         </span>
       ) : null}
       {props.dots ? <span class="pop-line">{dotCaption(props.dots.plot, props.dots.side)}.</span> : null}
-      {props.dots?.plot.nudged ? <span class="pop-line small muted">One dot next to the line is moved across it so the picture matches the chance; no other dot changes.</span> : null}
+      {props.dots ? <span class="pop-line small muted pop-dots-say">{DOTS_SAY}{fromDots ? ` ${DOTS_RANGE_SAY}` : ""}</span> : null}
       {d ? (
         bandLines(d).map((l, i) => (
           <span class="pop-line pop-band" key={l.label}>

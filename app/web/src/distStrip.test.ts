@@ -7,13 +7,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LineSlider } from "./CardDetail";
 import { Lab } from "./Explore";
-import { resetPrefsCache } from "./prefs";
+import { resetPrefsCache, setPref } from "./prefs";
 import { offeredLines, read } from "./slider";
 import type { CardView } from "./types";
 import { splitAtChance, stripBars } from "./Viz";
 
 // synthetic, not from any season: the stored table says 65% over 2.5; the checked chance at 2.5 is 60%
-const PGE = [1, 0.95, 0.85, 0.65, 0.35, 0.15, 0.05];
+const PGE = [1, 0.95, 0.85, 0.65, 0.35, 0.15, 0.05, 0.01, 0.0005];
 const card = (checked: boolean): CardView =>
   ({
     prop_id: "p", game_id: "g", player_id: 1, player: "Synthetic Star", team: "HOM", opponent: "AWY", home: true, stat: "fg3m", line: 2.5,
@@ -23,6 +23,12 @@ const card = (checked: boolean): CardView =>
     dist: { method: "exact", n: 100, p_ge: PGE, line_min: 0.5, line_max: 5.5, mean: 2.9 }, stats: null, forecast_stamp: "x", model_label: "Synthetic",
     model_source: "fixture", tip_utc: "2024-11-12T00:00:00Z", minutes: null,
   }) as unknown as CardView;
+
+/** The over share of the bars the strip draws for a chance (the strip trims the last 1% of each tail, so it is the chance up to that trim). */
+const share = (chance: number | null): number => {
+  const b = stripBars(PGE, 2.5, chance).bars;
+  return b.filter((x) => x.over).reduce((t, x) => t + x.mass, 0) / b.reduce((t, x) => t + x.mass, 0);
+};
 
 /** The share of the drawn bar height that is coloured over (every bar of this table is drawn, so it is the over mass). */
 function drawnOverShare(html: string): number | null {
@@ -54,16 +60,27 @@ describe("the strip agrees with the chance on screen", () => {
     expect(splitAtChance(PGE, 3, 0.6)).toBeNull();
     expect(stripBars(PGE, 2.5, null).bars.some((b) => b.over)).toBe(false);
   });
-  it("the what-if lab: the coloured share of the strip is the checked 60%, not the stored 65%", () => {
+  it("the what-if lab (Analyst, where the strip is drawn): the coloured share of the strip is the checked 60%, not the stored 65%", () => {
+    setPref("mode", "analyst");
     const html = render(h(Lab, { card: card(true), lens: "base" }));
     expect(html).toContain("60%");
-    expect(drawnOverShare(html)).toBeCloseTo(0.6, 6);
+    expect(share(0.6)).toBeCloseTo(0.6, 2);
+    expect(Math.abs(share(0.6) - share(0.65))).toBeGreaterThan(0.03);
+    expect(drawnOverShare(html)).toBeCloseTo(share(0.6), 6);
+  });
+  it("the what-if lab in Simple ends on the 20 dots of its state: round(20 x 60%) = 12 filled, no strip", () => {
+    setPref("mode", "simple");
+    const html = render(h(Lab, { card: card(true), lens: "base" }));
+    expect(html).not.toContain('class="diststrip"');
+    expect((html.match(/class="dot on"/g) ?? []).length).toBe(12);
+    expect((html.match(/class="dot( on)?"/g) ?? []).length).toBe(20);
   });
   it("the line slider: the same", () => {
     const html = render(h(LineSlider, { card: card(true) }));
-    expect(drawnOverShare(html)).toBeCloseTo(0.6, 6);
+    expect(drawnOverShare(html)).toBeCloseTo(share(0.6), 6);
   });
   it("no checked chance in the state: no side is coloured, and the key says so", () => {
+    setPref("mode", "analyst");
     for (const html of [render(h(Lab, { card: card(false), lens: "base" })), render(h(LineSlider, { card: card(false) }))]) {
       expect(html).toContain('data-coloured="0"');
       expect(html).not.toContain("ds-bar over");

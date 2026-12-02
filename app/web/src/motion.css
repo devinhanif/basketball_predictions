@@ -222,3 +222,11 @@
     left var(--m-slow) var(--m-settle);
 }
 
+/* a question changed (another checked line, a game shape, the minutes what-if, the side): the 20 dots re-run. The old picture is replaced (a new
+   svg, keyed by the question) and the new one falls into place, about 300 ms with the column stagger capped; never a slide from the old picture to
+   the new one (U6). With motion off the new picture is simply there. */
+:root[data-motion="full"] .dp-rerun .dot {
+  animation: m-fall var(--m-med) var(--m-settle) backwards;
+  animation-delay: min(calc(var(--c, 0) * 12ms), 72ms);
+}
+

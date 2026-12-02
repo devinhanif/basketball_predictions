@@ -12,7 +12,8 @@ import { SitsPicker } from "./TeammateSits";
 import { useLoad } from "./useLoad";
 import { DistStrip, ProbBar } from "./Viz";
 import { LineSteps } from "./LineSteps";
-import { RunBlock } from "./RunNights";
+import { RunBlock, TwentyDots } from "./RunNights";
+import { twentyDots } from "./propRun";
 import { useMode } from "./prefs";
 import { sideText } from "./words";
 import {
@@ -293,6 +294,8 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
   // The run draws from the same stored table the strip above draws (rescaled when the minutes what-if moved it), so the picture is the state's own.
   const runStored = useMemo(() => ({ surv: dist }), [pge, unchanged ? 0 : minutes, unchanged ? false : narrow]);
   const qSide: number | null = side === "over" ? pOver : pUnder;
+  // Simple draws the 20 dots where they can be drawn for this state; otherwise the strip (which colours no side without a chance)
+  const labDots = !analystMode && pOver !== null && twentyDots(runStored, line, pOver, "over") !== null;
   return (
     <div class="stack tight xp-lab">
       <div class="xp-block">
@@ -302,13 +305,26 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
           the line card on this page does not follow it, and it does not follow the line card.
         </p>
         {lines.length > 0 ? <LineSteps id={id} lines={lines} line={line} onLine={setLine} analyst={analystMode} marks={marks} label={STAT_LABEL[stat]} /> : null}
-        <DistStrip pge={dist} line={line} chance={pOver} model={unchanged ? model : null} unit={STAT_LABEL[stat].toLowerCase()} />
-        <p class="small muted num ds-key">
+        {labDots ? (
+          // Simple ends on the 20 dots of the state the lab is in (U3): the split is the chance below, the spread the (scaled) stored table; a moved
+          // line or minute re-runs them
+          <TwentyDots
+            stored={runStored}
+            state={{ key: "lab", label: "", line, chance: pOver, side: "over" }}
+            unit={STAT_LABEL[stat].toLowerCase()}
+            stat={stat}
+            rerunKey={`${line.toString()}|${unchanged ? "base" : `${minutes.toString()}|${narrow ? "n" : ""}`}|${pOver.toFixed(4)}`}
+          />
+        ) : (
+          <DistStrip pge={dist} line={line} chance={pOver} model={unchanged ? model : null} unit={STAT_LABEL[stat].toLowerCase()} />
+        )}
+        <p class="small muted num ds-key" hidden={labDots}>
           {pOver === null
             ? "Bars are the stored chance of each count. Shaded: the middle 80%. Solid line: your line. No side is coloured: there is no checked chance here."
             : `Bars are the chance of each count, split at your line by the ${unchanged ? "checked" : "scaled"} chance below; the shape on each side is the stored one. Shaded: the middle 80%. Solid line: your line. Accent bars: over.`}
           {unchanged ? "" : ` Typical night now ${moved.mean.toFixed(1)}, was ${base.mean.toFixed(1)}.`}
         </p>
+        {labDots && !unchanged ? <p class="small muted num">{`Typical night now ${moved.mean.toFixed(1)}, was ${base.mean.toFixed(1)}.`}</p> : null}
         {pOver !== null && pUnder !== null ? (
           <>
             <div class="ls-read" aria-live="polite">

@@ -8,7 +8,9 @@ import { Avatar } from "./Avatar";
 import { ChanceTap, InfoTap } from "./Chance";
 import { CalTag } from "./components";
 import { lineText, num, pct, pctBounded } from "./format";
-import { rawDotplot } from "./combo/dots";
+import { STAT_AXIS } from "./combo/DotPlot";
+import type { Dotplot } from "./combo/dots";
+import { chanceDotplot, dotRanges, splitDisagrees } from "./propRun";
 import { PlusSlip } from "./combo/PlusSlip";
 import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText } from "./info";
 import { useMode } from "./prefs";
@@ -30,10 +32,17 @@ export function propLineText(p: KeyProp): string {
     : `${STAT_LABEL[p.stat]} over ${lineText(p.line)}`;
 }
 
-/** The dotplot for a row, from the forecast's own stored quantiles; null (labelled bands only) when absent or when the raw count is a dot off the chance shown. */
-function dotsFor(p: KeyProp): { plot: NonNullable<ReturnType<typeof rawDotplot>>; side: "over" } | null {
-  const plot = rawDotplot(p.q, p.line, p.model_p_over);
-  return plot === null ? null : { plot, side: "over" };
+/** The 20 dots for a row: the checked chance split at the line, each side's spread from the forecast's own stored quantiles (propRun.chanceDotplot), on the stat's shared axis. */
+export function dotsFor(p: KeyProp): { plot: Dotplot; side: "over"; rerun: string; domain: readonly [number, number] } | null {
+  if (!hasChecked(p)) return null;
+  const plot = chanceDotplot({ q: p.q }, p.line, p.model_p_over, "over");
+  return plot === null ? null : { plot, side: "over", rerun: `over|${p.line.toString()}|${p.model_p_over.toFixed(4)}`, domain: STAT_AXIS[p.stat] ?? [0, 10] };
+}
+
+/** The Analyst row's quartiles: the stored ones, or read off the 20 dots where the stored range's own split is more than a dot from the checked chance. */
+function quartiles(p: KeyProp, plot: Dotplot | null): [number, number, number] {
+  const r = plot !== null && splitDisagrees(plot) ? dotRanges(plot.dots) : null;
+  return r === null ? [p.q25, p.q50, p.q75] : [r.half[0], r.mid, r.half[1]];
 }
 
 /** "Alt lines 15+ 81% · 17+ 72%": only on a row whose export carries checked chances below the book's line; nothing otherwise. */
@@ -56,6 +65,8 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
   if (!listable(p)) return null; // never listed: a posted line with no checked chance
   const href = playerHref(props.gameId, p.player_id, { stat: p.stat });
   const what = `${p.name}, ${STAT_LABEL[p.stat]} over ${lineText(p.line)}`;
+  const dots = reference ? null : dotsFor(p);
+  const [aq25, aq50, aq75] = quartiles(p, dots?.plot ?? null);
   return (
     <li class="pl">
       <Avatar name={p.name} team={props.team} playerId={p.player_id} size={props.size ?? "md"} remote />
@@ -78,7 +89,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
                 analyst={analyst}
                 modelLine={p.model_label || null}
                 madeAt={madeAtOf(p.forecast_stamp)}
-                dots={dotsFor(p)}
+                dots={dots}
                 detail={{ unit: STAT_SHORT[p.stat], statWord: STAT_SWING_WORD[p.stat] ?? p.stat, q10: p.q10 ?? null, q25: p.q25, q50: p.q50, q75: p.q75, q90: p.q90 ?? null, mean: p.forecast_mean, sd: p.forecast_sd ?? null }}
                 chips={[{ label: "Game script: see the four bars", href: playerHref(props.gameId, p.player_id, { stat: p.stat, script: "blowout" }) }]}
               />
@@ -94,7 +105,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
           {reference ? null : <AltHint p={p} />}
           {reference ? null : <PlusSlip gameId={props.gameId} playerId={p.player_id} p={p} name={p.name} />}
           {props.slot === undefined ? null : <span class="pl-slot">{props.slot}</span>}
-          {analyst && !reference ? <span class="pl-q muted small"> q25 {num(p.q25, 0)} · q50 {num(p.q50, 0)} · q75 {num(p.q75, 0)}</span> : null}
+          {analyst && !reference ? <span class="pl-q muted small"> q25 {num(aq25, 0)} · q50 {num(aq50, 0)} · q75 {num(aq75, 0)}</span> : null}
         </span>
       </span>
     </li>

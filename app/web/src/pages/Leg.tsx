@@ -236,7 +236,7 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
           <HeadsUp data={data} />
           <Games data={data} side={side} line={shown} row={row} />
           <ModelPanel data={data} side={side} line={shown} row={row} />
-          {modelStat ? <DistributionPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} line={shown} source={chanceSource(row, data.model)} /> : null}
+          {modelStat ? <DistributionPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} line={shown} source={chanceSource(row, data.model)} side={side} chance={chanceSource(row, data.model) === "model" ? null : row ? rowModel(row, side) : data.model.p_hit} /> : null}
           {mode === "analyst" ? <LegPlaceholders /> : null}
           {modelStat && !IS_ARTIFACT ? <PlayerKnowsPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
           {mode === "analyst" ? (

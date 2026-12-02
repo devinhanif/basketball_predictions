@@ -2,6 +2,11 @@
 // table at the line with its n, the chance to play and the stored conditional pieces exactly as the API returns them.
 // Nothing is derived: a piece the export does not store says "not stored". The fan's geometry is layout only.
 import { View } from "./components";
+import { DOTS_SAY, DOTS_RANGE_SAY } from "./Chance";
+import { DotPlot, STAT_AXIS } from "./combo/DotPlot";
+import { dotCaption } from "./combo/dots";
+import { chanceDotplot, dotRanges, splitDisagrees } from "./propRun";
+import { storedOf } from "./PropRunBlock";
 import { count, decimal, lineText, MISSING, percent } from "./format";
 import { hasPriceWords, honestyApi, type Distribution, type Maybe } from "./honesty";
 import type { LegStat } from "./legTypes";
@@ -62,7 +67,7 @@ function Fan(props: { q: readonly number[]; line: number }) {
 const NO_CHECKED_CHANCE = "No checked chance at this line yet";
 
 /** `source` is the chance source at the line on screen; "model" means no checked chance, so no chance at the line is printed (Devin, 2026-11-30). */
-export function Body(props: { d: Distribution; line: number; market: boolean; analyst: boolean; source?: PSource }) {
+export function Body(props: { d: Distribution; line: number; market: boolean; analyst: boolean; source?: PSource; chance?: number | null; side?: "over" | "under"; stat?: string }) {
   const { d, line, market, analyst } = props;
   const noChance = props.source === "model";
   const learnOk = (t: string | null | undefined): boolean => !!t && (market || !hasPriceWords(t));
@@ -82,10 +87,16 @@ export function Body(props: { d: Distribution; line: number; market: boolean; an
   const k = overK(line);
   const c = surv ? survivalAt(surv.counts, k) : null;
   const tau = (i: number): string => percent(d.taus[i] ?? null);
+  // Simple: the 20 dots of this prop at this line (the split is the checked chance on the headline tile; each side's spread is the stored table, or
+  // the grid), on the stat's shared axis, in place of the fan (U3). Analyst keeps the fan. No checked chance here: no picture, the labelled text only.
+  const side = props.side ?? "over";
+  const stored = storedOf(d);
+  const plot = analyst || noChance || stored === null || props.chance === undefined || props.chance === null ? null : chanceDotplot(stored, line, props.chance, side);
+  const fromDots = plot !== null && splitDisagrees(plot) ? dotRanges(plot.dots) : null;
   const c2 = d.conditional;
   const thresholds = c2?.p_ge_given_plays ? Object.keys(c2.p_ge_given_plays) : [];
   // The stored pieces behind the headline numbers: laid out in Analyst, one tap away in Simple.
-  const stored = (
+  const storedBlock = (
     <div class="dist-stored">
       <p class="small">
         Mean {decimal(d.mean, 2)}, spread (standard deviation) {decimal(d.std, 2)}, as stored.{" "}
@@ -121,14 +132,30 @@ export function Body(props: { d: Distribution; line: number; market: boolean; an
   );
   return (
     <>
-      {q !== null && q.length === 19 ? (
+      {plot !== null ? (
+        <div class="dist-dots m-scan-card">
+          <h3 class="kicker">Twenty nights like tonight</h3>
+          <DotPlot plot={plot} side={side} rerunKey={`${side}|${line.toString()}|${(props.chance ?? 0).toFixed(4)}`} domain={STAT_AXIS[props.stat ?? ""] ?? null} />
+          <p class="small dist-dots-say">{dotCaption(plot, side)}.</p>
+          <p class="small muted">
+            {DOTS_SAY}
+            {fromDots === null
+              ? q !== null && q.length === 19
+                ? ` Half of the stored range sits between ${decimal(q[4], 1)} and ${decimal(q[14], 1)}.`
+                : ""
+              : ` ${DOTS_RANGE_SAY} Half his nights ${fromDots.half[0].toString()} to ${fromDots.half[1].toString()}; 8 in 10 nights ${fromDots.eight[0].toString()} to ${fromDots.eight[1].toString()}.`}
+          </p>
+        </div>
+      ) : q !== null && q.length === 19 && (analyst || noChance) ? (
         <ChartFrame
           title="The stored forecast range"
           takeaway={`Half of the stored range sits between ${decimal(q[4], 1)} and ${decimal(q[14], 1)} (the ${tau(4)} and ${tau(14)} points); the middle (${tau(9)}) is ${decimal(q[9], 1)}.`}
           table={{ head: ["Point", "Value"], rows: d.taus.map((t, i) => [percent(t), decimal(q[i], 2)]), caption: "The 19 stored quantiles" }}
         >
-          <Fan q={q} line={line} />
+          {analyst ? <Fan q={q} line={line} /> : null}
         </ChartFrame>
+      ) : q !== null && q.length === 19 ? (
+        <p class="small">Half of the stored range sits between {decimal(q[4], 1)} and {decimal(q[14], 1)}.</p>
       ) : (
         <p>The stored quantile grid is not stored for this forecast.</p>
       )}
@@ -152,10 +179,10 @@ export function Body(props: { d: Distribution; line: number; market: boolean; an
         />
         <Tile label="projected minutes" value={decimal(d.proj_minutes, 1)} />
       </div>
-      {analyst ? stored : (
+      {analyst ? storedBlock : (
         <details class="dist-more">
           <summary>More detail: mean, spread and the chances if he plays</summary>
-          {stored}
+          {storedBlock}
         </details>
       )}
       <dl class="dist-facts">
@@ -185,7 +212,7 @@ export function Body(props: { d: Distribution; line: number; market: boolean; an
   );
 }
 
-export function DistributionPanel(props: { gameId: string; playerId: number; stat: LegStat; line: number; source?: PSource }) {
+export function DistributionPanel(props: { gameId: string; playerId: number; stat: LegStat; line: number; source?: PSource; chance?: number | null; side?: "over" | "under" }) {
   const market = useLens() === "market";
   const mode = useMode();
   const [state, reload] = useLoad(() => honestyApi.distribution(props.gameId, props.playerId, props.stat), [props.gameId, props.playerId, props.stat]);
@@ -199,7 +226,16 @@ export function DistributionPanel(props: { gameId: string; playerId: number; sta
               <strong>Not in this snapshot.</strong> {m.why}
             </p>
           ) : (
-            <Body d={m.data} line={props.line} market={market} analyst={mode === "analyst"} {...(props.source === undefined ? {} : { source: props.source })} />
+            <Body
+              d={m.data}
+              line={props.line}
+              market={market}
+              analyst={mode === "analyst"}
+              stat={props.stat}
+              {...(props.source === undefined ? {} : { source: props.source })}
+              {...(props.chance === undefined ? {} : { chance: props.chance })}
+              {...(props.side === undefined ? {} : { side: props.side })}
+            />
           )
         }
       </View>

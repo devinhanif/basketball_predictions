@@ -26,7 +26,9 @@ import { useServerClock } from "../useServerClock";
 import { closedSentence } from "../combo/Bits";
 import { scriptPrior } from "../combo/engine";
 import { playerCard, type BookLines, type CardProp, type Side, type Skipped } from "../combo/playerCard";
-import { bandsFromQ, rawDotplot } from "../combo/dots";
+import { bandsFromQ } from "../combo/dots";
+import { STAT_AXIS } from "../combo/DotPlot";
+import { chanceDotplot } from "../propRun";
 import { SeasonTab } from "../combo/SeasonDots";
 import { PropRun } from "../PropRunBlock";
 import type { RunState } from "../RunNights";
@@ -52,6 +54,12 @@ function infoFor(p: PropView | undefined, madeAt: string | null, rests: string |
   return { model: p?.model_label ?? null, madeAt: madeAt ?? madeAtOf(p?.forecast_stamp), rests, status };
 }
 
+/** The 20 dots of one prop in one state (the chance on screen, the side it is for), on the stat's shared axis; a changed question re-runs them. */
+export function dotsAt(q: readonly number[] | null, line: number, chance: number | null, side: Side, stat: Stat) {
+  const plot = chanceDotplot({ q }, line, chance, side);
+  return plot === null || chance === null ? null : { plot, side, rerun: `${side}|${line.toString()}|${chance.toFixed(4)}`, domain: STAT_AXIS[stat] ?? null };
+}
+
 /** The run mirrors exactly the chance this card shows in each state: tonight's, and each game shape's own (the four mini bars). */
 export function cardRunStates(prop: CardProp, side: Side): RunState[] {
   return [
@@ -75,17 +83,16 @@ function PropBlock(props: {
   picker?: ComponentChildren;
 }) {
   const { stat, prop, side, game, shared, gp, analyst } = props;
-  // The shape and the bands are the model's own stored quantiles (the game page's forecast), never the combo file's calibrated grid, which
-  // is flat outside its checked range. The dot colour follows the chance on screen; a raw count more than a dot off means no plot.
+  // The spread on each side and the bands are the model's own stored quantiles (the game page's forecast), never the combo file's calibrated
+  // grid, which is flat outside its checked range. The split at the line is the chance on screen (propRun.chanceDotplot): every checked prop draws.
   const q = gp !== undefined && gp.taus.length === 19 ? gp.q : null;
   const b = bandsFromQ(q);
-  const plot = rawDotplot(q, prop.line, prop.now.over);
   const chips: PanelChip[] = [];
   if (props.minutes !== null) chips.push({ label: props.minutes });
   chips.push({ label: "Game script: blowouts cut starters' minutes", href: playerHref(game.game_id, props.playerId, { stat, side, script: "blowout" }) });
   if (props.pPlay !== null && props.pPlay < 0.97) chips.push({ label: `${pct(props.pPlay)} chance to play` });
-  const dots = plot !== null && (side === "over" || Math.round(20 * prop.now.under) === 20 - plot.over) ? { plot, side } : null;
   const now = prop.now[side];
+  const dots = dotsAt(q, prop.line, now, side, stat);
   const by = Object.fromEntries(SCRIPTS.map((s) => [s, prop.script[s][side]])) as Record<ScriptName, { p: number; change: number }>;
   const what = `${STAT_LABEL[stat]} ${side} ${lineText(prop.line)}`;
   const runStates = cardRunStates(prop, side);
@@ -137,8 +144,7 @@ function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp
   const what = reference ? STAT_LABEL[stat] : `${STAT_LABEL[stat]} ${side} ${lineText(gp.line)}`;
   const b = bandsFromQ(gp.taus.length === 19 ? gp.q : null);
   const bands = bandLines({ unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp.forecast_mean, sd: gp.forecast_sd ?? null });
-  const plot = noChance ? null : rawDotplot(gp.q, gp.line, gp.model_p_over);
-  const dots = plot !== null && side === "over" ? { plot, side } : null;
+  const dots = noChance ? null : dotsAt(gp.taus.length === 19 ? gp.q : null, gp.line, p, side, stat);
   return (
     <section class="panel pc-prop" aria-label={what}>
       <div class="pc-prop-head">
@@ -191,8 +197,7 @@ export function altView(gp: PropView, stat: Stat, line: number, side: Side) {
   const detail = { unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp.forecast_mean, sd: gp.forecast_sd ?? null };
   const over = r.over;
   const chance = over === null ? null : side === "over" ? over : 1 - over;
-  const plot = over === null ? null : rawDotplot(q, line, over);
-  const dots = plot !== null && over !== null && (side === "over" || Math.round(20 * (1 - over)) === 20 - plot.over) ? { plot, side } : null;
+  const dots = dotsAt(q, line, chance, side, stat);
   return { r, what, b, detail, chance, dots };
 }
 

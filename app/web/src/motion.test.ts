@@ -159,6 +159,6 @@ describe("motion.css", () => {
   it("the four game-shape bars start at the tick and slide only with motion on; with it off the value is drawn at once", () => {
     const sb = read("combo/ScriptBars.tsx");
     expect(sb).toMatch(/useState\(\(\) => !motionOn\(\)\)/);
-    expect(sb).toMatch(/const b = shown \? at\(script\) : a;/);
+    expect(sb).toMatch(/shapeBar\(now, shown \? script : now\)/);
   });
 });

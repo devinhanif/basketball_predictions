@@ -14,7 +14,7 @@
 // Half lines only: a whole-number line has a push (a night that lands exactly on it), which the split would have to hide, so there is no run.
 // An outcome is never below 0. The order of the outcomes is a seeded shuffle, so the rain falls in a mixed order.
 import { rng } from "./combo/nights";
-import { TAUS } from "./combo/dots";
+import { TAUS, type Dotplot } from "./combo/dots";
 
 export const N_RUN = 1000;
 /** The table is complete when its last P(Y >= k) is at most this (the same rule as the API's `surv_complete`). */
@@ -221,7 +221,7 @@ export function freshSeed(): number {
  * them are on the side the chance is for, drawn at the evenly spaced quantiles of the stored distribution conditional on that side, and the rest
  * likewise on the other side. So the filled dots are exactly round(20 x chance) (U9) by construction, and the shape is the prop's own.
  */
-export function twentyDots(stored: Stored, line: number, chance: number | null, side: "over" | "under"): { dots: number[]; over: number; k: number; source: PmfSource } | null {
+export function twentyDots(stored: Stored, line: number, chance: number | null, side: "over" | "under"): { dots: number[]; over: number; k: number; source: PmfSource; storedOver: number } | null {
   if (!isHalfLine(line) || chance === null || !Number.isFinite(chance) || chance < 0 || chance > 1) return null;
   const pmfs = candidates(stored);
   const k = Math.round(20 * chance);
@@ -246,7 +246,37 @@ export function twentyDots(stored: Stored, line: number, chance: number | null, 
       return res;
     };
     const dots = [...quant(un, kUnder), ...quant(ov, kOver)];
-    return { dots, over: kOver, k, source: pmf.source };
+    // the stored distribution's OWN split, in dots of 20: how many of 20 it would put over the line on its own
+    const storedOver = Math.round((20 * ov.mass) / (ov.mass + un.mass));
+    return { dots, over: kOver, k, source: pmf.source, storedOver };
   }
   return null;
 }
+
+/**
+ * THE ONE CONSTRUCTION of the static 20-dot picture (wave 1, unit D; a provisional choice by the main session, for Devin to confirm): the same as
+ * the end of a run. round(20 x the chance shown) dots on the side the chance is for, the rest on the other side, each side's dots at the evenly
+ * spaced quantiles of the prop's own stored distribution conditional on that side. So every prop with a checked chance gets a picture, the picture
+ * always agrees with the number (U9), and no dot is moved by hand. Null when the state has no checked chance, the line is not a half line, or the
+ * stored distribution has nothing on a side the chance needs: then only the labelled text is drawn.
+ */
+export function chanceDotplot(stored: Stored, line: number, chance: number | null, side: "over" | "under" = "over"): Dotplot | null {
+  const d = twentyDots(stored, line, chance, side);
+  if (d === null) return null;
+  const counts = new Map<number, number>();
+  for (const v of d.dots) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return { dots: d.dots, line, over: d.over, rawOver: d.storedOver, maxStack: Math.max(...counts.values()), nudged: false };
+}
+
+/** Does the stored range's own split differ from the checked chance by more than one dot of 20? Then range text on that card comes from the dots. */
+export function splitDisagrees(plot: Dotplot): boolean {
+  return Math.abs(plot.rawOver - plot.over) > 1;
+}
+
+/** "Half his nights" and "8 in 10 nights" read off the 20 dots themselves (the middle 10 and the middle 16 of 20), and the middle of the two middle dots. */
+export function dotRanges(dots: readonly number[]): { half: [number, number]; eight: [number, number]; mid: number } | null {
+  if (dots.length !== 20) return null;
+  const at = (i: number): number => dots[i] as number;
+  return { half: [at(5), at(14)], eight: [at(2), at(17)], mid: (at(9) + at(10)) / 2 };
+}
+
