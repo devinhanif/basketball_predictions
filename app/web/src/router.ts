@@ -45,6 +45,8 @@ export type Route =
   | { name: "help"; code: string | null; q: string | null }
   /** Key terms; `term` is the anchor to scroll to, `q` the search box. */
   | { name: "terms"; term: string | null; q: string | null }
+  /** Learn: "Eight ways a game goes", a static page about games already played. */
+  | { name: "shapes" }
   /** A betting tools screen (the "bet" prefix). Only ever parsed in a build with the betting switch on (./features). */
   | BetRoute
   /** Anything the app could not have linked to; `hash` is what was asked for. */
@@ -94,6 +96,11 @@ export function topHref(name: TopName, artifact: boolean = IS_ARTIFACT): string 
   if (artifact) return `#${ARTIFACT_NAME[name]}`;
   if (name === "help") return "#/help/errors";
   return name === "today" ? "#/" : `#/${name === "settings" ? "prefs" : name}`;
+}
+
+/** Hash for the Learn page "Eight ways a game goes". */
+export function shapesHref(artifact: boolean = IS_ARTIFACT): string {
+  return artifact ? "#shapes" : "#/shapes";
 }
 
 /** Hash for where a forecast came from: the game's win chance, or a prop when player and stat are given. */
@@ -236,6 +243,8 @@ export function parse(hash: string): Route {
       if ((t !== null && !/^[a-z0-9-]{1,40}$/.test(t)) || (s !== null && s !== "" && !okId(s))) return notFound;
       return { name: "terms", term: t, q: s === "" ? null : s };
     }
+    case "shapes":
+      return extra || query !== "" ? notFound : { name: "shapes" };
     case "source": {
       const gid = id(parts[1]);
       if (gid === null) return notFound;
@@ -341,6 +350,8 @@ export function plainName(route: Route): TopName | null {
     case "scorecard":
     case "tests":
       return route.name;
+    case "shapes":
+      return null;
     case "picks":
     case "settings":
     case "signals":

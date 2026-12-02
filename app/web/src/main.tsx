@@ -23,6 +23,7 @@ import "./colour.css";
 import "./terminal.css";
 import "./uipass.css";
 import "./team.css";
+import "./shapes.css";
 
 applyTheme(getPrefs().theme);
 applyDensity(getPrefs().density);

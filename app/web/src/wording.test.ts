@@ -43,7 +43,7 @@ describe("B-1: nothing says a game-level chance is checked", () => {
 // list: they legitimately say "our checked chance".
 const GAME_LEVEL_FILES = [
   "components.tsx", "pages/Game.tsx", "pages/GameMarkets.tsx", "teamMarkets.ts", "pages/Today.tsx", "pages/DiscoverParts.tsx", "pages/Teams.tsx",
-  "words.ts", "combo/useCandidates.ts",
+  "words.ts", "combo/useCandidates.ts", "pages/Shapes.tsx", "shapes.ts",
 ];
 const ALLOWED = [/hasChecked/g, /not checked against results/gi, /not a checked chance/gi];
 export function strictViolations(text: string): string[] {

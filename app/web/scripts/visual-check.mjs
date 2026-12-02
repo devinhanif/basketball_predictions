@@ -94,6 +94,7 @@ const SCREENS = [
   ["record-guess", "#/record?tab=guess", ["learn"]],
   ["live", `#/live?date=${LIVE_NIGHT}`, ["learn"]],
   ["terms", "#/terms", ["learn", "market"]],
+  ["shapes", "#/shapes", ["learn"]],
   ["scorecard", "#/scorecard", ["learn", "market"]],
   ["tests", "#/tests", ["learn"]],
   ["help-errors", "#/help/errors", ["learn"]],
@@ -110,7 +111,7 @@ const BET_SCREENS = [
   ["bet-learn", "#/bet", ["learn"], { expect: "market-screen" }],
 ];
 // Routes the Learn lens promises carry no price words (the same set as learn-dom.mjs and route-walk.mjs).
-const LEARN_CHECKED = /^(discover|game|leg|swipe|picks|parlay|signals|hedge$|history|record|terms|source|scorecard|tests|help)/;
+const LEARN_CHECKED = /^(discover|game|leg|swipe|picks|parlay|signals|hedge$|history|record|terms|shapes|source|scorecard|tests|help)/;
 const WIDTHS = [
   [375, 812],
   [768, 1024],

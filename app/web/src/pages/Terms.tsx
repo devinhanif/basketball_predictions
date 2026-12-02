@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { IS_ARTIFACT } from "../env";
 import { count } from "../format";
 import { useLens } from "../prefs";
-import { termsHashFor, topHref } from "../router";
+import { shapesHref, termsHashFor, topHref } from "../router";
 import { allTerms, searchTerms, termHref, termsFor } from "../terms";
 import { PageHead, StateBlock } from "../ui";
 
@@ -44,6 +44,9 @@ export function Terms(props: { term: string | null; q: string | null }) {
           </>
         }
       />
+      <p class="small muted">
+        Not a word but a way of looking: <a href={shapesHref()}>Eight ways a game goes</a>.
+      </p>
       {hidden > 0 && !market ? <p class="small muted">{count(hidden)} more terms about the market are listed in the Market lens.</p> : null}
       {wantedHidden ? (
         <p class="kbanner tone-notice" role="status">

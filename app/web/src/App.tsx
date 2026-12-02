@@ -19,6 +19,7 @@ import { Admin } from "./pages/Admin";
 import { Welcome } from "./Welcome";
 import { Record } from "./pages/Record";
 import { Live } from "./pages/Live";
+import { Shapes } from "./pages/Shapes";
 import { Terms } from "./pages/Terms";
 import { SourcePage } from "./Provenance";
 import { ScorecardPage } from "./pages/Scorecard";
@@ -116,6 +117,9 @@ export function App() {
       break;
     case "terms":
       page = <Terms term={route.term} q={route.q} />;
+      break;
+    case "shapes":
+      page = <Shapes />;
       break;
     case "source":
       page = <SourcePage gameId={route.gameId} playerId={route.playerId} stat={route.stat} />;

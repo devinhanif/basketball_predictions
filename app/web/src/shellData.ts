@@ -4,7 +4,7 @@ import { api } from "./api";
 import { buildNotices, unreadCount, withOlderRead, type Notice } from "./alerts";
 import { deskOf, useDesk } from "./deskStore";
 import { canSeeAdmin, useIdentity } from "./identity";
-import { gameHref, legHref, topHref, type TopName } from "./router";
+import { gameHref, legHref, shapesHref, topHref, type TopName } from "./router";
 import type { SearchItem } from "./search";
 import { longDate, tipTime } from "./format";
 import { useUserState } from "./userState";
@@ -55,6 +55,7 @@ export const SCREEN_ITEMS: SearchItem[] = [
   { kind: "screen", label: "Swipe", sub: "Over or under, graded after", href: topHref("swipe") },
   { kind: "screen", label: "My picks", sub: "Your paper picks and your friends'", href: topHref("picks") },
   { kind: "screen", label: "Preferences", sub: "Theme, detail level, odds format, density, notifications", href: topHref("settings"), words: "settings theme mode odds decimal american compact" },
+  { kind: "screen", label: "Eight ways a game goes", sub: "Learn: the eight shapes games take, described after they are played", href: shapesHref(), words: "learn shapes scripts blowout grind overtime back-and-forth rout" },
   { kind: "screen", label: "Key terms", sub: "Plain definitions of every word used here", href: topHref("terms"), words: "glossary definitions help" },
   { kind: "screen", label: "Error codes", sub: "What each failure screen's code means, and what to do", href: topHref("help"), words: "error problem help code" },
   ...(IS_ARTIFACT

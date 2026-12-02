@@ -10,6 +10,7 @@ import { ModelView } from "./ComboScriptModel";
 import { readHist, SCRIPT_REALISED, SCRIPT_SHORT, SCRIPT_NAME, SEPARATE_HISTORY, scriptView, scriptWords, statusWord, type ScriptRow } from "./script";
 import { SCRIPTS, type ComboGame, type ScriptName } from "./types";
 import { statEntries } from "./engine";
+import { shapesHref } from "../router";
 
 export type Sub = "model" | "history";
 
@@ -106,6 +107,9 @@ export function ScriptTab(props: { ctx: Ctx; game: ComboGame; sub: Sub }) {
     <div class="stack">
       <section class="panel cb-top" aria-label="Game script">
         <Chooser ctx={ctx} game={game} script={script} onPick={setScript} analyst={analyst} chance={!showHistory} />
+        <p class="small muted cb-shapes-link">
+          Games take more than four shapes. <a href={shapesHref()}>Eight ways a game goes</a>: what they looked like after they were played.
+        </p>
       </section>
       {showHistory ? (
         <HistoryView ctx={ctx} game={game} script={script} analyst={analyst} />

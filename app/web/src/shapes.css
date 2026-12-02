@@ -1,0 +1,38 @@
+/* "Eight ways a game goes" (Learn). Tokens only; both themes and both looks read the same variables. */
+.shape-list {
+  list-style: none;
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--sp-3);
+}
+.shape-card {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 6px);
+  padding: var(--sp-3);
+}
+.shape-card > * + * {
+  margin-top: var(--sp-2);
+}
+.shape-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-2);
+}
+.shape-name {
+  margin: 0;
+  font-size: var(--fs-base);
+}
+.shape-share {
+  color: var(--muted);
+  font-size: var(--fs-sm, 0.875rem);
+}
+.shape-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
