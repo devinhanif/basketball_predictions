@@ -25,8 +25,9 @@ Guards
     reads season-2026 games only, as the app's game-scripts export does (rule 4.4, Devin's O3a as
     re-picked after the adversary's B1). Season 2025 is never read.
   * Every function that reads a score of a window game (outcomes, the as-of total feature, player stats)
-    takes a ``LookState`` and raises unless it is open. A ``LookState`` comes only from ``look_state``;
-    the commands feed it the real clock (``_today_et``).
+    takes a ``LookState`` and raises unless it is open. ``run`` and ``run-s`` get theirs only from
+    ``look_state`` on the real clock (``_today_et``); the draft-only ``forecasts`` builds an input-only
+    state to read earlier games' totals as the app's ``mu_t`` input, and refuses once the rule is frozen.
 """
 
 from __future__ import annotations
@@ -59,7 +60,7 @@ RULE_SHA256: str | None = None  # set in the freeze commit itself (rule text sha
 FREEZE_MSG = (
     "prereg(GAME_SCRIPTS_FORWARD): "  # the freeze commit's subject starts with this + RULE_SHA256
 )
-CODE_PATHS = ("nba/parlay", "nba/export", "research/eval/game_scripts_forward_eval.py")
+CODE_PATHS = ("nba", "research/eval")  # M2 (rev 4): no tracked or untracked change here at the look
 OUT_REL = "reports/prereg_game_scripts_forward/results.json"
 OUT_S_REL = "reports/prereg_game_scripts_forward/results_s.json"
 LINE_CAL_LIVE_RESULTS = "reports/prereg_line_cal_live/results.json"
@@ -77,7 +78,8 @@ SCRIPTS = (
     *FOUR,
     "regular",
 )  # revision 3: the regular game is the complement of the union of the four
-D_SCRIPTS = ("blowout", "close", "regular")  # the scripts whose P varies by game (through mu_m)
+D_SCRIPTS = ("blowout", "close")  # family D (C2 default b: regular is printed, no word)
+RELI_SCRIPTS = ("blowout", "close", "regular")  # the scripts whose P varies by game (through mu_m)
 S_I_SCRIPTS = (
     FOUR  # regular's conditional is the unconditional number (no shift), so S-i is identically 0
 )
@@ -88,6 +90,7 @@ STATS = ("pts", "reb", "ast", "fg3m")
 N_LOOK = 750
 N_MIN = 600
 BACKSTOP = date(2027, 3, 28)
+FREEZE_DEADLINE = date(2026, 12, 28)  # M3: a later freeze cannot reach N_MIN at 95% coverage
 SETTLE_H = 36
 B = 2000
 SEED = 20261110
@@ -105,7 +108,12 @@ WIN_VERSION = (
 REL_BINS = {
     "blowout": (0.0, 0.30, 0.35, 0.40, 0.50, 1.0),
     "close": (0.0, 0.20, 0.25, 0.30, 1.0),
-    "regular": (0.0, 0.15, 0.20, 0.25, 1.0),
+    "regular": (
+        0.0,
+        0.16,
+        0.18,
+        1.0,
+    ),  # S5: from the label-free P range on 303 stamps (0.117-0.190)
 }
 MU_M_BINS = (0.0, 5.0, 10.0, math.inf)
 BLOWOUT_ABS, CLOSE_ABS, TOTAL_DELTA = 15, 5, 12.0
@@ -163,16 +171,58 @@ def verify_frozen(repo: Path) -> str:
     status = next((ln for ln in doc.read_text().splitlines() if ln.startswith("Status:")), "")
     if "FROZEN" not in status:
         raise Refused("status line does not say FROZEN")
+    times = _git(repo, "show", "-s", "--format=%cI%x09%P", c).stdout.strip().split("\t")
+    own = datetime.fromisoformat(times[0])
+    parents = times[1].split() if len(times) > 1 else []
+    if parents:
+        par = datetime.fromisoformat(
+            _git(repo, "show", "-s", "--format=%cI", parents[0]).stdout.strip()
+        )
+        if own < par:
+            raise Refused(
+                f"freeze commit {c[:8]} has a committer date before its parent's ({own} < {par})"
+            )
+    if own.astimezone(ET).date() > FREEZE_DEADLINE:
+        raise Refused(
+            f"freeze commit dated {own.astimezone(ET).date()} is past the deadline {FREEZE_DEADLINE}"
+        )
     return c
 
 
 def verify_code_unchanged(repo: Path, commit: str) -> None:
-    """The look executes the frozen code: no difference between the freeze commit and the working tree
-    on the scored code paths (committed or not)."""
-    if _git(repo, "diff", "--quiet", commit, "--", *CODE_PATHS, check=False).returncode != 0:
+    """The look executes the freeze commit itself (rule 4.1, M2): HEAD is the freeze commit, and there is
+    no tracked or untracked change under ``nba/`` or ``research/eval/``."""
+    head = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    if head != commit:
         raise Refused(
-            f"scored code changed since the freeze commit {commit[:8]}: {', '.join(CODE_PATHS)}"
+            f"HEAD {head[:8]} is not the freeze commit {commit[:8]}: run from a worktree at it"
         )
+    dirty = _git(
+        repo, "status", "--porcelain", "--untracked-files=all", "--", *CODE_PATHS
+    ).stdout.strip()
+    if dirty:
+        raise Refused(f"tracked or untracked changes under {', '.join(CODE_PATHS)}: {dirty[:200]}")
+
+
+SERVED_MODULES = (
+    "nba.parlay.combo",
+    "nba.parlay.combo_hist",
+    "nba.parlay.combo_build",
+    "nba.parlay.game_model",
+    "nba.export.combo_stage",
+    "nba.export.build",
+)
+
+
+def verify_served_modules(repo: Path) -> None:
+    """The served modules are imported from this repo, not from another tree on ``sys.path``."""
+    import importlib
+
+    root = repo.resolve()
+    for name in SERVED_MODULES:
+        f = getattr(importlib.import_module(name), "__file__", None)
+        if f is None or not Path(f).resolve().is_relative_to(root):
+            raise Refused(f"{name} is loaded from {f}, not from {root}")
 
 
 def verify_no_earlier_look(repo: Path, rel: str) -> None:
@@ -375,13 +425,15 @@ def family_p(
     return out
 
 
-def family_d(y: dict[str, F64], p: dict[str, F64], dates: Sequence[Any]) -> dict[str, Any]:
+def family_d(
+    y: dict[str, F64], p: dict[str, F64], dates: Sequence[Any], scripts: Sequence[str] = D_SCRIPTS
+) -> dict[str, Any]:
     out: dict[str, Any] = {}
     pv: list[float] = []
-    for i, s in enumerate(D_SCRIPTS):
+    for s in scripts:
         c = float(p[s].mean())
         diff = (p[s] - y[s]) ** 2 - (c - y[s]) ** 2
-        bd = boot_means(diff, dates, rng_for(3, i))
+        bd = boot_means(diff, dates, rng_for(3, SCRIPTS.index(s)))
         pv.append(p_less_than_zero(bd))
         out[s] = {
             "dbrier": float(diff.mean()),
@@ -389,7 +441,7 @@ def family_d(y: dict[str, F64], p: dict[str, F64], dates: Sequence[Any]) -> dict
             "p_one_sided": pv[-1],
             "constant": c,
         }
-    for s, a in zip(D_SCRIPTS, bh(pv), strict=True):
+    for s, a in zip(scripts, bh(pv), strict=True):
         r = out[s]
         r["p_bh"] = a
         r["word"] = (
@@ -511,7 +563,7 @@ def descriptives(df: pl.DataFrame, sd_t: float | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {}
     dates = df["et_date"].to_list()
     rel: dict[str, Any] = {}
-    for s in D_SCRIPTS:
+    for s in RELI_SCRIPTS:
         p, y = df[f"p_{s}"].to_numpy(), df[f"y_{s}"].to_numpy().astype(float)
         edges = REL_BINS[s]
         rows = []
@@ -532,7 +584,7 @@ def descriptives(df: pl.DataFrame, sd_t: float | None = None) -> dict[str, Any]:
         a, b_ = _logistic_fit(x, y)
         ud, inv = np.unique(np.asarray([str(d) for d in dates]), return_inverse=True)
         members = [np.flatnonzero(inv == k) for k in range(len(ud))]
-        rng = rng_for(7, D_SCRIPTS.index(s))
+        rng = rng_for(7, RELI_SCRIPTS.index(s))
         slopes = []
         for _ in range(B):
             pick = rng.integers(0, len(ud), len(ud))
@@ -571,7 +623,7 @@ def descriptives(df: pl.DataFrame, sd_t: float | None = None) -> dict[str, Any]:
                 "n": int(m.sum()),
                 "gap": float((y[m] - p[m]).mean()) if m.sum() else None,
             }
-        if s in D_SCRIPTS:
+        if s in RELI_SCRIPTS:
             for lo, hi in zip(MU_M_BINS[:-1], MU_M_BINS[1:], strict=True):
                 m = (absm >= lo) & (absm < hi)
                 cell[f"abs_mu_m_{lo:g}_{hi:g}"] = {
@@ -580,6 +632,10 @@ def descriptives(df: pl.DataFrame, sd_t: float | None = None) -> dict[str, Any]:
                 }
         sl[s] = cell
     out["slices"] = sl
+    # S6: integer support. The served close chance includes the normal's mass on |M| < 0.5, a final margin
+    # of 0, which cannot happen (ties go to overtime); printed beside the realised overtime share (run only)
+    if "p_m0" in df.columns:
+        out["integer_support"] = {"p_margin_zero_mean": float(df["p_m0"].mean())}  # type: ignore[arg-type]
     return out
 
 
@@ -643,7 +699,13 @@ def look_state(rows: pl.DataFrame, freeze: date, today: date, now_utc: datetime)
     database itself lists games dated D or later (so a clock moved forward cannot open a look on the
     games that exist today), and every game through D is settled."""
     w = rows.filter(pl.col("et_date") > freeze)
-    elig = w.filter(pl.col("final") & pl.col("stamped") & (pl.col("et_date") < today))
+    # M1 (rev 4): D is never later than the backstop, whatever day the run happens
+    elig = w.filter(
+        pl.col("final")
+        & pl.col("stamped")
+        & (pl.col("et_date") < today)
+        & (pl.col("et_date") <= BACKSTOP)
+    )
     per = elig.group_by("et_date").agg(pl.len().alias("n")).sort("et_date")
     cum, d_look, n_look = 0, None, 0
     for d, n in per.iter_rows():
@@ -712,6 +774,26 @@ def load_scores(
     ).pl()
     refuse_seasons(g["season"].to_list())
     return g.drop("season")
+
+
+def overtime_share(
+    con: duckdb.DuckDBPyConnection, game_ids: Sequence[str], state: LookState
+) -> float | None:
+    """S6, descriptive: share of games that went to overtime (a team's player minutes above 250, against
+    240 in regulation and 265 after one overtime). None when the box table is absent."""
+    _need_open(state)
+    has = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_name = 'player_game_stats_played'"
+    ).fetchone()
+    if not game_ids or not has or not has[0]:
+        return None
+    r = con.execute(
+        "SELECT avg(CASE WHEN m > 250 THEN 1.0 ELSE 0.0 END) FROM (SELECT game_id, max(tm) AS m FROM "
+        "(SELECT game_id, team_id, sum(minutes) AS tm FROM player_game_stats_played "
+        "WHERE game_id IN (SELECT unnest(?)) GROUP BY 1, 2) GROUP BY 1)",
+        [list(game_ids)],
+    ).fetchone()
+    return None if r is None or r[0] is None else float(r[0])
 
 
 def as_of_mu_t(
@@ -888,6 +970,7 @@ def _game_records(
         yy = realised(int(r["margin"]), int(r["total"]), mt)
         recs.append(
             {"game_id": str(r["game_id"]), "et_date": r["et_date"], "mu_m": mm, "mu_t": mt, "total": int(r["total"]),
+             "p_m0": _phi((0.5 - mm) / sdm) - _phi((-0.5 - mm) / sdm),
              **{f"p_{s}": pr[s] for s in SCRIPTS}, **{f"y_{s}": int(yy[s]) for s in SCRIPTS}}
         )  # fmt: skip
     return recs, max_dev
@@ -936,12 +1019,15 @@ def score_games(frame: pl.DataFrame, sd_t: float | None = None) -> dict[str, Any
     p = {s: frame[f"p_{s}"].to_numpy().astype(float) for s in SCRIPTS}
     fp = family_p(y, p, dates, games)
     fd = family_d(y, p, dates)
+    reg = strip_words(family_d(y, p, dates, ("regular",)))["regular"]  # C2 (b): printed, no word
     if frame.height < N_MIN:
         for r in fp.values():
             r["word"] = "INSUFFICIENT_DATA"
         for r in fd.values():
             r["word"] = "INSUFFICIENT_DATA"
-    return {"P": fp, "D": fd, "descriptive": descriptives(frame, sd_t)}
+    desc = descriptives(frame, sd_t)
+    desc["regular_dbrier"] = {k: v for k, v in reg.items() if k != "p_bh"}
+    return {"P": fp, "D": fd, "descriptive": desc}
 
 
 def printed_only(res: dict[str, Any]) -> dict[str, Any]:
@@ -1022,6 +1108,7 @@ def _preflight(root: Path, repo: Path) -> tuple[str, date]:
     """Every refusal that needs no database: frozen rule, unchanged code, pinned inputs."""
     commit = verify_frozen(repo)
     verify_code_unchanged(repo, commit)
+    verify_served_modules(repo)
     _check_pins(root, repo)
     return commit, freeze_et_date(repo, commit)
 
@@ -1090,6 +1177,9 @@ def cmd_run(root: Path, repo: Path) -> dict[str, Any]:
         con.close()
         facts.close()
     res.update({"freeze_commit": commit, "run_at_utc": now.isoformat(timespec="seconds")})
+    res["freeze_commit_times"] = _git(  # S7: committer time of the freeze and of its first parent
+        repo, "show", "-s", "--format=%cI", commit, f"{commit}^", check=False
+    ).stdout.split()
     s_ready = (repo / LINE_CAL_LIVE_RESULTS).exists()
     res["S"] = "COMPUTE_WITH_run-s" if s_ready else "DEFERRED_LINE_CAL_LIVE"
     out_p = repo / OUT_REL
@@ -1119,6 +1209,9 @@ def _score_window(
         res["printed"] = printed_only(score_games(frame, params.total_sd)) if frame.height else None
     else:
         res.update(score_games(frame, params.total_sd))
+        if frame.height:
+            ot = overtime_share(con, frame["game_id"].to_list(), st)
+            res["descriptive"].setdefault("integer_support", {})["realised_overtime_share"] = ot
     if other is not None:
         res["OTHER_WIN_VERSION"] = {
             "label": "printed, no word",
@@ -1222,6 +1315,7 @@ def synthetic(
         yy = {s: bool(rng.random() < min(1.0, max(0.0, pr[s] + gap))) for s in SCRIPTS}
         real[gid] = yy
         recs.append({"game_id": gid, "et_date": d, "mu_m": mm, "mu_t": mt, "total": int(round(mt + rng.normal(0, 18.82))),
+                     "p_m0": _phi((0.5 - mm) / 13.63) - _phi((-0.5 - mm) / 13.63),
                      **{f"p_{s}": pr[s] for s in SCRIPTS}, **{f"y_{s}": int(yy[s]) for s in SCRIPTS}})  # fmt: skip
         for j in range(16):
             u = float(rng.uniform(0.3, 0.7))

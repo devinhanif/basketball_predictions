@@ -249,7 +249,9 @@ def _git(repo: Path, *args: str, date_iso: str | None = None) -> str:
     ).stdout
 
 
-def _frozen_repo(tmp_path: Path) -> tuple[Path, str]:
+def _frozen_repo(
+    tmp_path: Path, freeze_iso: str = "2026-11-02T12:00:00-05:00", parent_iso: str | None = None
+) -> tuple[Path, str]:
     import shutil
 
     repo = tmp_path / "repo"
@@ -260,15 +262,10 @@ def _frozen_repo(tmp_path: Path) -> tuple[Path, str]:
         shutil.copy(REAL_REPO / rel, repo / rel)
     sha = h.rule_text_sha(repo / h.RULE_DOC)
     _git(repo, "init", "-q")
+    if parent_iso is not None:
+        _git(repo, "commit", "-q", "--allow-empty", "-m", "parent", date_iso=parent_iso)
     _git(repo, "add", ".")
-    _git(
-        repo,
-        "commit",
-        "-q",
-        "-m",
-        f"prereg(GAME_SCRIPTS_FORWARD): {sha}",
-        date_iso="2026-11-02T12:00:00-05:00",
-    )
+    _git(repo, "commit", "-q", "-m", f"prereg(GAME_SCRIPTS_FORWARD): {sha}", date_iso=freeze_iso)
     return repo, sha
 
 
@@ -309,6 +306,9 @@ def _freeze(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[Path, Path
     monkeypatch.setattr(
         h, "_today_et", lambda: (date(2026, 12, 20), datetime(2026, 12, 20, 15, tzinfo=UTC))
     )
+    # the temporary repo holds no nba/ package; the served modules come from this checkout, which
+    # test_served_modules_must_load_from_this_repo covers on its own
+    monkeypatch.setattr(h, "verify_served_modules", lambda _repo: None)
     return repo, root
 
 
@@ -744,3 +744,184 @@ def test_dryrun_uses_no_database(monkeypatch: pytest.MonkeyPatch) -> None:
     assert set(res["P"]) == set(h.SCRIPTS)
     n_grind = sum(1 for g in legs["game_id"].to_list() if real[g]["grind"])
     assert h.family_s(h.add_conditionals(legs, []), real)["grind"]["legs"] == n_grind
+
+
+# ---------------------------------------------------------------- revision 4 (adversary rev 3 read: M1-M3, S3, S7)
+
+
+def _daily_rows(first: date, last: date, per_day: int = 7) -> pl.DataFrame:
+    """Label-free look rows: ``per_day`` final, stamped games a day from ``first`` through ``last``."""
+    recs = []
+    d, k = first, 0
+    while d <= last:
+        for _ in range(per_day):
+            recs.append(
+                {"game_id": f"0022{k:06d}", "et_date": d, "final": True, "stamped": True,
+                 "tip_sched": datetime(d.year, d.month, d.day, 23, 30)}
+            )  # fmt: skip
+            k += 1
+        d += timedelta(days=1)
+    return pl.DataFrame(recs)
+
+
+@pytest.mark.parametrize("run_day", [date(2027, 3, 30), date(2027, 4, 8)])
+def test_backstop_caps_the_look_date_whatever_the_run_day(run_day: date) -> None:
+    """M1: 7 games a day from 12-21 give 686 games through 03-28 and 756 through 04-07. D is the
+    backstop with 686 games whether the run happens on 03-30 or on 04-08."""
+    rows = _daily_rows(date(2026, 12, 21), date(2027, 4, 10))
+    now = datetime(run_day.year, run_day.month, run_day.day, 20, tzinfo=UTC)
+    st = h.look_state(rows, date(2026, 12, 20), run_day, now)
+    assert st.look_date == h.BACKSTOP
+    assert st.n_at_look == 686
+    assert st.open
+
+
+def test_head_must_be_the_freeze_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """M2: any later commit, even outside nba/, means the tree that runs is not the frozen one."""
+    repo, sha = _frozen_repo(tmp_path)
+    monkeypatch.setattr(h, "RULE_SHA256", sha)
+    c = h.verify_frozen(repo)
+    (repo / "notes.txt").write_text("later\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "later", date_iso="2026-11-03T12:00:00-05:00")
+    with pytest.raises(h.Refused):
+        h.verify_code_unchanged(repo, c)
+
+
+@pytest.mark.parametrize("rel", ["nba/daily/new_module.py", "research/eval/helper.py"])
+def test_untracked_code_under_nba_or_research_eval_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rel: str
+) -> None:
+    """M2: an untracked module could be imported by the served path; it refuses."""
+    repo, sha = _frozen_repo(tmp_path)
+    monkeypatch.setattr(h, "RULE_SHA256", sha)
+    c = h.verify_frozen(repo)
+    h.verify_code_unchanged(repo, c)
+    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+    (repo / rel).write_text("x = 1\n")
+    with pytest.raises(h.Refused):
+        h.verify_code_unchanged(repo, c)
+
+
+def test_served_modules_must_load_from_this_repo(tmp_path: Path) -> None:
+    """M2: the served modules imported in this process come from the repo that runs, not another tree."""
+    h.verify_served_modules(REAL_REPO)
+    with pytest.raises(h.Refused):
+        h.verify_served_modules(tmp_path)
+
+
+def test_a_freeze_after_the_deadline_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M3: a freeze dated after 2026-12-28 (ET) cannot reach the 600 floor at 95% coverage."""
+    repo, sha = _frozen_repo(tmp_path)
+    monkeypatch.setattr(h, "RULE_SHA256", sha)
+    h.verify_frozen(repo)  # 2026-11-02
+    late, sha_l = _frozen_repo(tmp_path / "late", freeze_iso="2026-12-29T12:00:00-05:00")
+    monkeypatch.setattr(h, "RULE_SHA256", sha_l)
+    with pytest.raises(h.Refused, match="deadline"):
+        h.verify_frozen(late)
+    edge, sha_e = _frozen_repo(tmp_path / "edge", freeze_iso="2026-12-28T22:00:00-05:00")
+    monkeypatch.setattr(h, "RULE_SHA256", sha_e)
+    h.verify_frozen(edge)
+
+
+def test_freeze_committer_date_before_its_parent_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S7: a hand-set committer date earlier than the first parent's is refused; in order it passes."""
+    repo, sha = _frozen_repo(
+        tmp_path, freeze_iso="2026-12-01T12:00:00-05:00", parent_iso="2026-12-05T12:00:00-05:00"
+    )
+    monkeypatch.setattr(h, "RULE_SHA256", sha)
+    with pytest.raises(h.Refused, match="before its parent"):
+        h.verify_frozen(repo)
+    repo2, sha2 = _frozen_repo(
+        tmp_path / "ok",
+        freeze_iso="2026-12-05T12:00:00-05:00",
+        parent_iso="2026-12-01T12:00:00-05:00",
+    )
+    monkeypatch.setattr(h, "RULE_SHA256", sha2)
+    h.verify_frozen(repo2)
+
+
+def test_constants_are_the_frozen_values() -> None:
+    """S3: every threshold, size and seed the words depend on."""
+    assert (h.TOL_P, h.MISCAL_FLOOR, h.D_FLOOR, h.TOL_S) == (0.05, 0.02, -0.002, 0.03)
+    assert (
+        750,
+        600,
+        date(2027, 3, 28),
+        date(2026, 12, 28),
+    ) == (h.N_LOOK, h.N_MIN, h.BACKSTOP, h.FREEZE_DEADLINE)
+    assert (h.B, h.SEED, h.UNFORECAST_MAX, h.SETTLE_H) == (2000, 20261110, 0.05, 36)
+    assert (h.S_MIN_GAMES, h.S_MIN_LEGS) == (150, 2000)
+    assert h.CODE_PATHS == ("nba", "research/eval")
+    assert h.D_SCRIPTS == ("blowout", "close") and h.S_WORDS is False
+    assert h.SCRIPTS == ("blowout", "close", "shootout", "grind", "regular")
+
+
+def test_words_bind_on_the_date_ci_not_the_game_ci() -> None:
+    """S3: 800 games on 8 dates with same-night shocks of +-0.10: the game CI fits inside +-0.05, the
+    date CI does not, so the word is INCONCLUSIVE."""
+    rng = np.random.default_rng(5)
+    n, k = 800, 8
+    dates = [f"d{i % k}" for i in range(n)]
+    shock = np.array([0.10 if i % k % 2 == 0 else -0.10 for i in range(n)])
+    p = {s: np.full(n, 0.30) for s in h.SCRIPTS}
+    y = {s: (rng.random(n) < 0.30 + shock).astype(float) for s in h.SCRIPTS}
+    out = h.family_p(y, p, dates, [f"g{i}" for i in range(n)])
+    hit = [s for s in h.SCRIPTS if out[s]["ci_game"][0] >= -0.05 and out[s]["ci_game"][1] <= 0.05]
+    assert hit, "the construction must give a game CI inside the tolerance"
+    for s in hit:
+        assert not (out[s]["ci_date"][0] >= -0.05 and out[s]["ci_date"][1] <= 0.05)
+        assert out[s]["word"] != "CALIBRATED"
+
+
+def test_d_word_needs_the_bh_adjusted_p(monkeypatch: pytest.MonkeyPatch) -> None:
+    """S3: strongly informative chances read INFORMATIVE, and NOT_SHOWN once the BH-adjusted p is 1."""
+    rng = np.random.default_rng(8)
+    n = 3000
+    dates = [f"d{i // 10}" for i in range(n)]
+    p = {s: rng.uniform(0.05, 0.8, n) for s in h.SCRIPTS}
+    y = {s: (rng.random(n) < p[s]).astype(float) for s in h.SCRIPTS}
+    assert {r["word"] for r in h.family_d(y, p, dates).values()} == {"INFORMATIVE"}
+    monkeypatch.setattr(h, "bh", lambda pv: [1.0] * len(pv))
+    assert {r["word"] for r in h.family_d(y, p, dates).values()} == {"NOT_SHOWN"}
+
+
+@pytest.mark.parametrize(("missing", "fail"), [(4, False), (6, True)])
+def test_unforecast_limit_is_five_percent(missing: int, fail: bool) -> None:
+    """S3: 100 final games; more than 5% without a stamp voids the words."""
+    d = date(2026, 12, 15)
+    tip = datetime(2026, 12, 16, 0, 30)
+    rows = pl.DataFrame(
+        {
+            "game_id": [f"g{i}" for i in range(100)], "et_date": [d] * 100, "final": [True] * 100,
+            "stamped": [i >= missing for i in range(100)], "tip_sched": [tip] * 100, "tipoff": [tip] * 100,
+            "made_at": [tip - timedelta(minutes=70)] * 100, "version": [h.WIN_VERSION] * 100,
+            "p_home": [None if i < missing else 0.55 for i in range(100)],
+        }
+    )  # fmt: skip
+    scores = pl.DataFrame(
+        {"game_id": [f"g{i}" for i in range(100)], "margin": [7] * 100, "total": [228] * 100}
+    )
+    _, integ = h.scored_frame(rows, scores, {f"g{i}": 228.0 for i in range(100)}, SimpleParams())
+    assert integ["fail"] is fail and integ["unforecast"] == missing
+
+
+def test_regular_is_printed_with_its_dbrier_but_no_d_word() -> None:
+    """C2 (b): regular leaves family D; its dBrier against its own mean is printed with no word."""
+    frame, _, _ = h.synthetic(n_games=650, n_dates=90)
+    res = h.score_games(frame, 18.82)
+    assert set(res["D"]) == {"blowout", "close"}
+    reg = res["descriptive"]["regular_dbrier"]
+    assert "word" not in reg and "dbrier" in reg and "ci_date" in reg
+
+
+def test_integer_support_diagnostics_are_printed() -> None:
+    """S6: the forecast's mass on a final margin of 0 is printed (no word)."""
+    frame, _, _ = h.synthetic(n_games=650, n_dates=90)
+    res = h.score_games(frame, 18.82)
+    isd = res["descriptive"]["integer_support"]
+    assert 0.0 < isd["p_margin_zero_mean"] < 0.04
