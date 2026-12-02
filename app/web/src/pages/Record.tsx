@@ -4,7 +4,7 @@ import { Badge, PageHead, StateBlock, TabPanel, Tabs } from "../ui";
 import { api } from "../api";
 import { CalTag, Explain, ModelNote, View, WinCaveat } from "../components";
 import { plainModel } from "../plain";
-import { longDate, lineText, num, pct, tipTime } from "../format";
+import { longDate, lineText, num, pct, tipTime, chanceText } from "../format";
 import { TeamTag } from "../components";
 import { legHref, recordHref, topHref, type RecordTab } from "../router";
 import { useLens, useMode } from "../prefs";
@@ -49,7 +49,7 @@ function PlayerReplay(props: { p: PlayerView; stat: Stat; actual: number | null 
                   <>Line {lineText(prop.line)}: no checked chance at this line.</>
                 ) : (
                   <>
-                    Line {lineText(prop.line)}: we gave the over <b>{pct(prop.model_p_over)}</b> <CalTag source={prop.model_p_source} />.
+                    Line {lineText(prop.line)}: we gave the over <b>{chanceText(prop.model_p_over)}</b> <CalTag source={prop.model_p_source} />.
                   </>
                 )}
               </>

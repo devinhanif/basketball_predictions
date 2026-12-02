@@ -16,7 +16,7 @@ import { ChanceTap, InfoTap, type DotSource, type PanelChip } from "../Chance";
 import { boundReason, isBoundPct } from "../leg";
 import { TeamTag, View } from "../components";
 import { EarlyNote } from "../Early";
-import { bookLineLabel, lineText, longDate, pct, pctBounded, tipTime } from "../format";
+import { bookLineLabel, lineText, longDate, pct, pctBounded, tipTime, chanceText } from "../format";
 import { bandLines, madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText, type InfoFields } from "../info";
 import { useLens, useMode } from "../prefs";
 import { gameHref, legHref, playerHref } from "../router";
@@ -101,7 +101,7 @@ function PropBlock(props: {
         <h2 class="pc-prop-title">{what}</h2>
         <span class="pc-now">
           <ChanceTap
-            text={pct(now)}
+            text={chanceText(now)}
             what={`Chance of the ${side} for ${what}`}
             range={usually(gp, stat)}
             sure={sureWords(gp?.model_p_source ?? "line_cal", gp?.extrapolated ?? false)}
@@ -124,7 +124,13 @@ function PropBlock(props: {
         highlight={props.highlight}
         rule={(s) => `${SCRIPT_NAME[s]}: ${scriptWords(s, game, shared)}; tonight ${pct(scriptPrior(s, game, shared))}`}
       />
-      <PropRun gameId={game.game_id} playerId={props.playerId} stat={stat} states={runStates} />
+      {isBoundPct(chanceText(now)) ? (
+        <p class="small leg-bound" role="note">
+          {boundReason()}
+        </p>
+      ) : (
+        <PropRun gameId={game.game_id} playerId={props.playerId} stat={stat} states={runStates} />
+      )}
     </section>
   );
 }
@@ -151,7 +157,7 @@ function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp
         {noChance ? null : (
           <span class="pc-now">
             <ChanceTap
-              text={pctBounded(p, gp.extrapolated)}
+              text={pctBounded(p)}
               what={`Chance of the ${side} for ${what}`}
               range={usually(gp, stat)}
               sure={sureWords(gp.model_p_source, gp.extrapolated)}
@@ -181,9 +187,9 @@ function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp
           ))}
         </ul>
       ) : (
-        isBoundPct(pctBounded(p, gp.extrapolated)) ? (
+        isBoundPct(pctBounded(p)) ? (
           <p class="small leg-bound" role="note">
-            {boundReason(pctBounded(p, gp.extrapolated))}
+            {boundReason()}
           </p>
         ) : (
           <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "line", label: "At this line", line: gp.line, chance: p, side }]} />
@@ -221,7 +227,7 @@ export function AltBlock(props: { gameId?: string; playerId?: number; stat: Stat
         {chance === null ? null : (
           <span class="pc-now">
             <ChanceTap
-              text={pct(chance)}
+              text={chanceText(chance)}
               what={`Chance of the ${side} for ${what}`}
               range={usually(gp, stat)}
               sure="Calibrated using the book's main line: adjusted from how past chances like this came in, not checked at this line itself."
@@ -254,7 +260,13 @@ export function AltBlock(props: { gameId?: string; playerId?: number; stat: Stat
           <p class="pc-sub small muted">
             {IF_HE_PLAYS} {NO_SCRIPT_AT_ALT}
           </p>
-          {props.gameId !== undefined && props.playerId !== undefined ? <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "alt", label: "At this line", line, chance, side }]} /> : null}
+          {isBoundPct(chanceText(chance)) ? (
+            <p class="small leg-bound" role="note">
+              {boundReason()}
+            </p>
+          ) : props.gameId !== undefined && props.playerId !== undefined ? (
+            <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "alt", label: "At this line", line, chance, side }]} />
+          ) : null}
         </>
       )}
     </section>

@@ -3,14 +3,29 @@
 import { RunBlock, type RunState } from "./RunNights";
 import { loadDistribution, storedOf } from "./storedCache";
 import type { Stat } from "./types";
+import { BOUND_REASON } from "./leg";
+import { chanceText, isBoundText } from "./format";
 
 export { storedOf };
 
+/** The states a run may draw: a state whose chance prints as a bound is never run (R1: the bound is the one number for that state). */
+export function runnableStates(states: readonly RunState[]): RunState[] {
+  return states.filter((s) => s.chance === null || !isBoundText(chanceText(s.chance)));
+}
+
 export function PropRun(props: { gameId: string; playerId: number; stat: Stat; states: readonly RunState[] }) {
+  const states = runnableStates(props.states);
+  if (states.length === 0) {
+    return (
+      <p class="small leg-bound" role="note">
+        {BOUND_REASON}
+      </p>
+    );
+  }
   return (
     <RunBlock
       stat={props.stat}
-      states={props.states}
+      states={states}
       load={async () => {
         const d = await loadDistribution(props.gameId, props.playerId, props.stat);
         if (d === null) return null;

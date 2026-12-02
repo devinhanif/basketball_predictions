@@ -15,6 +15,30 @@ Json = dict[str, Any]
 
 SMALL_N = 10  # fewer prior games than this is a small sample (also in role_stats)
 
+BOUND_HI = 0.95  # a prop chance at or above this prints as "95%+" everywhere (R1, 2026-12-02)
+BOUND_LO = 0.05  # at or below this prints as "<5%"
+
+
+def chance_text(p: float) -> str:
+    """A prop chance as every screen and API sentence prints it: the same bound rule as the
+    one-line page's headline (web leg.ts chanceText). At a bound the bound is the one number."""
+    if p >= BOUND_HI - 1e-9:
+        return "95%+"
+    if p <= BOUND_LO + 1e-9:
+        return "<5%"
+    return f"{round(p * 100)}%"
+
+
+def bound_of(p: float | None) -> float | None:
+    """The bound a chance prints as, or None when it prints as a point."""
+    if p is None:
+        return None
+    if p >= BOUND_HI - 1e-9:
+        return BOUND_HI
+    if p <= BOUND_LO + 1e-9:
+        return BOUND_LO
+    return None
+
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
     """Wilson score interval for k hits in n games; None when there are no games."""

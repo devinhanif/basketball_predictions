@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..breakdown_pure import chance_text
 from .packet import Packet
 
 MAX_SENTENCES = 4
@@ -72,7 +73,7 @@ def _model(p: Packet) -> str:
     if p["flags"]["extrapolated"]:
         notes.append("the forecast does not reach this far into the tail")
     aside = f" ({'; '.join(notes)})" if notes else ""
-    s = f"Our model gives {_pct(m['p_hit'])} to go {p['side']} {_g(p['line'])}{aside}"
+    s = f"Our model gives {chance_text(m['p_hit'])} to go {p['side']} {_g(p['line'])}{aside}"
     if m["typical"] is not None:
         s += f", with a typical night near {m['typical']:.1f}"
     return s + "."
@@ -96,8 +97,8 @@ def _disagree(p: Packet) -> str | None:
         return None
     return (
         f"He went {p['side']} in {_pct(l10['rate'])} of his last {l10['n']} games, against "
-        f"{_pct(m['p_hit'])} from the model; the two measure different things, and neither is a "
-        "promise."
+        f"{chance_text(m['p_hit'])} from the model; the two measure different things, and "
+        "neither is a promise."
     )
 
 

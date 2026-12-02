@@ -2,7 +2,7 @@
 // the export (parlay_of_day.json through /api/contracts/top). Template text only: no model, no invented number, no stake.
 import type { TopContract } from "./api";
 import { engineSpeaksFor } from "./nights";
-import { pct } from "./format";
+import { pct, chanceText } from "./format";
 
 export const PICK_COUNT = 5;
 const FETCH_COUNT = 50;
@@ -68,8 +68,8 @@ export function whyText(c: TopContract): string {
   const w = x?.model_weight ?? null;
   const b =
     w === 0
-      ? `The model defers to the market until its record clears the gate, so its chance is the market's middle, ${pct(c.model_prob)}; buying at the ${price} ask plus the ${fee} fee leaves it ${c.ev < 0 ? "negative" : "positive"}.`
-      : `Model ${pct(c.model_prob)} against a ${price} price and a ${fee} fee.`;
+      ? `The model defers to the market until its record clears the gate, so its chance is the market's middle, ${chanceText(c.model_prob)}; buying at the ${price} ask plus the ${fee} fee leaves it ${c.ev < 0 ? "negative" : "positive"}.`
+      : `Model ${chanceText(c.model_prob)} against a ${price} price and a ${fee} fee.`;
   return a === "" ? b : `${a} ${b}`;
 }
 

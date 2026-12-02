@@ -197,10 +197,10 @@ describe("the calibrated number alone", () => {
     expect(read({ ...base, rung_cal: null }, 2.5).cal_note).toBe(CAL_NOT_EXPORTED);
     expect(read({ ...base, rung_cal: null }, 2.5).p_cal).toBeNull();
   });
-  it("keeps a calibrated 0 and 1 and a raw edge value exactly", () => {
+  it("keeps a calibrated 0 and 1 exactly, and prints the 0 as the bound <5% (R1)", () => {
     const r = read({ ...base, rung_cal: { ...RUNG, lines: [{ line: 0.5, p_over: 1 }, { line: 9.5, p_over: 0 }] } }, 9.5);
     expect(r.p_cal).toBe(0);
-    expect(calibratedLine(r)).toContain("0%");
+    expect(calibratedLine(r)).toContain("<5%");
     expect(read({ ...base, rung_cal: { ...RUNG, lines: [{ line: 0.5, p_over: 1 }] } }, 0.5).p_cal).toBe(1);
     expect(pOver(PGE, 9.5)).toBe(0);
   });

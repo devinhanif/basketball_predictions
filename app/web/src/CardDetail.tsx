@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { api } from "./api";
-import { priceText, bookName, lineText, num, pct } from "./format";
+import { priceText, bookName, lineText, num, pct, chanceText } from "./format";
 import { Explain, View } from "./components";
 import { plainModel } from "./plain";
 import { gameHref } from "./router";
@@ -186,11 +186,11 @@ export function LineSlider({ card }: { card: CardView }) {
         <>
           <div class="ls-read" aria-live="polite">
             <div class="ls-side">
-              <div class="big-num num">{pct(r.p_over)}</div>
+              <div class="big-num num">{chanceText(r.p_over)}</div>
               <div class="alt-tag">over</div>
             </div>
             <div class="ls-side">
-              <div class="big-num num">{pct(r.p_under)}</div>
+              <div class="big-num num">{chanceText(r.p_under)}</div>
               <div class="alt-tag">under</div>
             </div>
           </div>

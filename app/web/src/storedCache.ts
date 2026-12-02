@@ -13,10 +13,26 @@ export function storedOf(d: Distribution): Stored | null {
 }
 
 const cache = new Map<string, Promise<Distribution | null>>();
+let version = "";
+
+/** The export's data version (the manifest's, from /api/meta). A new one drops every cached table, so a refreshed export never shows old dots (re-read minor). */
+export function noteDataVersion(v: unknown): void {
+  if (typeof v !== "string" || v === "" || v === version) return;
+  version = v;
+  cache.clear();
+}
+
+/** The cache key: the data version is part of it, so a table from an older export can never answer for a newer one. */
+export function cacheKey(gameId: string, playerId: number, stat: string): string {
+  return `${version}|${gameId}|${playerId.toString()}|${stat}`;
+}
+
+/** How many tables are held (tests). */
+export const cachedCount = (): number => cache.size;
 
 /** The served distribution (null when absent); a failed fetch is not cached, so a later tap tries again. */
 export function loadDistribution(gameId: string, playerId: number, stat: string): Promise<Distribution | null> {
-  const key = `${gameId}|${playerId.toString()}|${stat}`;
+  const key = cacheKey(gameId, playerId, stat);
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   const p = honestyApi.distribution(gameId, playerId, stat).then((r) => (r.data.kind === "absent" ? null : r.data.data));

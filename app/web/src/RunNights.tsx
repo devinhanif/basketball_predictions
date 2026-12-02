@@ -6,7 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { statWord } from "./altLines";
 import { DotRender, STAT_AXIS } from "./combo/DotPlot";
-import { pct, lineText } from "./format";
+import { lineText, chanceText } from "./format";
 import { landedCount, rainAt, useMotion, useOnScreen, usePageVisible } from "./motion";
 import { useMode } from "./prefs";
 import { colRange, layoutRun, AXIS_H, type Layout } from "./runLayout";
@@ -61,7 +61,7 @@ export function inTenNights(p: number): string {
 /** The sentence that says the chance in the state the run is for. Always on screen with the run. */
 export function chanceSentence(s: RunState): string {
   if (s.chance === null) return "";
-  return `${s.chanceLabel ?? "Our checked chance"}, going ${s.side} ${lineText(s.line)}: ${inTenNights(s.chance)} (${pct(s.chance)}).`;
+  return `${s.chanceLabel ?? "Our checked chance"}, going ${s.side} ${lineText(s.line)}: ${inTenNights(s.chance)} (${chanceText(s.chance)}).`;
 }
 
 const RUN_REST = "The spread around it is the model's stored range, shown as made-up nights. You get a fresh thousand each run. The nights illustrate the number; they are not extra evidence for it.";
@@ -288,6 +288,9 @@ function CountTable(props: { run: Run; unit: string }) {
 }
 
 /** The 20-dot plot a lay reader ends on (U3): the same prop in the same state, filled dots = round(20 x the chance). */
+/** A Simple run with no stored whole-number table ends on its own picture and the tally, and says why there is no 20-dot cut (re-read minor). */
+export const NO_CUT_SAY = "No 20-dot picture here: this prop has no stored whole-number table, so the run above is the picture.";
+
 export function TwentyDots(props: { stored: Stored; state: RunState; unit: string; stat?: string; rerunKey?: string }) {
   const { state } = props;
   const d = twentyDots(props.stored, state.line, state.chance, state.side);
@@ -385,7 +388,7 @@ export function RunPanel(props: {
         </p>
       ) : (
         <>
-          {!analyst && done ? (
+          {!analyst && done && twentyDots(props.stored, state.line, state.chance, state.side) !== null ? (
             <div class="run-cut">
               <TwentyDots stored={props.stored} state={state} unit={unit} stat={props.stat} />
             </div>
@@ -412,6 +415,11 @@ export function RunPanel(props: {
             </span>
           </p>
           <p class="small muted run-not-record">{NOT_A_RECORD}</p>
+          {!analyst && done && twentyDots(props.stored, state.line, state.chance, state.side) === null ? (
+            <p class="small muted run-no-cut" role="note">
+              {NO_CUT_SAY}
+            </p>
+          ) : null}
           <p class="sr-only" role="status">
             {done ? `${fmt(finalTally)} of ${fmt(N_RUN)} made-up nights ${shownSide} ${lineText(state.line)}.` : ""}
           </p>

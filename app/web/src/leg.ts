@@ -4,6 +4,7 @@ import type { LadderRow, LegModel, LegPrices, Side, Tally } from "./legTypes";
 import type { PSource } from "./types";
 import { FIT_MIN_LINE, onKalshiGrid } from "./altLines";
 import { devigOver } from "./stats";
+import { chanceText, isBoundText } from "./format";
 
 /** The ladder row for a line, if the API computed one at exactly that line. */
 export function ladderAt(ladder: readonly LadderRow[], line: number): LadderRow | null {
@@ -28,16 +29,14 @@ export function rowPrice(row: LadderRow, side: Side): number | null {
   return side === "over" ? row.over_price : row.under_price;
 }
 
-/** A model chance. The stored grid stops at 5% and 95%, so those two ends read as bounds, not points. */
+/** A prop chance as the one-line page prints it: the one bound rule (format.chanceText). */
 export function modelPct(p: number): string {
-  if (p >= 0.95 - 1e-9) return "95%+";
-  if (p <= 0.05 + 1e-9) return "<5%";
-  return `${Math.round(p * 100).toString()}%`;
+  return chanceText(p);
 }
 
 /** Does a printed chance read as a bound rather than a point? */
 export function isBoundPct(text: string): boolean {
-  return text === "95%+" || text === "<5%";
+  return isBoundText(text);
 }
 
 /** The chance a run and its dots may state: the tile's chance when the tile prints it as a point; null when the tile prints a bound or nothing. */
@@ -46,10 +45,12 @@ export function pointOf(tileChance: number | null): number | null {
 }
 
 /** Where the run would be at a bound: one plain reason, and no other number (fix round, M1). */
-export function boundReason(text: string): string {
-  const past = text === "95%+" ? "above 95%" : "below 5%";
-  return `No run of made-up nights here: the chance is only known to be ${past}, and a run or a dot picture would have to show an exact number we do not have.`;
+export function boundReason(): string {
+  return BOUND_REASON;
 }
+
+/** The bound reason (R1, 2026-12-02): says what is true, makes no claim that the number is unknown. */
+export const BOUND_REASON = "The headline shows this chance as a bound, so no run of made-up nights is drawn here.";
 
 /** "6 of 10". */
 export function ofText(hits: number, n: number): string {

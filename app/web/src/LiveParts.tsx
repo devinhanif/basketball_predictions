@@ -304,7 +304,7 @@ function TrackerRow({ t, locked }: { t: Tracker; locked: boolean }) {
         {t.expected !== null ? ` · even pace ${t.expected.toFixed(1)}` : ""}
         {t.chance !== null ? (
           <>
-            {" · "}pre-game chance of the over <b>{pctBounded(t.chance, t.extrapolated)}</b> {t.source !== null ? <CalTag source={t.source} /> : null}
+            {" · "}pre-game chance of the over <b>{pctBounded(t.chance)}</b> {t.source !== null ? <CalTag source={t.source} /> : null}
           </>
         ) : locked ? null : (
           " · no calibrated pre-game number"

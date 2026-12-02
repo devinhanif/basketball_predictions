@@ -134,11 +134,36 @@ export function markTypedDigits(root: ParentNode): void {
   });
 }
 
+/** Marks one typed label (a no-op for anything else). */
+function markOne(el: Element | null): void {
+  const t = el?.closest<HTMLElement>(TYPED_SELECTOR) ?? null;
+  if (t === null) return;
+  const has = /\d/.test(t.textContent);
+  if (has && t.dataset["digits"] === undefined) t.dataset["digits"] = "";
+  else if (!has && t.dataset["digits"] !== undefined) delete t.dataset["digits"];
+}
+
+/** The typed labels a batch of mutations touched: added subtrees are searched, changed text only checks its own label. Never a whole-page query
+ * per mutation, so a run's tally writing every frame costs one closest() per frame (re-read minor). */
+export function markMutations(records: readonly MutationRecord[]): void {
+  for (const r of records) {
+    if (r.type === "characterData") {
+      markOne(r.target.parentElement);
+      continue;
+    }
+    markOne(r.target instanceof Element ? r.target : r.target.parentElement);
+    r.addedNodes.forEach((n) => {
+      if (n instanceof Element) {
+        markOne(n);
+        markTypedDigits(n);
+      } else markOne(n.parentElement);
+    });
+  }
+}
+
 /** Marks typed labels with digits as they appear (a mutation callback runs before the frame is painted, so no frame shows them half-typed). */
 export function watchTypedDigits(): void {
   if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
   markTypedDigits(document);
-  new MutationObserver(() => {
-    markTypedDigits(document);
-  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(markMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
 }

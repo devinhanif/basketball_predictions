@@ -7,6 +7,7 @@ import { chanceDotplot, dotRanges, splitDisagrees, splitGap, type Stored } from 
 import { loadStored } from "./storedCache";
 import { bandLines, infoLines, NOT_RECORDED, whyLine, type InfoFields, type RangeDetail } from "./info";
 import { CT_ZONE, stamp } from "./time";
+import { isBoundText } from "./format";
 import { InfoGlyph, Pop } from "./ui/Pop";
 
 export interface PanelChip {
@@ -31,7 +32,7 @@ export interface DotSource {
 }
 
 /** A chance printed as a bound ("95%+", "<5%") is not a point, so no picture of it is drawn (fix round, M1). */
-export const isBoundText = (text: string): boolean => /^(<\s?5%|95%\+)$/.test(text.trim());
+export { isBoundText };
 
 export function ChanceTap(props: {
   text: string;
@@ -84,10 +85,13 @@ export const DISAGREE_MIN = 3;
 export const disagreeLine = (gap: number): string =>
   `Our checked chance and the model's own range disagree here by ${gap.toString()} nights in 20; the picture follows the checked chance.`;
 
+/** A failed fetch says so plainly instead of showing bands with no picture (re-read minor). */
+export const STORED_FAILED = "The stored distribution could not be loaded. Tap again to retry.";
+
 /** The popover body for a sourced chance: fetches the stored table once, then draws the one picture (or, with no table, the labelled bands). */
 function SourcedRange(props: Omit<Parameters<typeof ChanceTap>[0], "align"> & { source: DotSource }) {
   const s = props.source;
-  const [stored, setStored] = useState<Stored | null | "loading">("loading");
+  const [stored, setStored] = useState<Stored | null | "loading" | "failed">("loading");
   useEffect(() => {
     let live = true;
     loadStored(s.gameId, s.playerId, s.stat).then(
@@ -95,7 +99,7 @@ function SourcedRange(props: Omit<Parameters<typeof ChanceTap>[0], "align"> & { 
         if (live) setStored(v);
       },
       () => {
-        if (live) setStored(null);
+        if (live) setStored("failed");
       },
     );
     return () => {
@@ -103,6 +107,7 @@ function SourcedRange(props: Omit<Parameters<typeof ChanceTap>[0], "align"> & { 
     };
   }, [s.gameId, s.playerId, s.stat]);
   if (stored === "loading") return <RangeBody {...props} dots={null} pending />;
+  if (stored === "failed") return <p class="small muted pop-failed" role="status">{STORED_FAILED}</p>;
   const pic = sourcedPicture(stored, props.detail ?? null, s);
   const dots = pic === null || s.chance === null ? null : { plot: pic.plot, side: s.side, rerun: `${s.side}|${s.line.toString()}|${s.chance.toFixed(4)}`, domain: STAT_AXIS[s.stat] ?? null, gap: pic.gap };
   return <RangeBody {...props} dots={dots} />;

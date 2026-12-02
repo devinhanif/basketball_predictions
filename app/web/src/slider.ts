@@ -5,7 +5,7 @@
 // P(over) = P(Y > k + 0.5) = P(Y >= k + 1) = p_ge[k + 1], and P(under) = 1 - P(over).
 // No expected value, no price maths and no advice word belongs in this file.
 
-import { bookName, pct } from "./format";
+import { bookName,  chanceText } from "./format";
 import { FIT_MIN_LINE, onKalshiGrid } from "./altLines";
 import type { LineCal, RungCal, Stat } from "./types";
 
@@ -78,8 +78,8 @@ export function calibratedLine(r: Pick<Reading, "p_cal" | "cal_book" | "source">
   if (r.p_cal === null) return null;
   const book = r.cal_book !== null ? bookName(r.cal_book) : "book";
   return r.source === "line_cal"
-    ? `${LINE_CAL_LABEL}: ${pct(r.p_cal)} (${LINE_CAL_WHY}, ${book} line, T493)`
-    : `${CAL_LABEL}: ${pct(r.p_cal)} (${CAL_WHY}; ${book} line)`;
+    ? `${LINE_CAL_LABEL}: ${chanceText(r.p_cal)} (${LINE_CAL_WHY}, ${book} line, T493)`
+    : `${CAL_LABEL}: ${chanceText(r.p_cal)} (${CAL_WHY}; ${book} line)`;
 }
 
 export function calibratedLabel(version: string): string {

@@ -7,12 +7,29 @@ export function pct(p: number, digits = 0): string {
   return `${(p * 100).toFixed(digits)}%`;
 }
 
-/** P(over) shown with a floor/ceiling when the stored quantile grid does not reach that far. */
-export function pctBounded(p: number, extrapolated: boolean): string {
-  if (!extrapolated) return pct(p);
-  if (p >= 0.9) return "95%+";
-  if (p <= 0.1) return "<5%";
-  return pct(p);
+/** Where a prop chance stops being printed as a point (R1, 2026-12-02): at or above 95% it reads "95%+", at or below 5% "<5%". */
+export const BOUND_HI = 0.95;
+export const BOUND_LO = 0.05;
+
+/**
+ * THE printer of a prop chance (one player, one stat, one line, one side). Every screen that prints such a chance goes through here, as
+ * does the API's sentence (breakdown_pure.chance_text), so the one-line page's headline, the card, list rows, the popover, the lab and the
+ * words agree: at a bound the bound is the one number for that state everywhere. `digits` only applies away from a bound.
+ */
+export function chanceText(p: number, digits = 0): string {
+  if (p >= BOUND_HI - 1e-9) return "95%+";
+  if (p <= BOUND_LO + 1e-9) return "<5%";
+  return digits === 0 ? `${Math.round(p * 100).toString()}%` : pct(p, digits);
+}
+
+/** Is a printed prop chance a bound rather than a point? */
+export function isBoundText(text: string): boolean {
+  return /^(<\s?5%|95%\+)$/.test(text.trim());
+}
+
+/** Kept for existing callers: the same bound rule as chanceText (the old extrapolated-only rule printed 91% as "95%+"). */
+export function pctBounded(p: number): string {
+  return chanceText(p);
 }
 
 export function american(price: number): string {

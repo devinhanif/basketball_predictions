@@ -1,7 +1,7 @@
 import { getTopContracts, type TopContract } from "./api";
 import { Avatar } from "./Avatar";
 import { View } from "./components";
-import { stamp, pct, tipTime } from "./format";
+import { stamp,  tipTime, chanceText } from "./format";
 import { isLegStat } from "./legTypes";
 import { legHref } from "./router";
 import type { ParlayState } from "./types";
@@ -45,7 +45,7 @@ function Pick({ c, rank, mode }: { c: TopContract; rank: number; mode: Mode }) {
         </div>
         <div>
           <dt>{c.context?.model_weight === 0 ? "Market middle (model weight 0)" : "Model chance"}</dt>
-          <dd>{pct(c.model_prob)}</dd>
+          <dd>{chanceText(c.model_prob)}</dd>
         </div>
         <div>
           <dt>EV per $1, after fees</dt>

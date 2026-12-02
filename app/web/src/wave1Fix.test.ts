@@ -22,7 +22,7 @@ import { altView } from "./pages/PlayerCard";
 import type { Distribution } from "./honesty";
 
 /** The sentences this round wrote, pinned (fix round 2026-12-02). */
-const BOUND_REASON_HIGH = "No run of made-up nights here: the chance is only known to be above 95%, and a run or a dot picture would have to show an exact number we do not have.";
+const BOUND_REASON_HIGH = "The headline shows this chance as a bound, so no run of made-up nights is drawn here.";
 const DISAGREE_SENTENCE = "Our checked chance and the model's own range disagree here by {N} nights in 20; the picture follows the checked chance.";
 
 interface Row {
@@ -159,8 +159,8 @@ describe("M1: at a bound the run, its tally and the dots state no number", () =>
     const r = fx.find((x) => x.table !== null && checkedStates(x).length > 0) as Row;
     const s = { ...(checkedStates(r)[0] as RunState), chance: pointOf(0.97) };
     expect(render(h(RunBlock, { stat: r.stat, states: [s], stored: { table: r.table }, startOpen: true, seed: 1, animate: false }))).toBe("");
-    expect(boundReason("95%+")).toBe(BOUND_REASON_HIGH);
-    expect(boundReason("<5%")).toContain("below 5%");
+    expect(boundReason()).toBe(BOUND_REASON_HIGH);
+    expect(boundReason()).not.toMatch(/do not have|not know|unknown/);
   });
   it("a chance tap that prints a bound draws no dots", () => {
     expect(isBoundText("95%+")).toBe(true);

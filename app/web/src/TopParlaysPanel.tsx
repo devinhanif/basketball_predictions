@@ -1,6 +1,6 @@
 import { api } from "./api";
 import { Explain, View } from "./components";
-import { priceText, bookName, lineText, longDate, pct, signed, stamp } from "./format";
+import { priceText, bookName, lineText, longDate, pct, signed, stamp, chanceText } from "./format";
 import { capBooks, evCautious, evVerdict, plainText, testCodesIn, ticketBook } from "./plain";
 import { defaultNight } from "./nights";
 import { legHref } from "./router";
@@ -45,13 +45,13 @@ function LegRow({ leg, illustration }: { leg: TpLeg; illustration: boolean }) {
         <div class="tp-leg-why">
           <p class="small">{plainText(leg.reason)}</p>
           <p class="small muted num">
-            Our model says {pct(leg.p_cal)}, adjusted for how past chances like this turned out. Price
+            Our model says {chanceText(leg.p_cal)}, adjusted for how past chances like this turned out. Price
             stamped {stamp(leg.price_at)}, before tip.
           </p>
           <Explain label="Show the exact details">
             <ul class="plain small">
               <li>{capBooks(leg.reason)}</li>
-              <li>Model source: {leg.model_source}. Calibrated chance {pct(leg.p_cal)}.</li>
+              <li>Model source: {leg.model_source}. Calibrated chance {chanceText(leg.p_cal)}.</li>
             </ul>
           </Explain>
           {!illustration && isLegStat(leg.stat) ? (

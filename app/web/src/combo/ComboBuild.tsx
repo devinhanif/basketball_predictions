@@ -1,6 +1,7 @@
 // Framing 4, build your own, as a search (Devin, 2026-12-01): type a player or a team, tap a line chip to put the leg on the slip, flip a leg
 // over or under on the slip itself. Every offered line has a checked chance: the book's own line and the Kalshi-grid rungs the export covers.
 // Legs in one game are tied together by the model; legs in different games are independent (the file stores no link between games).
+import { chanceText } from "../format";
 import { useMemo, useState } from "preact/hooks";
 import { ALT_LABEL, nPlus, onKalshiGrid, rungMap } from "../altLines";
 import { useMode } from "../prefs";
@@ -74,9 +75,9 @@ export function candidatesOf(ctx: Ctx, game: ComboGame, pgame: ComboGame, detail
 function ChipButton(props: { chip: Chip; on: boolean; analyst: boolean; onTap: () => void; full: boolean }) {
   const { chip } = props;
   return (
-    <button type="button" class="cb-linechip" aria-pressed={props.on} disabled={props.full && !props.on} onClick={props.onTap} aria-label={`${props.on ? "Remove" : "Add"} ${nPlus(chip.line).toString()}+ ${STAT_NAME[chip.stat] ?? chip.stat}, chance ${pc(chip.p, props.analyst ? 1 : 0)}`}>
+    <button type="button" class="cb-linechip" aria-pressed={props.on} disabled={props.full && !props.on} onClick={props.onTap} aria-label={`${props.on ? "Remove" : "Add"} ${nPlus(chip.line).toString()}+ ${STAT_NAME[chip.stat] ?? chip.stat}, chance ${chanceText(chip.p, props.analyst ? 1 : 0)}`}>
       <b class="num">{nPlus(chip.line).toString()}+</b>
-      <span class="num small">{pc(chip.p, props.analyst ? 1 : 0)}</span>
+      <span class="num small">{chanceText(chip.p, props.analyst ? 1 : 0)}</span>
       {chip.kind === "posted" ? <span class="small muted">book</span> : null}
     </button>
   );
@@ -325,7 +326,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
                   const moved = given.some((x) => x.game_id === l.game_id);
                   return (
                     <li key={`${l.game_id}|${l.player_id.toString()}|${l.stat}`} class="small">
-                      {legWords(l, g)}: <span class="num">{pc(r.p, analyst ? 1 : 0)}</span>
+                      {legWords(l, g)}: <span class="num">{chanceText(r.p, analyst ? 1 : 0)}</span>
                       {moved ? (
                         <>
                           {" "}then <span class="num">{pc(r.p_given_win, analyst ? 1 : 0)}</span> if {teamName(ctx, (given.find((x) => x.game_id === l.game_id) as TeamWinLeg).team)} wins

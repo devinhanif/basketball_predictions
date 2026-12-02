@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
 import { CalTag, View } from "../components";
 import { StateBlock } from "../ui";
-import { longDate, lineText, num, pct } from "../format";
+import { longDate, lineText, num, pct, chanceText } from "../format";
 import { LOCK_NOTE, loadRounds, makeRound, newSeed, saveRounds, scoreOf, type Guess, type GuessRound, type Score } from "../record";
 import { STAT_LABEL, type GuessCard, type GuessDeck, type GuessReveal } from "../types";
 import { useLoad } from "../useLoad";
@@ -116,7 +116,7 @@ function Round(props: { card: GuessCard; index: number; total: number; onDone: (
           </p>
           {rev.model_p_over !== null && rev.model_p_source !== null && rev.model_p_source !== "model" ? (
             <p class="num">
-              The model gave the over <b>{pct(rev.model_p_over)}</b> <CalTag source={rev.model_p_source} />.
+              The model gave the over <b>{chanceText(rev.model_p_over)}</b> <CalTag source={rev.model_p_source} />.
             </p>
           ) : (
             <p class="small muted">{LOCK_NOTE}</p>

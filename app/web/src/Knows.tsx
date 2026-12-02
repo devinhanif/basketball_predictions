@@ -1,6 +1,6 @@
 import { api } from "./api";
 import { CalTag, Explain, View } from "./components";
-import { lineText, pct, stamp } from "./format";
+import { lineText, pct, stamp, chanceText } from "./format";
 import { legHref } from "./router";
 import { percentAlong } from "./slider";
 import { STAT_LABEL, type GameKnows, type KnowsNews, type KnowsSnap, type PlayerKnows, type PSource } from "./types";
@@ -102,7 +102,7 @@ function ForecastRow(props: { s: KnowsSnap; prev: KnowsSnap | null; scale: { lo:
             <>
               {s.p_over !== null && props.source !== "model" ? (
                 <>
-                  ; over {lineText(props.line)}: <b>{pct(s.p_over)}</b> <CalTag source={props.source} />
+                  ; over {lineText(props.line)}: <b>{chanceText(s.p_over)}</b> <CalTag source={props.source} />
                 </>
               ) : null}
             </>

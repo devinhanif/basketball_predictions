@@ -22,7 +22,7 @@ function Side(props: { player: string; stat: Stat; line: number; side: "over" | 
         {player} {doesText(stat, line, side)} {inTen(p, extra)}
       </div>
       <div class="alt-num">
-        <div class="big-num num">{pctBounded(p, extra)}</div>
+        <div class="big-num num">{pctBounded(p)}</div>
         <div class="alt-tag">{side}</div>
       </div>
     </div>

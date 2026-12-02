@@ -7,7 +7,7 @@ import "./liveCard.css";
 import { useMemo, useState } from "preact/hooks";
 import { Avatar } from "./Avatar";
 import { CalTag } from "./components";
-import { american, bookName, count, pct } from "./format";
+import { american, bookName, count, chanceText } from "./format";
 import {
   SORT_LABEL,
   STAT_CAP,
@@ -92,7 +92,7 @@ export function CardRowView(props: { r: CardRow; card: LiveCard; book: ChangeBoo
         {r.fouls !== null && r.status !== "dnp" ? ` · ${r.fouls.toString()} ${r.fouls === 1 ? "foul" : "fouls"}` : ""}
         {r.chance !== null ? (
           <>
-            {" · "}before the game: <b>{pct(r.chance)}</b> {r.chance_source !== null ? <CalTag source={r.chance_source} /> : null}
+            {" · "}before the game: <b>{chanceText(r.chance)}</b> {r.chance_source !== null ? <CalTag source={r.chance_source} /> : null}
           </>
         ) : null}
       </p>

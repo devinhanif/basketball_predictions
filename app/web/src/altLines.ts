@@ -7,7 +7,7 @@
 // Every other line (above the main line, below the support, a prop with no rung_cal, a prop with no book line) has NO number: the screen
 // says so and shows the labelled bands. The raw model number is never offered here (T491: raw is overconfident by 2-5 points at
 // 80-90%). Alt-line chances borrow their calibration from the book's main line, not from extra model skill (T494).
-import { pct } from "./format";
+import {  chanceText } from "./format";
 import type { PSource, RungCal, Stat } from "./types";
 
 /** What this module needs of a prop: PropView and KeyProp both satisfy it. */
@@ -167,5 +167,5 @@ export function previewLines(p: AltSubject): { line: number; p: number }[] {
 export function previewText(p: AltSubject): string | null {
   const lines = previewLines(p);
   if (lines.length === 0) return null;
-  return lines.map((x) => `${nPlus(x.line).toString()}+ ${pct(x.p)}`).join(" · ");
+  return lines.map((x) => `${nPlus(x.line).toString()}+ ${chanceText(x.p)}`).join(" · ");
 }

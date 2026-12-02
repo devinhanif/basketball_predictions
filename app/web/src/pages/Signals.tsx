@@ -3,9 +3,8 @@ import { PageHead, StateBlock } from "../ui";
 import { Avatar } from "../Avatar";
 import { CertaintyChip, DeskAge, DeskGate, SectionNote } from "../DeskUI";
 import { correctionLinks, newestFirst, type Desk, type DeskObservation } from "../desk";
-import { longDate } from "../format";
+import { longDate, chanceText } from "../format";
 import { cents, signedCents } from "../desk";
-import { pct } from "../format";
 import { statLabelOf } from "./DiscoverParts";
 import { Icon } from "../icons";
 
@@ -142,7 +141,7 @@ function Body({ desk }: { desk: Desk }) {
                     <span class="num keep-nums">
                       <b>{h.edge_cents !== null ? signedCents(h.edge_cents, 1) : "-"}</b>
                       <span class="muted small">{h.price_cents !== null ? `${cents(h.price_cents)} ask · stored edge after fee` : "no price stored"}</span>
-                      <span class="muted small">{h.model_prob !== null ? `model ${pct(h.model_prob)}, unproven` : ""}</span>
+                      <span class="muted small">{h.model_prob !== null ? `model ${chanceText(h.model_prob)}, unproven` : ""}</span>
                     </span>
                   </li>
                 ))}

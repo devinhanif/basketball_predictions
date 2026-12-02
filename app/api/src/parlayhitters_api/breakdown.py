@@ -39,6 +39,7 @@ from .breakdown_pure import (
     SMALL_N,
     _market_chance,
     _price_say,
+    chance_text,
     default_line,
     half_grid,
     hit_state,
@@ -594,7 +595,7 @@ def build(
     role = _role(ctx)
     name = str(player["name"])
     if model.available and model.p_hit is not None:
-        model.say = f"Our model gives {name} {round(model.p_hit * 100)}% to go {side} {use:g}" + (
+        model.say = f"Our model gives {name} {chance_text(model.p_hit)} to go {side} {use:g}" + (
             " (the forecast does not reach this far into the tail)." if model.extrapolated else "."
         )
         typical = f"a typical night near {model.typical:.1f} {STAT_LABEL[stat].lower()}"

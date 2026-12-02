@@ -80,7 +80,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
             <>
               {propLineText(p)} {"·"}{" "}
               <ChanceTap
-                text={pctBounded(p.model_p_over, p.extrapolated)}
+                text={pctBounded(p.model_p_over)}
                 what={`Chance of the over for ${what}`}
                 range={usuallyText(p.q25, p.q75, STAT_SHORT[p.stat])}
                 sure={sureWords(p.model_p_source, p.extrapolated)}

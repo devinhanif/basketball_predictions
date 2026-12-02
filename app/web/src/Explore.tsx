@@ -3,7 +3,7 @@ import { Q } from "./questions";
 import { api } from "./api";
 import { Avatar } from "./Avatar";
 import { Explain, View } from "./components";
-import { priceText, lineText, pct } from "./format";
+import { priceText, lineText, pct, chanceText } from "./format";
 import type { Lens } from "./prefs";
 import { evVerdict } from "./plain";
 import { hideBook, modelLine, calibratedLine, offeredLines, read, snapHalf } from "./slider";
@@ -219,7 +219,7 @@ function PriceBlock(props: { card: CardView; q: number | null; side: "over" | "u
             </div>
             <div>
               <dt>{props.qLabel}</dt>
-              <dd class="num">{props.q === null ? "no calibrated number at this line" : pct(props.q, 1)}</dd>
+              <dd class="num">{props.q === null ? "no calibrated number at this line" : chanceText(props.q, 1)}</dd>
             </div>
             <div>
               <dt>Gap (model minus break-even)</dt>
@@ -334,11 +334,11 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
           <>
             <div class="ls-read" aria-live="polite">
               <div class="ls-side">
-                <div class="big-num num">{pct(pOver)}</div>
+                <div class="big-num num">{chanceText(pOver)}</div>
                 <div class="alt-tag">over</div>
               </div>
               <div class="ls-side">
-                <div class="big-num num">{pct(pUnder)}</div>
+                <div class="big-num num">{chanceText(pUnder)}</div>
                 <div class="alt-tag">under</div>
               </div>
             </div>

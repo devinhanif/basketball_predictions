@@ -45,9 +45,9 @@ describe("format", () => {
   });
 
   it("does not print a tail the grid does not contain", () => {
-    expect(pctBounded(0.95, true)).toBe("95%+");
-    expect(pctBounded(0.05, true)).toBe("<5%");
-    expect(pctBounded(0.62, false)).toBe("62%");
+    expect(pctBounded(0.95)).toBe("95%+");
+    expect(pctBounded(0.05)).toBe("<5%");
+    expect(pctBounded(0.62)).toBe("62%");
   });
 
   it("shows tip times in Eastern time", () => {

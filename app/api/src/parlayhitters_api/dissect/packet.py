@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..breakdown import HEADS_UP_GAP, LAST_N, RECENT_N, SMALL_N, Breakdown, Tally
+from ..breakdown_pure import bound_of
 
 Packet = dict[str, Any]
 
@@ -108,6 +109,8 @@ def build_packet(b: Breakdown) -> Packet:
         "model": {
             "available": m.available,
             "p_hit": m.p_hit,
+            # the bound a "95%+" / "<5%" sentence prints (R1): numguard reads it back from here
+            "bound": bound_of(m.p_hit),
             "p_over": m.p_over,
             "p_under": m.p_under,
             "no_cal_here": m.no_cal_here,

@@ -12,7 +12,7 @@ import { ExplorePanel } from "../Explore";
 import { PlayerKnowsPanel } from "../Knows";
 import { OnItChip } from "../SharedUI";
 import { lineText, longDate, tipTime } from "../format";
-import { boundReason, chanceSource, ladderAt, modelPct, offeredLegLines, pointOf, rowModel } from "../leg";
+import { boundReason, chanceSource, ladderAt, offeredLegLines, pointOf, rowModel } from "../leg";
 import { gameHref, legHref, topHref } from "../router";
 import { Door, DoorGroup } from "../Doors";
 import { JOBS } from "../jobs";
@@ -227,7 +227,7 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
           {runStat !== null && !IS_ARTIFACT ? (
             pointChance === null && tileChance !== null ? (
               <p class="small leg-bound" role="note">
-                {boundReason(modelPct(tileChance))}
+                {boundReason()}
               </p>
             ) : (
               <PropRun gameId={data.game_id} playerId={data.player_id} stat={runStat} states={[{ key: "line", label: "At this line", line: shown, chance: pointChance, side }]} />

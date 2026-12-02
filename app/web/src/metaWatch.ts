@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api } from "./api";
 import { IS_ARTIFACT } from "./env";
 import { failureOf, reasonOf } from "./errors";
+import { noteDataVersion } from "./storedCache";
 import { CT_ZONE, ageNote, stamp, stampShort } from "./time";
 
 export const POLL_MS = 5 * 60_000;
@@ -62,6 +63,7 @@ export function useMetaLine(): MetaLine {
         (r) => {
           if (!alive) return;
           const m = r.data as MetaLike | null;
+          if (!r.fromCache) noteDataVersion(m?.data_version);
           if (initial) {
             first = m && typeof m.data_version === "string" ? m.data_version : null;
             setLine({ ...metaText(m, IS_ARTIFACT), newer: null, fromCache: r.fromCache });

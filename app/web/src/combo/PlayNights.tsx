@@ -3,7 +3,7 @@
 // stops at 20; no sound, no celebration: a hit night is a check mark and nothing louder. With prefers-reduced-motion it is a static grid
 // of the 20 nights. The exact joint chance stays on the screen the whole time.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { pct } from "../format";
+import { pct, chanceText } from "../format";
 import { useMode } from "../prefs";
 import { evaluateCombo } from "./engine";
 import { NIGHTS, playReducer, seedOf, slipSim, twentyNights, type Night, type PlayAction, type PlayState } from "./nights";
@@ -284,7 +284,7 @@ export function PlayNights(props: {
       {analyst ? (
         <p class="small muted num">
           seed {seed.toString()} · pool {(20000).toLocaleString("en-US")} copula draws · each leg's chance:{" "}
-          {props.legs.map((l, i) => `${words[i] ?? ""} ${pct(slipMarginal(l, props))}`).join("; ")}
+          {props.legs.map((l, i) => `${words[i] ?? ""} ${chanceText(slipMarginal(l, props))}`).join("; ")}
         </p>
       ) : null}
     </section>
