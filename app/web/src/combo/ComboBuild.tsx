@@ -10,6 +10,7 @@ import { Card } from "../ui";
 import { CLOSED_SENTENCE, Face, Faces, HowToRead, teamName, OUT_OF_RANGE_NOTE, ResultBlock, legWords, matchup, pc, type Ctx } from "./Bits";
 import { searchRank, searchScore, teamWords } from "./buildSearch";
 import { PlayNights } from "./PlayNights";
+import { RunSlip } from "./RunSlip";
 import { evaluateCombo, evaluateGiven, intervalProb, lineToBounds, statEntries } from "./engine";
 import { winLegsOf, useNight } from "./useCandidates";
 import { SCRIPT_TITLE, STAT_NAME, offerableLines, scriptGeneric } from "./script";
@@ -351,6 +352,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
         <Card title="The combined chance" tone="verdict">
           <ResultBlock r={result} sameGame={sameGame} />
           <PlayNights legs={live} gamesById={gamesById} shared={ctx.payload.shared} script={script} pJoint={result.p_joint} pIndependent={result.p_independent} />
+          <RunSlip legs={live} gamesById={gamesById} shared={ctx.payload.shared} script={script} pJoint={result.p_joint} />
         </Card>
       ) : null}
       <HowToRead ctx={ctx}>

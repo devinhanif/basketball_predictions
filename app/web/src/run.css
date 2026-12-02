@@ -76,3 +76,21 @@
   text-align: left;
   font-weight: 400;
 }
+
+/* the slip's thousand: a field of small cells and, in Analyst only, the running share against the exact chance */
+.runslip-closed {
+  margin-top: var(--sp-2, 8px);
+}
+.runslip-wrap {
+  display: grid;
+  gap: var(--sp-2, 8px);
+  min-width: 0;
+}
+.runslip-field,
+.runslip-wobble {
+  display: block;
+  max-width: 100%;
+}
+.runslip-wobble-say {
+  margin: 0;
+}
