@@ -1257,7 +1257,7 @@ th {
   gap: 2px;
 }
 .probbar i {
-  display: block; /* no width transition: a chance bar changes by a hard switch, never by sliding through in-between chances (motion.css, U6) */
+  display: block; /* the width slides through the motion system (motion.css, "bars slide"); the percent beside it switches */
 }
 .pb-over {
   background: var(--accent);

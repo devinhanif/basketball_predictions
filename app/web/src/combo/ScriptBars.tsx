@@ -1,7 +1,11 @@
 // The four mini square bars of the player card: for one prop, the chance if the game goes each way. A tick marks tonight's chance, the
 // bar is the chance in the script (on the same fixed 30% to 70% scale as the combo screen's bar), green where it rises and red where it
-// falls, and the percent sits at the end. A bar changes by a hard switch (it used to slide from the tick to its value; a bar
-// sliding between two chances shows chances that are not the answer, UX playbook U6). Numbers are the card's own (combo/playerCard.ts); nothing here computes a chance.
+// falls, and the percent sits at the end. On first show, and whenever the side or the line changes, each bar slides from the tick to its value
+// (Devin, 2026-11-30: script bars slide; restored 2026-12-02 through the motion system, off under reduced motion and the Motion setting). A bar is a
+// mark of a quantity, not a picture of outcomes; the percent beside it never slides or counts (it switches). Numbers are the card's own
+// (combo/playerCard.ts); nothing here computes a chance.
+import { useEffect, useState } from "preact/hooks";
+import { motionOn } from "../motion";
 import { changeInHundred, changePct, pct } from "../format";
 import { BAR_MAX, BAR_MIN } from "./Bar";
 import { SCRIPT_NAME } from "./script";
@@ -12,9 +16,20 @@ const at = (p: number): number => (Math.min(BAR_MAX, Math.max(BAR_MIN, p)) - BAR
 
 export function MiniBar(props: { now: number; script: number; label: string }) {
   const { now, script } = props;
-  // A bar shows its value at once (it used to start at the tick and slide: motion.css, U6).
+  // With motion on, the first paint is at the tick and the next frame is the value: the slide (motion.css, "bars slide"). With motion off the
+  // value is drawn at once.
+  const [shown, setShown] = useState(() => !motionOn());
+  useEffect(() => {
+    if (shown) return;
+    const id = requestAnimationFrame(() => {
+      setShown(true);
+    });
+    return () => {
+      cancelAnimationFrame(id);
+    };
+  }, [shown]);
   const a = at(now);
-  const b = at(script);
+  const b = shown ? at(script) : a;
   const up = script >= now;
   const lo = Math.min(a, b);
   const hi = Math.max(a, b);

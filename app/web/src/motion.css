@@ -9,6 +9,9 @@
  * Primitives: screen enter, staggered list entrance, sheet rise, one scan line, section labels that type once, press feedback, a pulse on
  * live things, and the rain (used by the one-prop run and the slip run). Pictures of outcomes are never morphed (UX playbook U6): they are
  * re-run (the rain falls again) or cut; nothing here slides one answer into another.
+ * BARS are different (Devin, 2026-11-30, restored 2026-12-02): a bar is a mark of a quantity, not a picture of outcomes, so the chance bars (the
+ * over/under bar, the player card's four game-shape bars, the combo script bars) slide to a new value. That one rule moves width and left on small
+ * absolutely placed marks (the named exception to "transform and opacity only"); the percent text beside a bar never slides or counts.
  */
 :root {
   --m-fast: 140ms;
@@ -209,5 +212,13 @@
 /* the rain: an item that falls into place (the slip's field of nights; the one-prop canvas does the same in script) */
 :root[data-motion="full"] .m-fall {
   animation: m-fall var(--m-med) var(--m-settle) backwards;
+}
+
+/* bars slide: the over/under bar, the player card's game-shape bars, the combo script bars (Devin, 2026-11-30; restored 2026-12-02). A bar is a mark
+   of a quantity; dot pictures and simulated nights never slide (they re-run). The number beside a bar switches. */
+:root[data-motion="full"] :is(.probbar i, .mb-fill, .mb-seg, .mb-tick, .cb-bar-band, .cb-bar-now, .cb-bar-script) {
+  transition:
+    width var(--m-slow) var(--m-settle),
+    left var(--m-slow) var(--m-settle);
 }
 

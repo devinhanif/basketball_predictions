@@ -768,8 +768,7 @@ html[data-mode="simple"] .mb-end b {
 .player-card-link {
   margin: 8px 0;
 }
-/* the combo screen's script bars change by a hard switch (they used to slide; a bar sliding between two chances shows chances that are not
-   the answer, so it was removed with the motion system: motion.css, U6) */
+/* the combo screen's script bars slide when the script changes: motion.css, "bars slide" (Devin, 2026-11-30; restored 2026-12-02) */
 
 /* ---- 15. the combo screens: sentences and names in Manrope (numbers stay mono), Simple rounded, rows that fit a phone ---- */
 .cb-term,

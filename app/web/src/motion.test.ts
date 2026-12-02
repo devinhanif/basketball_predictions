@@ -144,4 +144,21 @@ describe("motion.css", () => {
     expect(read("main.tsx")).toContain('import "./motion.css"');
     expect(read("main.artifact.tsx")).toContain('import "./motion.css"');
   });
+  it("bars slide (Devin, 2026-11-30; restored 2026-12-02): the three chance bars carry a width/left transition under data-motion=full, and only they do", () => {
+    const rule = m.match(/:root\[data-motion="full"\] :is\(([^)]*)\)\s*\{([^}]*)\}/g)?.find((r) => /width var\(--m-slow\)/.test(r)) ?? "";
+    for (const sel of [".probbar i", ".mb-fill", ".mb-seg", ".cb-bar-band", ".cb-bar-now", ".cb-bar-script"]) expect(rule, sel).toContain(sel);
+    expect(rule).toMatch(/left var\(--m-slow\)/);
+    // no picture of outcomes slides: no width/left/transform transition names a dot, the dot plot or a run
+    for (const f of allCss()) {
+      for (const r of css(f).matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+        if (!/transition[a-z-]*:/.test(r[2] ?? "")) continue;
+        expect(r[1] ?? "", `${f}: a transition on a picture of outcomes`).not.toMatch(/\.dot\b|\.dotplot|\.run-|\.runslip|\.diststrip|\.ds-bar/);
+      }
+    }
+  });
+  it("the four game-shape bars start at the tick and slide only with motion on; with it off the value is drawn at once", () => {
+    const sb = read("combo/ScriptBars.tsx");
+    expect(sb).toMatch(/useState\(\(\) => !motionOn\(\)\)/);
+    expect(sb).toMatch(/const b = shown \? at\(script\) : a;/);
+  });
 });
