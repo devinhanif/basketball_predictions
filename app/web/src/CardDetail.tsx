@@ -5,7 +5,7 @@ import { Explain, View } from "./components";
 import { plainModel } from "./plain";
 import { gameHref } from "./router";
 import { calibrationFooter, hideBook, modelLine, calibratedLine, offeredLines, quantile, read, snapHalf } from "./slider";
-import { Chips, DistStrip, ProbBar } from "./Viz";
+import { Chips, DistStrip, ProbBar, stripBars } from "./Viz";
 import { LineSteps } from "./LineSteps";
 import { wilson } from "./stats";
 import { useLoad } from "./useLoad";
@@ -176,10 +176,11 @@ export function LineSlider({ card }: { card: CardView }) {
         </div>
       </div>
       {lines.length > 0 ? <LineSteps id={id} lines={lines} line={line} onLine={setLine} analyst={analyst} marks={marks} /> : null}
-      <DistStrip pge={card.dist.p_ge} line={line} model={model} unit={STAT_LABEL[stat].toLowerCase()} />
+      <DistStrip pge={card.dist.p_ge} line={line} chance={r.p_over} model={model} unit={STAT_LABEL[stat].toLowerCase()} />
       <p class="small muted num ds-key">
-        Bars are the model's chance of each count. Shaded: the middle 80% ({quantile(card.dist.p_ge, 0.1)} to {quantile(card.dist.p_ge, 0.9)}).
-        Solid line: your line. Dotted: the model's line. Accent bars: over.
+        {r.p_over === null
+          ? `Bars are the model's stored chance of each count. Shaded: the middle 80% (${quantile(card.dist.p_ge, 0.1).toString()} to ${quantile(card.dist.p_ge, 0.9).toString()}). Solid line: your line. Dotted: the model's line. No side is coloured: there is no checked chance at this line.`
+          : `Bars are the chance of each count, split at your line by the checked chance below; the shape on each side is the model's stored one. Shaded: the middle 80% (${quantile(stripBars(card.dist.p_ge, line, r.p_over).table, 0.1).toString()} to ${quantile(stripBars(card.dist.p_ge, line, r.p_over).table, 0.9).toString()}). Solid line: your line. Dotted: the model's line. Accent bars: over.`}
       </p>
       {r.p_over !== null && r.p_under !== null ? (
         <>

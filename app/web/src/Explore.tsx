@@ -302,9 +302,11 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
           the line card on this page does not follow it, and it does not follow the line card.
         </p>
         {lines.length > 0 ? <LineSteps id={id} lines={lines} line={line} onLine={setLine} analyst={analystMode} marks={marks} label={STAT_LABEL[stat]} /> : null}
-        <DistStrip pge={dist} line={line} model={unchanged ? model : null} unit={STAT_LABEL[stat].toLowerCase()} />
+        <DistStrip pge={dist} line={line} chance={pOver} model={unchanged ? model : null} unit={STAT_LABEL[stat].toLowerCase()} />
         <p class="small muted num ds-key">
-          Bars are the chance of each count. Shaded: the middle 80%. Solid line: your line. Accent bars: over.
+          {pOver === null
+            ? "Bars are the stored chance of each count. Shaded: the middle 80%. Solid line: your line. No side is coloured: there is no checked chance here."
+            : `Bars are the chance of each count, split at your line by the ${unchanged ? "checked" : "scaled"} chance below; the shape on each side is the stored one. Shaded: the middle 80%. Solid line: your line. Accent bars: over.`}
           {unchanged ? "" : ` Typical night now ${moved.mean.toFixed(1)}, was ${base.mean.toFixed(1)}.`}
         </p>
         {pOver !== null && pUnder !== null ? (
