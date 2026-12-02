@@ -14,6 +14,7 @@ Commands:
   snapshot                open NBA markets -> kalshi_markets + kalshi_prices(live) + raw gz
   backfill-historical     settled markets (+ optional candles) from /historical/*
   alias-candidates        write review-only name->player_id candidates for unmatched names
+  backfill <action> ...   gap backfill into its own store (nba/kalshi/backfill.py; first argument)
   markets / candles       single-series / single-market pulls (original scaffold commands)
 """
 
@@ -102,6 +103,13 @@ def guard_real_db(command: str, db: str | Path) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv[:1] == ["backfill"]:
+        # Gap backfill has its own options and its own store; it never takes --db (whose default is
+        # the live snapshot DB). Lazy import: the snapshot job's import path is unchanged.
+        from nba.kalshi import backfill
+
+        return backfill.main(raw_argv[1:])
     args = build_parser().parse_args(argv)
     guard_real_db(args.command, args.db)
     cfg = _load_config(args.config)
