@@ -31,7 +31,8 @@ as the market's ("the books say 58%"), and nothing else.
 
 Second half: the real 2nd-half market opens at halftime. We capture nothing in-game. Before tip, only DraftKings and
 FanDuel posted 2nd-half lines in season 2026. Every `h2` row therefore has `few_books_pregame = true`, and a screen must
-say "pre-game price, 2 books".
+say "pre-game price" with the real number of books for that game (often two, sometimes one: a one-book
+price is not a consensus and is labelled as one book's price).
 
 Not carried: team totals, alternate ladders, quarters, player markets (`prop_lines` has the player markets), and
 `h2h_3_way_h2` (DraftKings only).
@@ -151,9 +152,9 @@ opened **once** for both `prop_lines` and `game_lines`, so a lock affects both t
 
 | screen | may show | must not show |
 |---|---|---|
-| Game page and slate card: "Market" row for who wins | consensus `h2h` `p_devig` (home/away), labelled "sportsbooks, de-vigged, n books, as of <snapshot_ts>"; next to it, our game model's win chance from `win_probs`, labelled as the model's and as not checked against results | the word "checked" on our win number; any claim or hint that our number beats the market's (our tests say the market's was better: T235, T236, and a screen may say so) |
+| Game page and slate card: "Market" row for who wins | consensus `h2h` `p_devig` (home/away), labelled "sportsbooks, de-vigged, n books, as of <snapshot_ts>"; next to it, our game model's win chance from `win_probs`, labelled as the model's and as not checked against results | any claim that our win number is checked (the negation "not checked against results" is the required label); any claim or hint that our number beats the market's (our tests say the market's was better: T235, T236, and a screen may say so) |
 | Game page: spread, total, 1st half, 2nd half | price (`price_american`), point, and `p_devig`, labelled as the market's; per-book list from `is_latest` rows; exchanges in their own list | any model chance for these markets (there is none checked; the raw margin/total in `combo_<day>.json` stays hidden, DECISIONS 2026-11-30 and 2026-12-01) |
-| 2nd-half anything | as above, plus "pre-game price, 2 books" (`few_books_pregame`) | an implication that this is the halftime market |
+| 2nd-half anything | as above, plus "pre-game price, N books" with the real count (`few_books_pregame`, `n_books`) | an implication that this is the halftime market |
 | Line history | `snapshot_ts` / `price_american` over book rows of one (game, market, book) | rows after tip (none exist) |
 
 ## For the app (`app/` is the app agent's)
