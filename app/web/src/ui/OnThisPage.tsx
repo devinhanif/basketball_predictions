@@ -1,3 +1,4 @@
+import { motionOn } from "../motion";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 interface Item {
@@ -80,9 +81,7 @@ export function OnThisPage(props: { min?: number }) {
     for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
     el.scrollIntoView({
       block: "start",
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
+      behavior: motionOn() ? "smooth" : "auto",
     });
     el.focus({ preventScroll: true });
   };

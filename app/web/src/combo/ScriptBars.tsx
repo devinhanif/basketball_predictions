@@ -2,7 +2,6 @@
 // bar is the chance in the script (on the same fixed 30% to 70% scale as the combo screen's bar), green where it rises and red where it
 // falls, and the percent sits at the end. A bar changes by a hard switch (it used to slide from the tick to its value; a bar
 // sliding between two chances shows chances that are not the answer, UX playbook U6). Numbers are the card's own (combo/playerCard.ts); nothing here computes a chance.
-import { useEffect, useState } from "preact/hooks";
 import { changeInHundred, changePct, pct } from "../format";
 import { BAR_MAX, BAR_MIN } from "./Bar";
 import { SCRIPT_NAME } from "./script";
@@ -13,18 +12,9 @@ const at = (p: number): number => (Math.min(BAR_MAX, Math.max(BAR_MIN, p)) - BAR
 
 export function MiniBar(props: { now: number; script: number; label: string }) {
   const { now, script } = props;
-  // First paint at the tick, then to the value: the slide.
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      setShown(true);
-    });
-    return () => {
-      cancelAnimationFrame(id);
-    };
-  }, []);
+  // A bar shows its value at once (it used to start at the tick and slide: motion.css, U6).
   const a = at(now);
-  const b = shown ? at(script) : a;
+  const b = at(script);
   const up = script >= now;
   const lo = Math.min(a, b);
   const hi = Math.max(a, b);

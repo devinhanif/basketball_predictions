@@ -17,7 +17,7 @@
   --m-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --m-spring: cubic-bezier(0.34, 1.35, 0.5, 1);
   --m-ease: var(--m-spring);
-  --m-stagger: 30ms;
+  --m-stagger: 20ms;
   --m-glow: 0 0 10px color-mix(in srgb, var(--job-ink, var(--accent)) 55%, transparent);
 }
 :root[data-mode="analyst"] {
@@ -25,7 +25,7 @@
   --m-med: 150ms;
   --m-slow: 260ms;
   --m-ease: linear;
-  --m-stagger: 20ms;
+  --m-stagger: 14ms;
   --m-glow: none;
 }
 
@@ -49,6 +49,12 @@
   from {
     transform: translateY(10px);
     opacity: 0;
+  }
+}
+@keyframes m-rise-soft {
+  from {
+    transform: translateY(8px);
+    opacity: 0.4;
   }
 }
 @keyframes m-fade {
@@ -137,14 +143,13 @@
 :root[data-motion="full"] .worth-list > li,
 :root[data-motion="full"] .games > *,
 :root[data-motion="full"] .terms-list > * {
-  animation: m-rise var(--m-med) var(--m-ease) backwards;
-  animation-delay: calc(min(var(--i, 0), 5) * var(--m-stagger));
+  animation: m-rise-soft var(--m-fast) var(--m-ease) backwards;
+  animation-delay: calc(min(var(--i, 0), 4) * var(--m-stagger));
 }
 :root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(2) { --i: 1; }
 :root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(3) { --i: 2; }
 :root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(4) { --i: 3; }
-:root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(5) { --i: 4; }
-:root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(n + 6) { --i: 5; }
+:root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(n + 5) { --i: 4; }
 
 /* sheets and the drawer */
 :root[data-motion="full"] .sidepanel.sheet {

@@ -1,11 +1,13 @@
 // The one-line briefing on Tonight, typed out like a terminal. Plays once per session per text; instant (no typing, no blinking caret)
 // under prefers-reduced-motion. The full sentence is always in the heading for screen readers; the typed copy is decoration.
 import { useEffect, useState } from "preact/hooks";
+import { motionOn } from "./motion";
 
 const played = new Set<string>();
 
+/** True when nothing should move: the app's own motion setting says off (which already follows the phone's reduced-motion setting). */
 export function reducedMotion(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return !motionOn();
 }
 
 export function Briefing({ text }: { text: string }) {

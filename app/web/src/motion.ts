@@ -14,9 +14,9 @@ export const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
 
 /** The three durations (ms) and the stagger. Mirrors the CSS tokens in motion.css (motion.test.ts pins the match). */
 export const DUR = { fast: 140, med: 240, slow: 420 } as const;
-export const STAGGER_MS = 30;
+export const STAGGER_MS = 20;
 /** A list never waits longer than STAGGER_CAP steps: the fifth row and the five-hundredth enter together. */
-export const STAGGER_CAP = 5;
+export const STAGGER_CAP = 4;
 
 /** What the root's `data-motion` is, given the reader's choice and the phone's setting. */
 export function effectiveMotion(pref: MotionPref, systemReduced: boolean): Motion {
