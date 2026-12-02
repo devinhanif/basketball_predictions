@@ -598,27 +598,47 @@ def _manifest(d: Path, *, day: date = TODAY, lines: str = "ok", gl: object = _AB
     return d
 
 
-@pytest.mark.parametrize(
-    "bad", ["locked", "error:RuntimeError", "error:MemoryError", "no_table", "absent", None]
-)
-def test_a_failed_game_lines_stage_is_refused_over_a_same_day_ok(
+# every failed status other than the transient lock: swapped (prop lines stay fresh) and alerted once a day
+PERSISTENT = [
+    "error:RuntimeError",
+    "error:MemoryError",
+    "no_table",
+    "absent",
+    "not_requested",
+    None,
+]
+
+
+def test_a_locked_game_lines_stage_is_refused_over_a_same_day_ok(tmp_path: Path) -> None:
+    out = _manifest(tmp_path / "latest", gl="ok")
+    stage = _manifest(tmp_path / "stage", gl="locked")
+    why = A.lines_regression(stage, out, TODAY)
+    assert (
+        why
+        == "staged export has game_lines status 'locked' over a same-day export with game_lines 'ok'"
+    )
+
+
+@pytest.mark.parametrize("bad", PERSISTENT)
+def test_a_persistent_game_lines_failure_is_not_refused_but_flagged(
     tmp_path: Path, bad: str | None
 ) -> None:
     out = _manifest(tmp_path / "latest", gl="ok")
     stage = _manifest(tmp_path / "stage", gl=bad)
-    why = A.lines_regression(stage, out, TODAY)
-    assert why is not None and "game_lines" in why and repr(bad) in why
+    assert A.lines_regression(stage, out, TODAY) is None
+    assert A.game_lines_failure(stage) == str(bad)
 
 
 @pytest.mark.parametrize(
     ("cur", "new", "day"),
     [
         # an export from before 2026-12-01: nothing to protect
+        (_ABSENT, "locked", TODAY),
         (_ABSENT, "error:RuntimeError", TODAY),
         # neither ok: a degraded day still publishes prop lines
-        ("locked", "error:RuntimeError", TODAY),
+        ("locked", "locked", TODAY),
         ("error:RuntimeError", "locked", TODAY),
-        ("ok", "error:RuntimeError", TODAY - timedelta(days=1)),  # yesterday's export
+        ("ok", "locked", TODAY - timedelta(days=1)),  # yesterday's export
         ("ok", "ok", TODAY),
         ("locked", "ok", TODAY),  # a recovery
         ("ok", "disabled", TODAY),  # --no-team-markets is a choice
@@ -633,6 +653,11 @@ def test_game_lines_neighbouring_cases_still_swap(
     assert A.lines_regression(stage, out, TODAY) is None
 
 
+@pytest.mark.parametrize("gl", ["ok", "disabled", _ABSENT])
+def test_chosen_or_missing_game_lines_is_not_a_failure(tmp_path: Path, gl: object) -> None:
+    assert A.game_lines_failure(_manifest(tmp_path / "x", gl=gl)) is None
+
+
 def test_team_game_factors_failure_does_not_block(tmp_path: Path) -> None:
     out = _manifest(tmp_path / "latest", gl="ok")
     stage = _manifest(tmp_path / "stage", gl="ok")
@@ -641,6 +666,7 @@ def test_team_game_factors_failure_does_not_block(tmp_path: Path) -> None:
         m["team_game_factors"] = {"status": st}
         (d / "manifest.json").write_text(json.dumps(m))
     assert A.lines_regression(stage, out, TODAY) is None
+    assert A.game_lines_failure(stage) is None
 
 
 def test_the_lines_message_wins_when_both_regress(tmp_path: Path) -> None:
@@ -650,51 +676,117 @@ def test_the_lines_message_wins_when_both_regress(tmp_path: Path) -> None:
     assert why is not None and why.startswith("staged export has lines status 'locked'")
 
 
-def _gl_builder(gl: str) -> A.Builder:
+def _gl_builder(gl: object) -> A.Builder:
     def build(day: date, out: Path, timeout_s: float = 900) -> int:
         _manifest(out, day=day, gl=gl)
         m = json.loads((out / "manifest.json").read_text())
         m["made_at"] = (NOW.astimezone(UTC) + timedelta(minutes=1)).replace(tzinfo=None).isoformat()
         (out / "manifest.json").write_text(json.dumps(m))
-        (out / "export.duckdb").write_text(gl)
+        (out / "export.duckdb").write_text(str(gl))
         return 0
 
     return build
 
 
-def test_a_failed_game_lines_build_is_not_swapped_over_an_ok_export(tmp_path: Path) -> None:
+def _alerts(root: Path) -> list[str]:
+    f = root / "data/ops/ALERTS.md"
+    return f.read_text().splitlines() if f.exists() else []
+
+
+def _slot(root: Path, hour: int, gl: object, waits: list[float] | None = None) -> int:
+    """One re-export slot at hour:35 after a pretip run that ended hour:25; never sleeps for real."""
+    _pretip_at(root, hour, 20)
+    sink = waits if waits is not None else []
+    return A.run(
+        root,
+        now=NOW.replace(hour=hour, minute=35),
+        build=_gl_builder(gl),
+        sleep=sink.append,
+        retries=2,
+    )
+
+
+def test_a_locked_game_lines_build_is_not_swapped_over_an_ok_export(tmp_path: Path) -> None:
     _good_morning(tmp_path)
     assert A.run(tmp_path, now=NOW, build=_gl_builder("ok")) == 0
     latest = tmp_path / "data/export/latest"
     before = {p.name: p.read_bytes() for p in latest.iterdir()}
     state_before = (tmp_path / "data/ops/heartbeat/app-export.state.json").read_bytes()
-    _pretip_at(tmp_path, 13, 20)
     waits: list[float] = []
-    rc = A.run(
-        tmp_path, now=NOW.replace(hour=13, minute=35), build=_gl_builder("error:RuntimeError"),
-        sleep=waits.append, retries=2,
-    )  # fmt: skip
+    rc = _slot(tmp_path, 13, "locked", waits)
     assert rc == 2 and waits == [A.LOCK_WAIT_S]  # retried like a locked store, then failed
     assert {p.name: p.read_bytes() for p in latest.iterdir()} == before
     assert sorted(p.name for p in latest.parent.iterdir()) == ["latest"]
     assert (tmp_path / "data/ops/heartbeat/app-export.state.json").read_bytes() == state_before
     log = next((tmp_path / "data/ops").glob("app_export_*.log")).read_text()
-    assert "refusing to swap: staged export has game_lines status 'error:RuntimeError'" in log
-    assert "[app-export] build rc=2" in (tmp_path / "data/ops/ALERTS.md").read_text()
+    assert "refusing to swap: staged export has game_lines status 'locked'" in log
+    assert any("[app-export] build rc=2" in a for a in _alerts(tmp_path))
     hb = _hb(tmp_path)
     assert hb["rc"] == 2 and hb["status"] == "failed"
+
+
+@pytest.mark.parametrize("bad", PERSISTENT)
+def test_a_persistent_game_lines_failure_swaps_and_alerts_once_a_day(
+    tmp_path: Path, bad: str | None
+) -> None:
+    _good_morning(tmp_path)
+    assert A.run(tmp_path, now=NOW, build=_gl_builder("ok")) == 0
+    assert _alerts(tmp_path) == []
+    assert _slot(tmp_path, 13, bad) == 0  # swapped: prop lines stay fresh
+    latest = json.loads((tmp_path / "data/export/latest/manifest.json").read_text())
+    assert latest["game_lines"]["status"] == bad
+    msg = f"[app-export] game_lines status {str(bad)!r}: team markets are empty in today's export; prop lines published"
+    assert not any("build rc=" in a for a in _alerts(tmp_path))  # a swap, not a failed run
+    assert len(_alerts(tmp_path)) == 1 and _alerts(tmp_path)[0].endswith(msg)
+    hb = _hb(tmp_path)
+    assert hb["rc"] == 0 and hb["status"] == "ok" and str(bad) in str(hb["reason"])
+    assert _slot(tmp_path, 14, bad) == 0  # a later slot, same status: no second alert
+    assert len(_alerts(tmp_path)) == 1 and str(bad) in str(_hb(tmp_path)["reason"])
+
+
+def test_game_lines_alerts_once_per_status_and_survive_a_recovery(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+    assert A.run(tmp_path, now=NOW, build=_gl_builder("ok")) == 0
+    assert _slot(tmp_path, 13, "error:RuntimeError") == 0
+    assert _slot(tmp_path, 14, "ok") == 0  # recovery: no alert, reason cleared
+    assert _hb(tmp_path)["reason"] == ""
+    # the same status again today: still one alert for it
+    assert _slot(tmp_path, 15, "error:RuntimeError") == 0
+    assert _slot(tmp_path, 16, "no_table") == 0  # a new status: its own alert
+    alerts = _alerts(tmp_path)
+    assert len(alerts) == 2 and "'error:RuntimeError'" in alerts[0] and "'no_table'" in alerts[1]
+    state = json.loads((tmp_path / "data/ops/heartbeat/app-export.state.json").read_text())
+    assert state["game_lines_alerted"] == ["error:RuntimeError", "no_table"]
+
+
+def test_the_first_export_of_a_day_with_failed_game_lines_alerts(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+    (tmp_path / "data/ops/heartbeat").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "data/ops/heartbeat/app-export.state.json").write_text(
+        json.dumps(
+            {
+                "export_date": (TODAY - timedelta(days=1)).isoformat(),
+                "build_start_ts": "x",
+                "game_lines_alerted": ["error:RuntimeError"],
+            }
+        )
+    )  # yesterday's alert does not silence today's
+    assert A.run(tmp_path, now=NOW, build=_gl_builder("error:RuntimeError")) == 0
+    assert len(_alerts(tmp_path)) == 1
 
 
 def test_a_failed_game_lines_build_swaps_over_a_pre_game_lines_export(tmp_path: Path) -> None:
     _good_morning(tmp_path)
     assert A.run(tmp_path, now=NOW, build=FakeBuild([0])) == 0  # manifest with no game_lines block
-    _pretip_at(tmp_path, 13, 20)
-    rc = A.run(
-        tmp_path, now=NOW.replace(hour=13, minute=35), build=_gl_builder("error:RuntimeError")
-    )
-    assert rc == 0
+    assert _slot(tmp_path, 13, "locked") == 0
     m = json.loads((tmp_path / "data/export/latest/manifest.json").read_text())
-    assert m["game_lines"]["status"] == "error:RuntimeError"
+    assert m["game_lines"]["status"] == "locked"
+
+
+def test_an_export_without_game_lines_never_alerts_about_them(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+    assert A.run(tmp_path, now=NOW, build=FakeBuild([0])) == 0
+    assert _alerts(tmp_path) == [] and _hb(tmp_path)["reason"] == ""
 
 
 def test_deadline_gives_up_with_rc_2_and_caps_each_attempt(tmp_path: Path) -> None:
