@@ -6,6 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { ALT_LABEL, ALT_WHY, IF_HE_PLAYS, altReading, hasChecked, NO_CHECKED, NO_SCRIPT_AT_ALT, rungMap } from "../altLines";
 import { AltPicker } from "../AltPicker";
+import { RungAsksSlot } from "../BetSlots";
 import { api } from "../api";
 import { Avatar } from "../Avatar";
 import { ChanceTap, InfoTap, type PanelChip } from "../Chance";
@@ -242,6 +243,7 @@ function PropSlot(props: { gameId: string; playerId: number; name: string; gp: P
       <>
         <AltBlock stat={gp.stat} gp={gp} line={picked} side={side} analyst={analyst} picker={picker} />
         <PlusSlip gameId={props.gameId} playerId={props.playerId} p={gp} line={picked} name={name} />
+        <RungAsksSlot gameId={props.gameId} playerId={props.playerId} stat={gp.stat} p={gp} />
       </>
     );
   }
@@ -249,6 +251,7 @@ function PropSlot(props: { gameId: string; playerId: number; name: string; gp: P
     <>
       {props.base(picker)}
       {gp !== undefined && open ? <PlusSlip gameId={props.gameId} playerId={props.playerId} p={gp} name={name} side={side} /> : null}
+      {gp !== undefined && picker !== undefined ? <RungAsksSlot gameId={props.gameId} playerId={props.playerId} stat={gp.stat} p={gp} /> : null}
     </>
   );
 }

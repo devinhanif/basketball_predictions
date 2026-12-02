@@ -1155,3 +1155,27 @@
 .ph-bet .ph-bet-toast.failed {
   border-left-color: var(--ink);
 }
+
+/* Kalshi's ask at each line (RungAsks.tsx) */
+.ra {
+  margin-top: var(--sp-3);
+}
+.ra-h {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-base);
+}
+.ra-list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.ra-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--sp-3);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--line);
+}
+.ra-row > :nth-child(3) {
+  grid-column: 1 / -1;
+}

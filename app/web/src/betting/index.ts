@@ -12,11 +12,12 @@ import { ComparePage } from "./Compare";
 import { HedgePage } from "./Hedge";
 import { SlipPage, SlipPanel } from "./Slip";
 import { FinderPrices } from "./FinderPrices";
+import { RungAsks } from "./RungAsks";
 import { IdeasPage } from "./Ideas";
 import { AnalysisPage } from "./Analysis";
 import { BET_PREFIX, type BetRoute, type BettingModule, type BettingNavEntry, type BettingRouteDef } from "./seam";
 
-export type { AddToSlipProps, BetRoute, BettingModule, BettingNavEntry, BettingRouteDef, ShellPanelProps } from "./seam";
+export type { AddToSlipProps, RungAsksProps, BetRoute, BettingModule, BettingNavEntry, BettingRouteDef, ShellPanelProps } from "./seam";
 export { BET_PREFIX } from "./seam";
 
 /** The hash for a betting screen; `path` "" is #/bet. */
@@ -82,6 +83,7 @@ export const BETTING_MODULE: BettingModule = {
   AddToSlip: (props) => h(AddToSlip, props),
   ShellPanel: () => h(SlipPanel, null),
   FinderPrices: (props) => h(FinderPrices, props),
+  RungAsks: (props) => h(RungAsks, props),
 };
 
 /** An id segment a screen with `param` takes: plain letters, digits and - _ . : (local ids are uuids). */

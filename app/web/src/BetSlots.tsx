@@ -3,7 +3,7 @@
 // renders <BetShellPanel .../> once beside the page.
 import type { PlayerLeg } from "./combo/types";
 import { BETTING } from "./features";
-import { BETTING_MODULE, type AddToSlipProps, type ShellPanelProps } from "./betting";
+import { BETTING_MODULE, type AddToSlipProps, type RungAsksProps, type ShellPanelProps } from "./betting";
 
 export function AddToSlipSlot(props: AddToSlipProps) {
   if (!BETTING) return null;
@@ -22,4 +22,11 @@ export function FinderPricesSlot(props: { legs: readonly PlayerLeg[] }) {
   if (!BETTING) return null;
   const Slot = BETTING_MODULE.FinderPrices;
   return <Slot legs={props.legs} />;
+}
+
+/** The asks of an alt-line ladder, beside our checked chance where one exists: nothing at all with the switch off. */
+export function RungAsksSlot(props: RungAsksProps) {
+  if (!BETTING) return null;
+  const Slot = BETTING_MODULE.RungAsks;
+  return <Slot {...props} />;
 }
