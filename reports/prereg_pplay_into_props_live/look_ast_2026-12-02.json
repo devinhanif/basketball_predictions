@@ -1,0 +1,102 @@
+{
+  "rule": "PPLAY_INTO_PROPS_LIVE",
+  "rule_sha256": "3a3054828afe71e464820d6dffac785fb096eae7cceb380a586266c105ca138e",
+  "freeze_commit": "4d8a1c7b",
+  "git_head": "f7d4e670ec3485fe09b893ea9c6cb0e68b947aa1",
+  "db": "/private/tmp/claude-501/-Users-devin-Downloads-nba-prediction/c4bb930f-664e-4f29-8180-df82d6549509/scratchpad/pplay_look/nba_copy.duckdb",
+  "stat": "ast",
+  "look": "interim",
+  "look_sunday": "2026-11-15",
+  "population": "eligible rows (rule item 2) first settled by Sunday 23:59:59 America/Chicago",
+  "seed": 0,
+  "n_boot": 2000,
+  "counts": {
+    "eligible_rows_today": 7842,
+    "eligible_rows_settled_by_cutoff": 4981,
+    "games_settled_by_cutoff": 197,
+    "max_game_date_in_population": "2026-11-15",
+    "cutoff_utc": "2026-11-16T05:59:59",
+    "required_rows_for_look": 3700
+  },
+  "gates": {
+    "late_only_pairs": 1,
+    "rows_after_tip": 0,
+    "shadow_rows": 22346,
+    "rows_with_p_r": 21328,
+    "prod_p_compared": 14019,
+    "prod_p_mismatch": 0,
+    "shadow_pairs": 10618,
+    "coverage_rows": 21328,
+    "coverage_with_p_r": 21328,
+    "seasons_in_shadow": [
+      2026
+    ],
+    "dropped_no_grid_or_box": 0,
+    "n_population": 4981
+  },
+  "gates_ok": true,
+  "gate_failures": [],
+  "score": {
+    "n_rows": 4981,
+    "n_games": 197,
+    "dropped_no_grid_or_box": 0,
+    "R_minus_prod": {
+      "delta": -0.0252642685401772,
+      "ci_lo": -0.031964202820136414,
+      "ci_hi": -0.01879224480468893,
+      "p": 0.0004997501249375312,
+      "mde": 0.006585979007723742
+    },
+    "R_minus_prev_p_placebo": {
+      "delta": -0.015248451177780379,
+      "ci_lo": -0.0212357763283742,
+      "ci_hi": -0.009737102893398243,
+      "p": 0.0004997501249375312,
+      "mde": 0.005749336717487979
+    },
+    "shuffled_R_minus_prod": {
+      "delta": 0.0793033783454481,
+      "ci_lo": 0.06922690728605906,
+      "ci_hi": 0.08941544550382267,
+      "p": 0.0004997501249375312,
+      "mde": 0.01009426910888181
+    },
+    "cluster": {
+      "mean": -0.0252642685401772,
+      "sd_row": 0.20877897980983104,
+      "se_cluster": 0.00327316681526731,
+      "se_iid": 0.002958206590108246,
+      "deff": 1.2242758380915826,
+      "n": 4981,
+      "games": 197
+    },
+    "bench": {
+      "n": 1962,
+      "delta": -0.025907361458143652,
+      "ci_lo": -0.03439716512677874,
+      "ci_hi": -0.017692154952384,
+      "p": 0.0004997501249375312,
+      "mde": 0.00835250508719737
+    },
+    "low_p": {
+      "n": 2634,
+      "delta": -0.032245015523808214,
+      "ci_lo": -0.04088636337470954,
+      "ci_hi": -0.02350490533666773,
+      "p": 0.0004997501249375312,
+      "mde": 0.008690729019020906
+    },
+    "second_night": {
+      "n": 868,
+      "delta": -0.04687613225887011,
+      "ci_lo": -0.06666499132262385,
+      "ci_hi": -0.02681065368251437,
+      "p": 0.0004997501249375312,
+      "mde": 0.01992716882005474
+    }
+  },
+  "verdict": {
+    "kill_condition_delta_gt_0_and_ci_lo_gt_0": false,
+    "verdict": "CONTINUE"
+  }
+}
