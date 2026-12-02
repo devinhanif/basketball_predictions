@@ -12,7 +12,7 @@ import { ExplorePanel } from "../Explore";
 import { PlayerKnowsPanel } from "../Knows";
 import { OnItChip } from "../SharedUI";
 import { lineText, longDate, tipTime } from "../format";
-import { chanceSource, ladderAt, offeredLegLines, rowModel } from "../leg";
+import { boundReason, chanceSource, ladderAt, modelPct, offeredLegLines, pointOf, rowModel } from "../leg";
 import { gameHref, legHref, topHref } from "../router";
 import { Door, DoorGroup } from "../Doors";
 import { JOBS } from "../jobs";
@@ -178,6 +178,10 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
   const market = lens === "market";
   const modelStat = data.model.available && (data.stat === "pts" || data.stat === "reb" || data.stat === "ast" || data.stat === "fg3m");
   const runStat = modelStat && (data.stat === "pts" || data.stat === "reb" || data.stat === "ast" || data.stat === "fg3m") ? data.stat : null;
+  // exactly the chance the Headline tile shows: the checked one, or none; a tile that prints a bound ("95%+", "<5%") states no point, so neither
+  // the run nor the 20 dots draw one (fix round, M1)
+  const tileChance = chanceSource(row, data.model) === "model" ? null : row ? rowModel(row, side) : data.model.p_hit;
+  const pointChance = pointOf(tileChance);
   const depth = (
     <>
       <Ladder data={data} line={shown} side={side} onLine={setLine} market={market} />
@@ -213,21 +217,13 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
         <>
           <Headline data={data} row={row} side={side} line={shown} fresh={fresh} market={market} />
           {runStat !== null && !IS_ARTIFACT ? (
-            <PropRun
-              gameId={data.game_id}
-              playerId={data.player_id}
-              stat={runStat}
-              states={[
-                {
-                  key: "line",
-                  label: "At this line",
-                  line: shown,
-                  // exactly the chance the Headline tile shows: the checked one, or none
-                  chance: chanceSource(row, data.model) === "model" ? null : row ? rowModel(row, side) : data.model.p_hit,
-                  side,
-                },
-              ]}
-            />
+            pointChance === null && tileChance !== null ? (
+              <p class="small leg-bound" role="note">
+                {boundReason(modelPct(tileChance))}
+              </p>
+            ) : (
+              <PropRun gameId={data.game_id} playerId={data.player_id} stat={runStat} states={[{ key: "line", label: "At this line", line: shown, chance: pointChance, side }]} />
+            )
           ) : null}
           {market ? <EdgePanel data={data} line={shown} /> : null}
           {market ? <LensExplore data={data} modelStat={modelStat} lens={lens} /> : null}
@@ -236,7 +232,7 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
           <HeadsUp data={data} />
           <Games data={data} side={side} line={shown} row={row} />
           <ModelPanel data={data} side={side} line={shown} row={row} />
-          {modelStat ? <DistributionPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} line={shown} source={chanceSource(row, data.model)} side={side} chance={chanceSource(row, data.model) === "model" ? null : row ? rowModel(row, side) : data.model.p_hit} /> : null}
+          {modelStat ? <DistributionPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} line={shown} source={chanceSource(row, data.model)} side={side} chance={pointChance} /> : null}
           {mode === "analyst" ? <LegPlaceholders /> : null}
           {modelStat && !IS_ARTIFACT ? <PlayerKnowsPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
           {mode === "analyst" ? (

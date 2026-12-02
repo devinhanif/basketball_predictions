@@ -2,11 +2,11 @@
 // table at the line with its n, the chance to play and the stored conditional pieces exactly as the API returns them.
 // Nothing is derived: a piece the export does not store says "not stored". The fan's geometry is layout only.
 import { View } from "./components";
-import { DOTS_SAY, DOTS_RANGE_SAY } from "./Chance";
+import { DISAGREE_MIN, disagreeLine, DOTS_SAY, DOTS_RANGE_SAY, pictureWords, propPicture, type Picture } from "./Chance";
 import { DotPlot, STAT_AXIS } from "./combo/DotPlot";
 import { dotCaption } from "./combo/dots";
-import { chanceDotplot, dotRanges, splitDisagrees } from "./propRun";
-import { storedOf } from "./PropRunBlock";
+import { storedOf } from "./storedCache";
+import { STAT_SHORT, type Stat } from "./types";
 import { count, decimal, lineText, MISSING, percent } from "./format";
 import { hasPriceWords, honestyApi, type Distribution, type Maybe } from "./honesty";
 import type { LegStat } from "./legTypes";
@@ -66,6 +66,12 @@ function Fan(props: { q: readonly number[]; line: number }) {
 
 const NO_CHECKED_CHANCE = "No checked chance at this line yet";
 
+/** The one-line page's picture: the same function the list row and the player card call, on the same served table and grid (fix round, M2). */
+export function pagePicture(d: Distribution, line: number, chance: number | null, side: "over" | "under", stat: string | undefined): Picture | null {
+  if (d.locked) return null;
+  return propPicture(storedOf(d), d.q_grid, d.taus, line, chance, side, stat === undefined ? "" : STAT_SHORT[stat as Stat]);
+}
+
 /** `source` is the chance source at the line on screen; "model" means no checked chance, so no chance at the line is printed (Devin, 2026-11-30). */
 export function Body(props: { d: Distribution; line: number; market: boolean; analyst: boolean; source?: PSource; chance?: number | null; side?: "over" | "under"; stat?: string }) {
   const { d, line, market, analyst } = props;
@@ -90,9 +96,8 @@ export function Body(props: { d: Distribution; line: number; market: boolean; an
   // Simple: the 20 dots of this prop at this line (the split is the checked chance on the headline tile; each side's spread is the stored table, or
   // the grid), on the stat's shared axis, in place of the fan (U3). Analyst keeps the fan. No checked chance here: no picture, the labelled text only.
   const side = props.side ?? "over";
-  const stored = storedOf(d);
-  const plot = analyst || noChance || stored === null || props.chance === undefined || props.chance === null ? null : chanceDotplot(stored, line, props.chance, side);
-  const fromDots = plot !== null && splitDisagrees(plot) ? dotRanges(plot.dots) : null;
+  const pic = analyst || noChance ? null : pagePicture(d, line, props.chance ?? null, side, props.stat);
+  const plot = pic === null ? null : pic.plot;
   const c2 = d.conditional;
   const thresholds = c2?.p_ge_given_plays ? Object.keys(c2.p_ge_given_plays) : [];
   // The stored pieces behind the headline numbers: laid out in Analyst, one tap away in Simple.
@@ -139,12 +144,10 @@ export function Body(props: { d: Distribution; line: number; market: boolean; an
           <p class="small dist-dots-say">{dotCaption(plot, side)}.</p>
           <p class="small muted">
             {DOTS_SAY}
-            {fromDots === null
-              ? q !== null && q.length === 19
-                ? ` Half of the stored range sits between ${decimal(q[4], 1)} and ${decimal(q[14], 1)}.`
-                : ""
-              : ` ${DOTS_RANGE_SAY} Half his nights ${fromDots.half[0].toString()} to ${fromDots.half[1].toString()}; 8 in 10 nights ${fromDots.eight[0].toString()} to ${fromDots.eight[1].toString()}.`}
+            {pic !== null && pic.fromDots ? ` ${DOTS_RANGE_SAY}` : ""}
           </p>
+          {pic !== null ? <p class="small dist-dots-range">{pictureWords(pic)}.</p> : null}
+          {pic !== null && pic.gap >= DISAGREE_MIN ? <p class="small dist-disagree">{disagreeLine(pic.gap)}</p> : null}
         </div>
       ) : q !== null && q.length === 19 && (analyst || noChance) ? (
         <ChartFrame

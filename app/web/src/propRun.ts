@@ -223,7 +223,9 @@ export function freshSeed(): number {
  */
 export function twentyDots(stored: Stored, line: number, chance: number | null, side: "over" | "under"): { dots: number[]; over: number; k: number; source: PmfSource; storedOver: number } | null {
   if (!isHalfLine(line) || chance === null || !Number.isFinite(chance) || chance < 0 || chance > 1) return null;
-  const pmfs = candidates(stored);
+  // the whole-number table only (fix round, M2): every 20-dot picture of a prop, on every screen, is built from the same stored table; a prop with
+  // no complete table has no picture anywhere (its run may still draw from the grid, and then ends on labelled text)
+  const pmfs = candidates({ surv: stored.surv ?? null, table: stored.table ?? null });
   const k = Math.round(20 * chance);
   const kOver = side === "over" ? k : 20 - k;
   const kUnder = 20 - kOver;
@@ -266,6 +268,11 @@ export function chanceDotplot(stored: Stored, line: number, chance: number | nul
   const counts = new Map<number, number>();
   for (const v of d.dots) counts.set(v, (counts.get(v) ?? 0) + 1);
   return { dots: d.dots, line, over: d.over, rawOver: d.storedOver, maxStack: Math.max(...counts.values()), nudged: false };
+}
+
+/** How many dots of 20 the stored table's own split is from the chance shown. */
+export function splitGap(plot: Dotplot): number {
+  return Math.abs(plot.rawOver - plot.over);
 }
 
 /** Does the stored range's own split differ from the checked chance by more than one dot of 20? Then range text on that card comes from the dots. */

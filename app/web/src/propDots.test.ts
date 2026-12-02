@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { hasChecked, isHalf, rungMap, altReading } from "./altLines";
 import { DotPlot, DotRender, dotColumns, STAT_AXIS } from "./combo/DotPlot";
 import { rawDotplot } from "./combo/dots";
-import { chanceDotplot, dotRanges, runNights, splitDisagrees } from "./propRun";
+import { chanceDotplot, dotRanges, pmfFromGrid, runNights, splitDisagrees } from "./propRun";
 import { DOTS_RANGE_SAY, DOTS_SAY, detailWithDots, RangeBody } from "./Chance";
 import { bandLines } from "./info";
 import { shapeBar, CHANGE_SPAN } from "./combo/ScriptBars";
@@ -34,6 +34,16 @@ const real: Row[] = (() => {
   return p !== undefined && p !== "" && existsSync(p) ? (JSON.parse(readFileSync(p, "utf8")) as { rows: Row[] }).rows.map(withStat) : [];
 })();
 const checked = (r: Row): boolean => hasChecked(r.view) && isHalf(r.view.line);
+/** A synthetic whole-number table with a grid's shape (n = 100,000), so a synthetic grid can be drawn: every picture is the table's (fix round, M2). */
+function tableFromGrid(q: readonly number[]): { n: number; counts: number[] } {
+  const p = pmfFromGrid(q)?.p ?? [1];
+  const n = 100000;
+  const counts: number[] = [];
+  for (let k = 1; k < p.length; k++) counts.push(Math.round(n * p.slice(k).reduce((a, b) => a + b, 0)));
+  counts.push(0);
+  return { n, counts };
+}
+const G = (q: readonly number[]): { table: { n: number; counts: number[] } } => ({ table: tableFromGrid(q) });
 const filledOf = (html: string): number => (html.match(/class="dot on/g) ?? []).length;
 const dotsOf = (html: string): number => (html.match(/<circle[^>]*class="dot[ "]/g) ?? []).length;
 
@@ -46,8 +56,8 @@ describe("each prop's picture is its own", () => {
   it("two props with different stored distributions draw different pictures; threes are a few chunky columns, points are wide", () => {
     const pts = fx.find((r) => r.stat === "pts" && (r.view.q[9] ?? 0) > 15) as Row;
     const threes = fx.find((r) => r.stat === "fg3m") as Row;
-    const a = chanceDotplot({ q: pts.view.q }, Math.floor(pts.view.q[9] ?? 0) + 0.5, 0.5, "over");
-    const b = chanceDotplot({ q: threes.view.q }, Math.floor(threes.view.q[9] ?? 0) + 0.5, 0.5, "over");
+    const a = chanceDotplot(G(pts.view.q), Math.floor(pts.view.q[9] ?? 0) + 0.5, 0.5, "over");
+    const b = chanceDotplot(G(threes.view.q), Math.floor(threes.view.q[9] ?? 0) + 0.5, 0.5, "over");
     if (a === null || b === null) throw new Error("expected plots");
     expect(a.dots).not.toEqual(b.dots);
     const ha = render(h(DotPlot, { plot: a, side: "over" }));
@@ -57,8 +67,8 @@ describe("each prop's picture is its own", () => {
     expect(cols(ha)).toBeGreaterThan(cols(hb));
   });
   it("two players on the same stat with different stored grids draw different pictures", () => {
-    const pts = fx.filter((r) => r.stat === "pts");
-    const shapes = new Set(pts.map((r) => JSON.stringify(chanceDotplot({ q: r.view.q }, Math.floor(r.view.q[9] ?? 10) + 0.5, 0.5, "over")?.dots)));
+    const pts = fx.filter((r) => r.stat === "pts" && r.table !== null);
+    const shapes = new Set(pts.map((r) => JSON.stringify(chanceDotplot({ table: r.table }, Math.floor(r.view.q[9] ?? 10) + 0.5, 0.5, "over")?.dots)));
     expect(shapes.size).toBeGreaterThan(Math.floor(pts.length / 2));
   });
   it("the whole-number table, where it is stored, gives that prop's own picture too", () => {
@@ -82,10 +92,11 @@ describe("filled dots = round(20 x the chance shown), in every state", () => {
       for (const { line, over } of lines) {
         for (const side of ["over", "under"] as const) {
           const chance = side === "over" ? over : 1 - over;
-          const plot = chanceDotplot({ q: r.view.q }, line, chance, side);
+          const plot = chanceDotplot({ table: r.table }, line, chance, side);
           if (plot === null) {
-            // allowed only where the stored grid puts nothing on a side the chance needs (an alt rung far from the forecast): text only there
-            const ok = runNights({ stored: { q: r.view.q }, line, chance, side, seed: 1 });
+            // allowed only where there is no stored table (fix round M2: every picture is the table's), or the table puts nothing on a side the chance needs
+            if (r.table === null) continue;
+            const ok = runNights({ stored: { table: r.table }, line, chance, side, seed: 1 });
             expect(!ok.ok && ok.why === "no_side", `${r.stat} ${line.toString()} ${side}`).toBe(true);
             expect(line === r.view.line, "never at the book's line").toBe(false);
             sideEmpty++;
@@ -105,10 +116,11 @@ describe("filled dots = round(20 x the chance shown), in every state", () => {
   it("the player card's picked-line view draws exactly the dots its chance says, and none where it shows no chance", () => {
     const r = fx.find(checked) as Row;
     for (const [line] of rungMap(r.view)) {
-      const v = altView(r.view, r.stat, line, "over");
+      const v = altView(r.view, r.stat, line, "over", "g", 1);
       expect(v.chance).not.toBeNull();
       expect(v.dots).not.toBeNull();
-      if (v.dots !== null && v.chance !== null) expect(v.dots.plot.over).toBe(Math.round(20 * v.chance));
+      const plot = v.dots === null || r.table === null ? null : chanceDotplot({ table: r.table }, v.dots.line, v.dots.chance, v.dots.side);
+      if (plot !== null && v.chance !== null) expect(plot.over).toBe(Math.round(20 * v.chance));
     }
     // a line with no checked chance: the labelled text only
     const none = altView(r.view, r.stat, 0.5 + Math.floor(r.view.line) + 40, "over");
@@ -121,14 +133,14 @@ describe("filled dots = round(20 x the chance shown), in every state", () => {
   });
   it("a state with no checked chance or a whole-number line has no plot", () => {
     const r = fx.find(checked) as Row;
-    expect(chanceDotplot({ q: r.view.q }, r.view.line, null, "over")).toBeNull();
-    expect(chanceDotplot({ q: r.view.q }, Math.floor(r.view.line), 0.5, "over")).toBeNull();
+    expect(chanceDotplot({ table: r.table }, r.view.line, null, "over")).toBeNull();
+    expect(chanceDotplot({ table: r.table }, Math.floor(r.view.line), 0.5, "over")).toBeNull();
   });
 });
 
 describe("a changed question re-runs the dots", () => {
-  const r = fx.find(checked) as Row;
-  const plot = chanceDotplot({ q: r.view.q }, r.view.line, r.view.model_p_over, "over");
+  const r = fx.find((x) => checked(x) && x.table !== null) as Row;
+  const plot = chanceDotplot({ table: r.table }, r.view.line, r.view.model_p_over, "over");
   it("a re-run key remounts the picture and marks it for the fall; no key, no fall", () => {
     if (plot === null) throw new Error("expected a plot");
     const a = render(h(DotRender, { dots: plot.dots, line: plot.line, fill: { from: 10, to: 20 }, caption: "x", rerunKey: "over|23.5|0.4670" }));
@@ -166,7 +178,7 @@ describe("the one-line page's stored distribution, in Simple, ends on the dots (
     mean: 15,
     std: 5,
     support: { q_grid: null, survival: null },
-    p_ge_full: null,
+    p_ge_full: { k_from: 1, ...tableFromGrid(q) },
     p_play: { value: 0.97, source: null, detail: null },
     proj_minutes: 30,
     conditional: null,
@@ -238,7 +250,7 @@ describe("range text on a card never disagrees with its dots", () => {
   const q = [4, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 29];
   const detail = { unit: "pts", statWord: "scoring", q10: 6, q25: 9, q50: 15, q75: 20, q90: 26, mean: 15, sd: 7 };
   it("more than a dot apart: the bands are read off the 20 dots, and the card says so once", () => {
-    const plot = chanceDotplot({ q }, 15.5, 0.3, "over");
+    const plot = chanceDotplot(G(q), 15.5, 0.3, "over");
     if (plot === null) throw new Error("expected a plot");
     expect(splitDisagrees(plot)).toBe(true);
     const r = dotRanges(plot.dots);
@@ -250,7 +262,7 @@ describe("range text on a card never disagrees with its dots", () => {
   });
   it("within a dot: the stored bands stay as they are", () => {
     const raw = rawDotplot(q, 15.5, 0.5);
-    const plot = chanceDotplot({ q }, 15.5, (raw?.rawOver ?? 10) / 20, "over");
+    const plot = chanceDotplot(G(q), 15.5, (raw?.rawOver ?? 10) / 20, "over");
     if (plot === null) throw new Error("expected a plot");
     expect(splitDisagrees(plot)).toBe(false);
     const html = render(h(RangeBody, { text: "50%", what: "x", range: null, sure: "s", dots: { plot, side: "over" }, detail }));
@@ -264,8 +276,8 @@ describe("shared axes: players on the same stat share the axis, so a bench playe
   it("a low and a high points grid on the shared axis put their dots in different columns of the same width", () => {
     const low = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 9, 10, 11, 13];
     const high = low.map((v) => v + 20);
-    const a = chanceDotplot({ q: low }, 4.5, 0.5, "over");
-    const b = chanceDotplot({ q: high }, 24.5, 0.5, "over");
+    const a = chanceDotplot(G(low), 4.5, 0.5, "over");
+    const b = chanceDotplot(G(high), 24.5, 0.5, "over");
     if (a === null || b === null) throw new Error("expected plots");
     const ra = render(h(DotPlot, { plot: a, side: "over", domain: STAT_AXIS.pts ?? null }));
     const rb = render(h(DotPlot, { plot: b, side: "over", domain: STAT_AXIS.pts ?? null }));
@@ -302,7 +314,7 @@ describe.skipIf(real.length === 0)("the real export: every checked prop draws, n
       const old = rawDotplot(r.view.q, r.view.line, r.view.model_p_over);
       if (old === null) beforeNone++;
       else if (old.nudged) beforeNudged++;
-      const plot = chanceDotplot({ q: r.view.q }, r.view.line, r.view.model_p_over, "over");
+      const plot = chanceDotplot({ table: r.table }, r.view.line, r.view.model_p_over, "over");
       if (plot === null) { afterNone++; continue; }
       expect(plot.over).toBe(Math.round(20 * r.view.model_p_over));
       expect(plot.nudged).toBe(false);

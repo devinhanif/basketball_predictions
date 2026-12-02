@@ -1,8 +1,10 @@
 // A displayed chance you can tap (its usual range and how sure we are), and the thin "i" (which model, when, how many games,
 // status). Both are real buttons; the words come from info.ts and only from fields the export carries.
-import { DotPlot } from "./combo/DotPlot";
-import { dotCaption, type Dotplot } from "./combo/dots";
-import { dotRanges, splitDisagrees } from "./propRun";
+import { useEffect, useState } from "preact/hooks";
+import { DotPlot, STAT_AXIS } from "./combo/DotPlot";
+import { bandsFromQ, dotCaption, type Dotplot } from "./combo/dots";
+import { chanceDotplot, dotRanges, splitDisagrees, splitGap, type Stored } from "./propRun";
+import { loadStored } from "./storedCache";
 import { bandLines, infoLines, NOT_RECORDED, whyLine, type InfoFields, type RangeDetail } from "./info";
 import { CT_ZONE, stamp } from "./time";
 import { InfoGlyph, Pop } from "./ui/Pop";
@@ -18,13 +20,28 @@ export interface PanelChip {
  * what moves it as chips. Analyst adds the spread, the percentiles, the model and when it was made. Without `detail` (a row with no
  * distribution) it falls back to the labelled range text.
  */
+/** Where a tapped chance's 20 dots come from: the prop's stored whole-number table, fetched once on the first tap (the same one the run uses). */
+export interface DotSource {
+  gameId: string;
+  playerId: number;
+  stat: string;
+  line: number;
+  chance: number | null;
+  side: "over" | "under";
+}
+
+/** A chance printed as a bound ("95%+", "<5%") is not a point, so no picture of it is drawn (fix round, M1). */
+export const isBoundText = (text: string): boolean => /^(<\s?5%|95%\+)$/.test(text.trim());
+
 export function ChanceTap(props: {
   text: string;
   what: string;
   range: string | null;
   sure: string;
   align?: "start" | "end";
-  dots?: { plot: Dotplot; side: "over" | "under"; rerun?: string; domain?: readonly [number, number] | null } | null;
+  dots?: { plot: Dotplot; side: "over" | "under"; rerun?: string; domain?: readonly [number, number] | null; gap?: number } | null;
+  /** the prop the dots are of; the popover fetches its stored table on the first tap and draws them (preferred over `dots`) */
+  source?: DotSource | null;
   detail?: RangeDetail | null;
   chips?: PanelChip[];
   analyst?: boolean;
@@ -33,12 +50,69 @@ export function ChanceTap(props: {
 }) {
   return (
     <Pop kind="chance" trigger={props.text} label={`${props.what}: ${props.text}. Tap for how wide the range is`} align={props.align ?? "end"}>
-      <RangeBody {...props} />
+      {props.source && !isBoundText(props.text) ? <SourcedRange {...props} source={props.source} /> : <RangeBody {...props} dots={isBoundText(props.text) ? null : (props.dots ?? null)} />}
     </Pop>
   );
 }
 
-export type RangeBodyProps = Omit<Parameters<typeof ChanceTap>[0], "align">;
+export type RangeBodyProps = Omit<Parameters<typeof ChanceTap>[0], "align" | "source"> & { pending?: boolean };
+
+/** One picture of a prop at a line: the 20 dots from its stored whole-number table, the range words beside them, and how far the table's own split
+ * is from the chance (in dots of 20). The list row, the player card and the one-line page all call this, so they draw the same dots and say the
+ * same range words (fix round, M2). Null when there is no checked chance, no half line, or no complete stored table. */
+export interface Picture {
+  plot: Dotplot;
+  side: "over" | "under";
+  detail: RangeDetail;
+  fromDots: boolean;
+  gap: number;
+}
+export function propPicture(stored: Stored | null, q: readonly number[] | null, taus: readonly number[] | undefined, line: number, chance: number | null, side: "over" | "under", unit: string, statWord = ""): Picture | null {
+  if (stored === null) return null;
+  const plot = chanceDotplot(stored, line, chance, side); // table only: twentyDots never reads the grid
+  if (plot === null) return null;
+  const b = bandsFromQ(q, taus);
+  const base: RangeDetail = { unit, statWord, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: null, sd: null };
+  const w = detailWithDots(base, plot);
+  return { plot, side, detail: w.detail ?? base, fromDots: w.fromDots, gap: splitGap(plot) };
+}
+/** The range words of a picture, as every screen prints them. */
+export const pictureWords = (p: Picture): string => bandLines(p.detail).map((l) => `${l.label} ${l.value}`).join("; ");
+
+/** The one line a card says where the stored table's own split is 3 or more dots of 20 from the checked chance (fix round, the reviewer's condition). */
+export const DISAGREE_MIN = 3;
+export const disagreeLine = (gap: number): string =>
+  `Our checked chance and the model's own range disagree here by ${gap.toString()} nights in 20; the picture follows the checked chance.`;
+
+/** The popover body for a sourced chance: fetches the stored table once, then draws the one picture (or, with no table, the labelled bands). */
+function SourcedRange(props: Omit<Parameters<typeof ChanceTap>[0], "align"> & { source: DotSource }) {
+  const s = props.source;
+  const [stored, setStored] = useState<Stored | null | "loading">("loading");
+  useEffect(() => {
+    let live = true;
+    loadStored(s.gameId, s.playerId, s.stat).then(
+      (v) => {
+        if (live) setStored(v);
+      },
+      () => {
+        if (live) setStored(null);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [s.gameId, s.playerId, s.stat]);
+  if (stored === "loading") return <RangeBody {...props} dots={null} pending />;
+  const pic = sourcedPicture(stored, props.detail ?? null, s);
+  const dots = pic === null || s.chance === null ? null : { plot: pic.plot, side: s.side, rerun: `${s.side}|${s.line.toString()}|${s.chance.toFixed(4)}`, domain: STAT_AXIS[s.stat] ?? null, gap: pic.gap };
+  return <RangeBody {...props} dots={dots} />;
+}
+
+/** The picture a tapped chance draws (the list row, the player card), from the loaded table and the row's own stored quartiles. */
+export function sourcedPicture(stored: Stored | null, d: RangeDetail | null, s: DotSource): Picture | null {
+  const q = d === null ? null : [d.q10, d.q25, d.q50, d.q75, d.q90].map((v) => v ?? Number.NaN);
+  return propPicture(stored, q, [0.1, 0.25, 0.5, 0.75, 0.9], s.line, s.chance, s.side, d?.unit ?? "", d?.statWord ?? "");
+}
 
 /** The panel's content on its own (so it can be rendered and tested without opening a popover). */
 /** The split at the line is ours; the spread is the model's. Said once wherever the 20 dots are drawn. */
@@ -57,12 +131,14 @@ export function detailWithDots(d: RangeDetail | null, plot: Dotplot | null): { d
 }
 
 export function RangeBody(props: RangeBodyProps) {
-  const { detail: d, fromDots } = detailWithDots(props.detail ?? null, props.dots?.plot ?? null);
+  const stored = props.detail ?? null;
+  const { detail: d, fromDots } = detailWithDots(stored, props.dots?.plot ?? null);
   const bands = d && d.q10 !== null && d.q25 !== null && d.q75 !== null && d.q90 !== null ? { half: [d.q25, d.q75] as [number, number], eight: [d.q10, d.q90] as [number, number] } : null;
   const why = d ? whyLine(d) : null;
   return (
     <>
       <b class="pop-title">{props.what}</b>
+      {props.pending === true ? <span class="pop-line small muted" role="status">Loading the stored distribution.</span> : null}
       {props.dots ? (
         <span class="pop-dots">
           <DotPlot plot={props.dots.plot} side={props.dots.side} bands={bands} unit={d?.unit} {...(props.dots.rerun === undefined ? {} : { rerunKey: props.dots.rerun })} domain={props.dots.domain ?? null} />
@@ -71,7 +147,8 @@ export function RangeBody(props: RangeBodyProps) {
       ) : null}
       {props.dots ? <span class="pop-line">{dotCaption(props.dots.plot, props.dots.side)}.</span> : null}
       {props.dots ? <span class="pop-line small muted pop-dots-say">{DOTS_SAY}{fromDots ? ` ${DOTS_RANGE_SAY}` : ""}</span> : null}
-      {d ? (
+      {props.dots && (props.dots.gap ?? splitGap(props.dots.plot)) >= DISAGREE_MIN ? <span class="pop-line small pop-disagree">{disagreeLine(props.dots.gap ?? splitGap(props.dots.plot))}</span> : null}
+      {props.pending === true ? null : d ? (
         bandLines(d).map((l, i) => (
           <span class="pop-line pop-band" key={l.label}>
             <i class={`band-key ${i === 0 ? "dark" : "light"}`} aria-hidden="true" />
@@ -99,9 +176,9 @@ export function RangeBody(props: RangeBodyProps) {
           )}
         </span>
       ) : null}
-      {props.analyst && d ? (
+      {props.analyst && stored ? (
         <span class="pop-line pop-an num">
-          sd {d.sd === null ? NOT_RECORDED : d.sd.toFixed(1)} · q10 {d.q10 ?? "n/r"} · q50 {d.q50 ?? "n/r"} · q90 {d.q90 ?? "n/r"} · model {props.modelLine ?? NOT_RECORDED} · made {props.madeAt === null || props.madeAt === undefined ? NOT_RECORDED : stamp(props.madeAt, CT_ZONE)}
+          sd {stored.sd === null ? NOT_RECORDED : stored.sd.toFixed(1)} · q10 {stored.q10 ?? "n/r"} · q50 {stored.q50 ?? "n/r"} · q90 {stored.q90 ?? "n/r"} · model {props.modelLine ?? NOT_RECORDED} · made {props.madeAt === null || props.madeAt === undefined ? NOT_RECORDED : stamp(props.madeAt, CT_ZONE)}
         </span>
       ) : null}
     </>

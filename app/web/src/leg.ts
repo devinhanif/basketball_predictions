@@ -35,6 +35,22 @@ export function modelPct(p: number): string {
   return `${Math.round(p * 100).toString()}%`;
 }
 
+/** Does a printed chance read as a bound rather than a point? */
+export function isBoundPct(text: string): boolean {
+  return text === "95%+" || text === "<5%";
+}
+
+/** The chance a run and its dots may state: the tile's chance when the tile prints it as a point; null when the tile prints a bound or nothing. */
+export function pointOf(tileChance: number | null): number | null {
+  return tileChance === null || isBoundPct(modelPct(tileChance)) ? null : tileChance;
+}
+
+/** Where the run would be at a bound: one plain reason, and no other number (fix round, M1). */
+export function boundReason(text: string): string {
+  const past = text === "95%+" ? "above 95%" : "below 5%";
+  return `No run of made-up nights here: the chance is only known to be ${past}, and a run or a dot picture would have to show an exact number we do not have.`;
+}
+
 /** "6 of 10". */
 export function ofText(hits: number, n: number): string {
   return `${hits.toString()} of ${n.toString()}`;

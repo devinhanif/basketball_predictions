@@ -1,3 +1,4 @@
+import { chanceDotplot, pmfFromGrid } from "./propRun";
 import { h } from "preact";
 import { render } from "preact-render-to-string";
 import { readFileSync } from "node:fs";
@@ -157,6 +158,19 @@ describe("only lines the map was fit on", () => {
   });
 });
 
+
+/** The alt view's picture: its dot source drawn from a synthetic whole-number table with the grid's shape (fix round M2: every picture is the table's). */
+function altPlot(p: PropView, line: number, side: "over" | "under") {
+  const v = altView(p, "pts", line, side, "g", 1);
+  const pm = pmfFromGrid(p.q)?.p ?? [1];
+  const n = 100000;
+  const counts: number[] = [];
+  for (let k = 1; k < pm.length; k++) counts.push(Math.round(n * pm.slice(k).reduce((a, b) => a + b, 0)));
+  counts.push(0);
+  const plot = v.dots === null ? null : chanceDotplot({ table: { n, counts } }, v.dots.line, v.dots.chance, v.dots.side);
+  return plot === null || v.dots === null ? null : { plot, side: v.dots.side };
+}
+
 describe("the card at a picked line", () => {
   beforeEach(() => {
     resetPrefsCache();
@@ -167,23 +181,23 @@ describe("the card at a picked line", () => {
   it("a checked line shows its chance and the dots follow it: filled = round(20 x 81%) = 16", () => {
     const out = html(WITH, 14.5);
     expect(out).toContain("81%");
-    const v = altView(WITH, "pts", 14.5, "over");
-    expect(v.dots?.plot.over).toBe(16);
-    expect(dotCaption(v.dots?.plot ?? ({} as never), "over")).toBe("Over 14.5 in 16 of 20 nights like tonight");
+    const v = altPlot(WITH, 14.5, "over");
+    expect(v?.plot.over).toBe(16);
+    expect(dotCaption(v?.plot ?? ({} as never), "over")).toBe("Over 14.5 in 16 of 20 nights like tonight");
     expect(out).toContain("15+ points");
     expect(out).not.toContain(NO_CHECKED);
   });
   it("the under side is the complement, with the dots following it", () => {
     const out = html(WITH, 14.5, "under");
     expect(out).toContain("19%");
-    const v = altView(WITH, "pts", 14.5, "under");
-    expect(v.dots?.side).toBe("under");
-    expect(dotCaption(v.dots?.plot ?? ({} as never), "under")).toBe("Under 14.5 in 4 of 20 nights like tonight");
+    const v = altPlot(WITH, 14.5, "under");
+    expect(v?.side).toBe("under");
+    expect(dotCaption(v?.plot ?? ({} as never), "under")).toBe("Under 14.5 in 4 of 20 nights like tonight");
   });
   it("dots move with the line: a different line, a different filled count", () => {
-    const at = (l: number): number | undefined => altView(WITH, "pts", l, "over").dots?.plot.over;
+    const at = (l: number): number | undefined => altPlot(WITH, l, "over")?.plot.over;
     expect([at(12.5), at(14.5), at(16.5), at(18.5)]).toEqual([Math.round(20 * 0.8805), 16, Math.round(20 * 0.7241), Math.round(20 * 0.6126)]);
-    expect(altView(WITH, "pts", 14.5, "over").dots?.plot.line).toBe(14.5);
+    expect(altPlot(WITH, 14.5, "over")?.plot.line).toBe(14.5);
   });
   it("if the model's own quantiles disagree with the chance by more than one dot, no dots: the bands stay", () => {
     const skew = mk({ q: Q.map((x) => x + 12) });

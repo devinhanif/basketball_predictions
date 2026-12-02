@@ -5,14 +5,11 @@
 import { hasChecked, previewText } from "./altLines";
 import type { ComponentChildren } from "preact";
 import { Avatar } from "./Avatar";
-import { ChanceTap, InfoTap } from "./Chance";
+import { ChanceTap, InfoTap, type DotSource } from "./Chance";
 import { CalTag } from "./components";
 import { lineText, num, pct, pctBounded } from "./format";
-import { STAT_AXIS } from "./combo/DotPlot";
-import type { Dotplot } from "./combo/dots";
-import { chanceDotplot } from "./propRun";
 import { PlusSlip } from "./combo/PlusSlip";
-import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText } from "./info";
+import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText, type RangeDetail } from "./info";
 import { useMode } from "./prefs";
 import { playerHref } from "./router";
 import { STAT_LABEL, STAT_SHORT, STATS, type KeyProp, type PlayerView } from "./types";
@@ -32,11 +29,14 @@ export function propLineText(p: KeyProp): string {
     : `${STAT_LABEL[p.stat]} over ${lineText(p.line)}`;
 }
 
-/** The 20 dots for a row: the checked chance split at the line, each side's spread from the forecast's own stored quantiles (propRun.chanceDotplot), on the stat's shared axis. */
-export function dotsFor(p: KeyProp): { plot: Dotplot; side: "over"; rerun: string; domain: readonly [number, number] } | null {
-  if (!hasChecked(p)) return null;
-  const plot = chanceDotplot({ q: p.q }, p.line, p.model_p_over, "over");
-  return plot === null ? null : { plot, side: "over", rerun: `over|${p.line.toString()}|${p.model_p_over.toFixed(4)}`, domain: STAT_AXIS[p.stat] ?? [0, 10] };
+/** Where a row's 20 dots come from: the prop's stored whole-number table, fetched on the first tap (the one picture every screen draws, fix round M2). */
+export function rowSource(gameId: string, p: KeyProp): DotSource | null {
+  return hasChecked(p) ? { gameId, playerId: p.player_id, stat: p.stat, line: p.line, chance: p.model_p_over, side: "over" } : null;
+}
+
+/** The range detail a row's popover shows beside the dots (the stored quartiles; the dots may replace them, labelled, where the split disagrees). */
+export function rowDetail(p: KeyProp): RangeDetail {
+  return { unit: STAT_SHORT[p.stat], statWord: STAT_SWING_WORD[p.stat] ?? p.stat, q10: p.q10 ?? null, q25: p.q25, q50: p.q50, q75: p.q75, q90: p.q90 ?? null, mean: p.forecast_mean, sd: p.forecast_sd ?? null };
 }
 
 /** The Analyst row's quartiles: always the stored ones, since that is what the labels q25, q50, q75 say (never values read off the dots). */
@@ -64,7 +64,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
   if (!listable(p)) return null; // never listed: a posted line with no checked chance
   const href = playerHref(props.gameId, p.player_id, { stat: p.stat });
   const what = `${p.name}, ${STAT_LABEL[p.stat]} over ${lineText(p.line)}`;
-  const dots = reference ? null : dotsFor(p);
+  const source = reference ? null : rowSource(props.gameId, p);
   const [aq25, aq50, aq75] = quartiles(p);
   return (
     <li class="pl">
@@ -88,8 +88,8 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
                 analyst={analyst}
                 modelLine={p.model_label || null}
                 madeAt={madeAtOf(p.forecast_stamp)}
-                dots={dots}
-                detail={{ unit: STAT_SHORT[p.stat], statWord: STAT_SWING_WORD[p.stat] ?? p.stat, q10: p.q10 ?? null, q25: p.q25, q50: p.q50, q75: p.q75, q90: p.q90 ?? null, mean: p.forecast_mean, sd: p.forecast_sd ?? null }}
+                source={source}
+                detail={rowDetail(p)}
                 chips={[{ label: "Game script: see the four bars", href: playerHref(props.gameId, p.player_id, { stat: p.stat, script: "blowout" }) }]}
               />
               <InfoTap

@@ -12,7 +12,8 @@ import { AltPicker } from "../AltPicker";
 import { RungAsksSlot } from "../BetSlots";
 import { api } from "../api";
 import { Avatar } from "../Avatar";
-import { ChanceTap, InfoTap, type PanelChip } from "../Chance";
+import { ChanceTap, InfoTap, type DotSource, type PanelChip } from "../Chance";
+import { boundReason, isBoundPct } from "../leg";
 import { TeamTag, View } from "../components";
 import { EarlyNote } from "../Early";
 import { bookLineLabel, lineText, longDate, pct, pctBounded, tipTime } from "../format";
@@ -27,8 +28,6 @@ import { closedSentence } from "../combo/Bits";
 import { scriptPrior } from "../combo/engine";
 import { playerCard, type BookLines, type CardProp, type Side, type Skipped } from "../combo/playerCard";
 import { bandsFromQ } from "../combo/dots";
-import { STAT_AXIS } from "../combo/DotPlot";
-import { chanceDotplot } from "../propRun";
 import { SeasonTab } from "../combo/SeasonDots";
 import { PropRun } from "../PropRunBlock";
 import type { RunState } from "../RunNights";
@@ -54,10 +53,10 @@ function infoFor(p: PropView | undefined, madeAt: string | null, rests: string |
   return { model: p?.model_label ?? null, madeAt: madeAt ?? madeAtOf(p?.forecast_stamp), rests, status };
 }
 
-/** The 20 dots of one prop in one state (the chance on screen, the side it is for), on the stat's shared axis; a changed question re-runs them. */
-export function dotsAt(q: readonly number[] | null, line: number, chance: number | null, side: Side, stat: Stat) {
-  const plot = chanceDotplot({ q }, line, chance, side);
-  return plot === null || chance === null ? null : { plot, side, rerun: `${side}|${line.toString()}|${chance.toFixed(4)}`, domain: STAT_AXIS[stat] ?? null };
+/** Where the 20 dots of one prop in one state come from (the chance on screen, the side it is for): its stored whole-number table, fetched on the
+ * first tap, the same picture the list row and the one-line page draw (fix round, M2). No game or player: no picture. */
+export function dotsAt(gameId: string | undefined, playerId: number | undefined, line: number, chance: number | null, side: Side, stat: Stat): DotSource | null {
+  return gameId === undefined || playerId === undefined || chance === null ? null : { gameId, playerId, stat, line, chance, side };
 }
 
 /** The run mirrors exactly the chance this card shows in each state: tonight's, and each game shape's own (the four mini bars). */
@@ -92,7 +91,7 @@ function PropBlock(props: {
   chips.push({ label: "Game script: blowouts cut starters' minutes", href: playerHref(game.game_id, props.playerId, { stat, side, script: "blowout" }) });
   if (props.pPlay !== null && props.pPlay < 0.97) chips.push({ label: `${pct(props.pPlay)} chance to play` });
   const now = prop.now[side];
-  const dots = dotsAt(q, prop.line, now, side, stat);
+  const dots = dotsAt(game.game_id, props.playerId, prop.line, now, side, stat);
   const by = Object.fromEntries(SCRIPTS.map((s) => [s, prop.script[s][side]])) as Record<ScriptName, { p: number; change: number }>;
   const what = `${STAT_LABEL[stat]} ${side} ${lineText(prop.line)}`;
   const runStates = cardRunStates(prop, side);
@@ -106,7 +105,7 @@ function PropBlock(props: {
             what={`Chance of the ${side} for ${what}`}
             range={usually(gp, stat)}
             sure={sureWords(gp?.model_p_source ?? "line_cal", gp?.extrapolated ?? false)}
-            dots={dots}
+            source={dots}
             analyst={analyst}
             modelLine={gp?.model_label ?? null}
             madeAt={game.made_at}
@@ -144,7 +143,7 @@ function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp
   const what = reference ? STAT_LABEL[stat] : `${STAT_LABEL[stat]} ${side} ${lineText(gp.line)}`;
   const b = bandsFromQ(gp.taus.length === 19 ? gp.q : null);
   const bands = bandLines({ unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp.forecast_mean, sd: gp.forecast_sd ?? null });
-  const dots = noChance ? null : dotsAt(gp.taus.length === 19 ? gp.q : null, gp.line, p, side, stat);
+  const dots = noChance ? null : dotsAt(props.gameId, props.playerId, gp.line, p, side, stat);
   return (
     <section class="panel pc-prop" aria-label={what}>
       <div class="pc-prop-head">
@@ -156,7 +155,7 @@ function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp
               what={`Chance of the ${side} for ${what}`}
               range={usually(gp, stat)}
               sure={sureWords(gp.model_p_source, gp.extrapolated)}
-              dots={dots}
+              source={dots}
               detail={{ unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp.forecast_mean, sd: gp.forecast_sd ?? null }}
             />
             <InfoTap what={what} fields={infoFor(gp, null, null, statusOfSource(gp.model_p_source))} />
@@ -182,14 +181,20 @@ function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp
           ))}
         </ul>
       ) : (
-        <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "line", label: "At this line", line: gp.line, chance: p, side }]} />
+        isBoundPct(pctBounded(p, gp.extrapolated)) ? (
+          <p class="small leg-bound" role="note">
+            {boundReason(pctBounded(p, gp.extrapolated))}
+          </p>
+        ) : (
+          <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "line", label: "At this line", line: gp.line, chance: p, side }]} />
+        )
       )}
     </section>
   );
 }
 
 /** What a prop shows at a picked line: the checked chance (or none), the bands, and the dotplot only when its filled dots equal round(20 x the chance shown). */
-export function altView(gp: PropView, stat: Stat, line: number, side: Side) {
+export function altView(gp: PropView, stat: Stat, line: number, side: Side, gameId?: string, playerId?: number) {
   const r = altReading(gp, line);
   const what = `${STAT_LABEL[stat]} ${side} ${lineText(line)}`;
   const q = gp.taus.length === 19 ? gp.q : null;
@@ -197,7 +202,7 @@ export function altView(gp: PropView, stat: Stat, line: number, side: Side) {
   const detail = { unit: STAT_SHORT[stat], statWord: STAT_SWING_WORD[stat] ?? stat, q10: b?.q10 ?? null, q25: b?.q25 ?? null, q50: b?.q50 ?? null, q75: b?.q75 ?? null, q90: b?.q90 ?? null, mean: gp.forecast_mean, sd: gp.forecast_sd ?? null };
   const over = r.over;
   const chance = over === null ? null : side === "over" ? over : 1 - over;
-  const dots = dotsAt(q, line, chance, side, stat);
+  const dots = dotsAt(gameId, playerId, line, chance, side, stat);
   return { r, what, b, detail, chance, dots };
 }
 
@@ -208,7 +213,7 @@ export function altView(gp: PropView, stat: Stat, line: number, side: Side) {
  */
 export function AltBlock(props: { gameId?: string; playerId?: number; stat: Stat; gp: PropView; line: number; side: Side; analyst: boolean; picker: ComponentChildren }) {
   const { stat, gp, line, side, analyst } = props;
-  const { r, what, detail, chance, dots } = altView(gp, stat, line, side);
+  const { r, what, detail, chance, dots } = altView(gp, stat, line, side, props.gameId, props.playerId);
   return (
     <section class="panel pc-prop pc-alt" aria-label={what}>
       <div class="pc-prop-head">
@@ -220,7 +225,7 @@ export function AltBlock(props: { gameId?: string; playerId?: number; stat: Stat
               what={`Chance of the ${side} for ${what}`}
               range={usually(gp, stat)}
               sure="Calibrated using the book's main line: adjusted from how past chances like this came in, not checked at this line itself."
-              dots={dots}
+              source={dots}
               analyst={analyst}
               modelLine={gp.model_label || null}
               madeAt={madeAtOf(gp.forecast_stamp)}
