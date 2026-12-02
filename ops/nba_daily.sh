@@ -330,9 +330,14 @@ case "$MODE" in
     [ -d data/checkpoints ] && step backup_checkpoints_drive "$RCLONE" copy --immutable --exclude /checkpoint_log.jsonl data/checkpoints gdrive:nba_backups/checkpoints
     # the log on its own: replaced when it changed, and the replaced remote copy is first moved to
     # checkpoint_log_history/ with a timestamp, so a truncated local log can never silently erase the remote one
-    [ -f data/checkpoints/checkpoint_log.jsonl ] && step backup_checkpoint_log_drive "$RCLONE" copyto \
-      --backup-dir gdrive:nba_backups/checkpoint_log_history --suffix "-$(date +%Y%m%dT%H%M%S)" --suffix-keep-extension \
-      data/checkpoints/checkpoint_log.jsonl gdrive:nba_backups/checkpoints/checkpoint_log.jsonl
+    if [ -f data/checkpoints/checkpoint_log.jsonl ]; then
+      step backup_checkpoint_log_drive "$RCLONE" copyto \
+        --backup-dir gdrive:nba_backups/checkpoint_log_history --suffix "-$(date +%Y%m%dT%H%M%S)" --suffix-keep-extension \
+        data/checkpoints/checkpoint_log.jsonl gdrive:nba_backups/checkpoints/checkpoint_log.jsonl
+    elif [ -d data/checkpoints ]; then
+      # a vanished log is seen (one ALERTS line), not a failed step: the remote copy and its history are untouched (2026-12-02)
+      alert "backup_checkpoint_log_drive skipped: data/checkpoints/checkpoint_log.jsonl is missing (remote copy left as is)"
+    fi
     du -sh nba.duckdb data/kalshi data/colab data/backups registry_store >> "$LOG" 2>&1
     ;;
   *)

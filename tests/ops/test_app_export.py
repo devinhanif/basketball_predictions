@@ -52,9 +52,17 @@ def _good_morning(root: Path) -> None:
     _morning(root, start=NOW.replace(hour=8, minute=0), end=NOW.replace(hour=10, minute=19), rc=0)
 
 
+#: the additive blocks of a current export, both healthy (2026-12-02: an absent block alerts on a date with games)
+_OK_BLOCKS: dict[str, object] = {
+    "game_lines": {"status": "ok"},
+    "team_game_factors": {"status": "ok", "game_rows": 4, "season_to_date_rows": 6},
+    "row_counts": {"team_game_factors": 10},
+}
+
+
 class FakeBuild:
-    def __init__(self, rcs: list[int], lines: list[str] | None = None) -> None:
-        self.rcs, self.calls = list(rcs), 0
+    def __init__(self, rcs: list[int], lines: list[str] | None = None, blocks: bool = True) -> None:
+        self.rcs, self.calls, self.blocks = list(rcs), 0, blocks
         self.outs: list[Path] = []
         self.timeouts: list[float] = []
         self.lines = list(lines or [])
@@ -75,6 +83,7 @@ class FakeBuild:
                         "made_at": (NOW.astimezone(A.UTC) + timedelta(minutes=1))
                         .replace(tzinfo=None)
                         .isoformat(),
+                        **(_OK_BLOCKS if self.blocks else {}),
                     }
                 )
             )
@@ -591,7 +600,8 @@ _ABSENT = object()
 
 def _manifest(d: Path, *, day: date = TODAY, lines: str = "ok", gl: object = _ABSENT) -> Path:
     d.mkdir(parents=True, exist_ok=True)
-    m: dict[str, object] = {"export_date": day.isoformat(), "lines": {"status": lines}}
+    m: dict[str, object] = {"export_date": day.isoformat(), "lines": {"status": lines},
+                            "team_game_factors": {"status": "ok"}, "row_counts": {"team_game_factors": 10}}  # fmt: skip
     if gl is not _ABSENT:
         m["game_lines"] = {"status": gl, "n_rows": 0}
     (d / "manifest.json").write_text(json.dumps(m))
@@ -777,16 +787,62 @@ def test_the_first_export_of_a_day_with_failed_game_lines_alerts(tmp_path: Path)
 
 def test_a_failed_game_lines_build_swaps_over_a_pre_game_lines_export(tmp_path: Path) -> None:
     _good_morning(tmp_path)
-    assert A.run(tmp_path, now=NOW, build=FakeBuild([0])) == 0  # manifest with no game_lines block
+    assert A.run(tmp_path, now=NOW, build=FakeBuild([0], blocks=False)) == 0  # no game_lines block
     assert _slot(tmp_path, 13, "locked") == 0
     m = json.loads((tmp_path / "data/export/latest/manifest.json").read_text())
     assert m["game_lines"]["status"] == "locked"
 
 
-def test_an_export_without_game_lines_never_alerts_about_them(tmp_path: Path) -> None:
+def test_absent_blocks_are_silent_on_a_date_without_games(tmp_path: Path) -> None:
     _good_morning(tmp_path)
-    assert A.run(tmp_path, now=NOW, build=FakeBuild([0])) == 0
+    assert (
+        A.run(tmp_path, now=NOW, build=FakeBuild([0], blocks=False), tips_fn=lambda d, t: {}) == 0
+    )
     assert _alerts(tmp_path) == [] and _hb(tmp_path)["reason"] == ""
+
+
+def test_absent_blocks_alert_once_a_day_on_a_date_with_games(tmp_path: Path) -> None:
+    """Minor 6: an export that lost a block (game_lines or team_game_factors) is swapped and said once a day."""
+    _good_morning(tmp_path)
+
+    def games(_d: Path, _day: date) -> dict[str, datetime]:
+        return {"0022600300": NOW.astimezone(UTC).replace(hour=23)}
+
+    assert A.run(tmp_path, now=NOW, build=FakeBuild([0], blocks=False), tips_fn=games) == 0
+    alerts = _alerts(tmp_path)
+    assert len(alerts) == 2
+    assert "game_lines block absent" in alerts[0] and "team_game_factors block absent" in alerts[1]
+    assert "block absent" in str(_hb(tmp_path)["reason"])
+    _pretip_at(tmp_path, 13, 20)
+    assert (
+        A.run(
+            tmp_path,
+            now=NOW.replace(hour=13, minute=35),
+            build=FakeBuild([0], blocks=False),
+            tips_fn=games,
+        )
+        == 0
+    )
+    assert len(_alerts(tmp_path)) == 2  # same day, same problems: no new line
+    st = json.loads((tmp_path / "data/ops/heartbeat/app-export.state.json").read_text())
+    assert st["game_lines_alerted"] == ["block absent"] and st["team_game_factors_alerted"] == [
+        "block absent"
+    ]
+
+
+def test_disabled_blocks_stay_a_choice(tmp_path: Path) -> None:
+    out = tmp_path / "x"
+    out.mkdir()
+    (out / "manifest.json").write_text(
+        json.dumps(
+            {"game_lines": {"status": "disabled"}, "team_game_factors": {"status": "disabled"}}
+        )
+    )
+    assert (
+        A.absent_blocks(out) == []
+        and A.factors_problem(out) is None
+        and A.game_lines_failure(out) is None
+    )
 
 
 # --------------------------------------------------------------------------- team_game_factors empty (2026-12-02): one line a day, never a refusal
@@ -796,6 +852,9 @@ def _tf_builder(tf: object, rows: int) -> A.Builder:
     def build(day: date, out: Path, timeout_s: float = 900) -> int:
         _gl_builder("ok")(day, out, timeout_s)
         m = json.loads((out / "manifest.json").read_text())
+        if tf is _ABSENT:
+            m.pop("team_game_factors", None)
+            m.pop("row_counts", None)
         if tf is not _ABSENT:
             m["team_game_factors"] = {
                 "status": tf,

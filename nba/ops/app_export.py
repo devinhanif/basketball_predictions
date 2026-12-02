@@ -598,58 +598,7 @@ def _run_locked(
             say(f"swap failed: {exc}")
             rc = 1
         else:  # only a swapped-in export moves the reference: a failed build must not hide a pretip run
-            gl_bad = game_lines_failure(out)
-            alerted: list[
-                str
-            ] = []  # game_lines statuses already alerted for today's export (the state file)
-            with contextlib.suppress(OSError, ValueError, AttributeError, TypeError):
-                st = json.loads((hb_dir / STATE_FILE).read_text())
-                if st.get("export_date") == today.isoformat():
-                    alerted = [str(s) for s in st.get("game_lines_alerted", [])]
-            first = gl_bad is not None and gl_bad not in alerted
-            if gl_bad is not None:
-                note = f"game_lines status {gl_bad!r}: team markets are empty in today's export; prop lines published"
-                say(note)
-            # team_game_factors (2026-12-02): same once-per-date-per-problem line, only on a date with games; never refuses the swap
-            tf_bad = factors_problem(out)
-            if tf_bad is not None:
-                try:
-                    has_games = bool(tips_fn(root / "data", today))
-                except Exception:  # unknown slate: say it rather than stay quiet
-                    has_games = True
-                tf_bad = tf_bad if has_games else None
-            tf_alerted: list[str] = []
-            with contextlib.suppress(OSError, ValueError, AttributeError, TypeError):
-                st = json.loads((hb_dir / STATE_FILE).read_text())
-                if st.get("export_date") == today.isoformat():
-                    tf_alerted = [str(s) for s in st.get("team_game_factors_alerted", [])]
-            tf_first = tf_bad is not None and tf_bad not in tf_alerted
-            tf_note = ""
-            if tf_bad is not None:
-                tf_note = f"team_game_factors {tf_bad} in today's export on a date with games; the rest of the export published"
-                say(tf_note)
-                note = f"{note}; {tf_note}" if note else tf_note
-            try:
-                _write_json(
-                    hb_dir / STATE_FILE,
-                    {
-                        "export_date": today.isoformat(),
-                        "build_start_ts": now.astimezone().isoformat(),
-                        "game_lines_alerted": sorted({*alerted, *([gl_bad] if gl_bad else [])}),
-                        "team_game_factors_alerted": sorted(
-                            {*tf_alerted, *([tf_bad] if tf_bad else [])}
-                        ),
-                    },
-                )
-            except OSError as exc:
-                say(f"state file not written ({exc}); the manifest's made_at stands in")
-            if first:
-                _alert(
-                    ops,
-                    f"game_lines status {gl_bad!r}: team markets are empty in today's export; prop lines published",
-                )  # once per export date per status
-            if tf_first:
-                _alert(ops, tf_note)  # once per export date per problem
+            note = _post_swap_alerts(root, out, hb_dir, ops, today, now, tips_fn, say)
     shutil.rmtree(stage, ignore_errors=True)
     if rc == 0:
         (hb_dir / f"{JOB}.skip.json").unlink(missing_ok=True)
@@ -662,6 +611,100 @@ def _run_locked(
         _alert(ops, f"build rc={rc}; the previous export stays in place, see {log}")
         beat(True, rc, "failed", f"build rc={rc}")
     return rc
+
+
+#: additive manifest blocks whose problems are alerted once per export date per problem, never refused
+ALERTED_BLOCKS = ("game_lines", "team_game_factors")
+ABSENT = "block absent"
+
+
+def absent_blocks(export: Path) -> list[str]:
+    """``ALERTED_BLOCKS`` missing from the export's manifest (a block present with status ``disabled`` is a choice, not absent)."""
+    try:
+        m = json.loads((export / "manifest.json").read_text())
+    except (OSError, ValueError):
+        return []
+    return [b for b in ALERTED_BLOCKS if not isinstance(m, dict) or b not in m]
+
+
+def _post_swap_alerts(
+    root: Path,
+    out: Path,
+    hb_dir: Path,
+    ops: Path,
+    today: date,
+    now: datetime,
+    tips_fn: TipsFn,
+    say: Callable[[str], None],
+) -> str:
+    """After a swap: the problems of the additive blocks, written to the state file, one ALERTS line per export date per
+    block per problem; returns the heartbeat note. ``game_lines`` failed statuses alert on any date (2026-12-01);
+    ``team_game_factors`` problems and an ABSENT block of either kind only on a date with games (2026-12-02; unreadable
+    tips count as games). Never refuses anything: the export is already in place."""
+    games: list[bool] = []
+
+    def has_games() -> bool:
+        if not games:
+            try:
+                games.append(bool(tips_fn(root / "data", today)))
+            except Exception:  # unknown slate: say it rather than stay quiet
+                games.append(True)
+        return games[0]
+
+    found: dict[str, list[tuple[str, str]]] = {b: [] for b in ALERTED_BLOCKS}
+    gl_bad = game_lines_failure(out)
+    if gl_bad is not None:
+        found["game_lines"].append(
+            (
+                gl_bad,
+                f"game_lines status {gl_bad!r}: team markets are empty in today's export; prop lines published",
+            )
+        )
+    tf_bad = factors_problem(out)
+    if tf_bad is not None and has_games():
+        found["team_game_factors"].append(
+            (
+                tf_bad,
+                f"team_game_factors {tf_bad} in today's export on a date with games; the rest of the export published",
+            )
+        )
+    missing = absent_blocks(out)
+    if missing and has_games():
+        for b in missing:
+            found[b].append(
+                (
+                    ABSENT,
+                    f"{b} block absent from today's export on a date with games; the rest of the export published",
+                )
+            )
+    alerted: dict[str, list[str]] = {b: [] for b in ALERTED_BLOCKS}
+    with contextlib.suppress(OSError, ValueError, AttributeError, TypeError):
+        st = json.loads((hb_dir / STATE_FILE).read_text())
+        if st.get("export_date") == today.isoformat():
+            for b in ALERTED_BLOCKS:
+                alerted[b] = [str(x) for x in st.get(f"{b}_alerted", [])]
+    notes = [msg for b in ALERTED_BLOCKS for _, msg in found[b]]
+    for msg in notes:
+        say(msg)
+    try:
+        _write_json(
+            hb_dir / STATE_FILE,
+            {
+                "export_date": today.isoformat(),
+                "build_start_ts": now.astimezone().isoformat(),
+                **{
+                    f"{b}_alerted": sorted({*alerted[b], *(k for k, _ in found[b])})
+                    for b in ALERTED_BLOCKS
+                },
+            },
+        )
+    except OSError as exc:
+        say(f"state file not written ({exc}); the manifest's made_at stands in")
+    for b in ALERTED_BLOCKS:
+        for key, msg in found[b]:
+            if key not in alerted[b]:
+                _alert(ops, msg)  # once per export date per block per problem
+    return "; ".join(notes)
 
 
 def _note_failure(hb_dir: Path, today: date, now: datetime) -> None:

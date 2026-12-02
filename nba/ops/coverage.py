@@ -246,12 +246,18 @@ def latest_prod_forecasts(
 #: ops/roster_source.sh (relative to the root) is the ONE place the live jobs choose the roster
 #: source: ``official`` through ``ROSTER_OFFICIAL_THROUGH`` (inclusive, ET date), ``recent`` after.
 ROSTER_SOURCE_SH = Path("ops") / "roster_source.sh"
-_THROUGH = re.compile(r"^ROSTER_OFFICIAL_THROUGH=(\d{4}-\d\d-\d\d)\s*$", re.M)
+#: what the shell accepts on that line: bare, single- or double-quoted value, optional trailing
+#: ``# comment`` (2026-12-02 fix round, minor 2)
+_THROUGH = re.compile(
+    r"""^\s*ROSTER_OFFICIAL_THROUGH=(?:"([^"\n]*)"|'([^'\n]*)'|([^\s#'"]*))\s*(?:#.*)?$""", re.M
+)
 #: ``recent`` roster = players whose latest played game is one of their team's last N games; keep
 #: equal to ``nba.props.forward.ForwardConfig.roster_window_games`` (a test pins it).
 RECENT_WINDOW_GAMES = 10
-#: a ``recent`` team below this many candidates FAILs (an ingest gap gives 0); from here up to
-#: ``MIN_ROSTER`` it WARNs. Measured 2026-10-25..12-02: 572 slate team-dates, minimum 13.
+#: a ``recent`` team below this many candidates FAILs; from here up to ``MIN_ROSTER`` it WARNs.
+#: Measured 2026-10-25..12-02: 572 slate team-dates, minimum 13. CORRECTION 2026-12-02 (adversary
+#: M-A): an ingest gap does NOT give 0 here; the window slides back to older games and the count
+#: stays at 13+. Gaps are caught by ``missing_boxes`` (latest finished game without box rows).
 RECENT_FAIL_BELOW = 10
 
 
@@ -266,7 +272,11 @@ def active_roster_source(root: Path, d: date) -> tuple[str | None, str]:
         return None, f"{ROSTER_SOURCE_SH} unreadable ({type(e).__name__})"
     if m is None:
         return None, f"no ROSTER_OFFICIAL_THROUGH=YYYY-MM-DD line in {ROSTER_SOURCE_SH}"
-    through = date.fromisoformat(m[1])
+    raw = next(g for g in m.groups() if g is not None)
+    try:
+        through = date.fromisoformat(raw)
+    except ValueError:
+        return None, f"ROSTER_OFFICIAL_THROUGH={raw!r} in {ROSTER_SOURCE_SH} is not a date"
     if d <= through:
         return "official", f"official through {through}"
     return "recent", f"official window ended {through}"
@@ -312,6 +322,89 @@ def recent_rosters(
     return out
 
 
+#: game-id prefixes whose box scores the live ingest does not load (preseason, All-Star)
+_NO_BOX_PREFIXES = ("001", "003")
+
+
+def missing_boxes(nba: duckdb.DuckDBPyConnection, teams: Sequence[int], d: date) -> dict[int, str]:
+    """Slate teams whose latest FINISHED game before ``d`` (``games`` row with both scores) has no
+    ``player_game_stats`` row for that team: ``{team: game_id}``. This is the ingest gap the
+    10-game window hides (adversary M-A). No grace for a late finish: the morning
+    ``coverage_yesterday`` judges yesterday's slate, whose teams' last games ended a day or more
+    before the 08:00 ingest; the pretip ``coverage`` exit 3 is informational."""
+    if not teams:
+        return {}
+    tl = ",".join(str(int(t)) for t in teams)
+    no_box = " AND ".join(f"g.game_id NOT LIKE '{p}%'" for p in _NO_BOX_PREFIXES)
+    rows = nba.execute(
+        f"""
+        WITH tg AS (
+            SELECT t.team_id, g.game_id, g.game_date FROM games g,
+                   (SELECT unnest([g.home_team, g.away_team]) AS team_id) t
+            WHERE g.game_date < ? AND g.home_pts IS NOT NULL AND g.away_pts IS NOT NULL
+              AND {no_box}
+        ),
+        last AS (
+            SELECT team_id, game_id FROM (
+                SELECT team_id, game_id, row_number() OVER
+                    (PARTITION BY team_id ORDER BY game_date DESC, game_id DESC) rn
+                FROM tg WHERE team_id IN ({tl})
+            ) WHERE rn = 1
+        )
+        SELECT l.team_id, l.game_id FROM last l
+        WHERE NOT EXISTS (SELECT 1 FROM player_game_stats s
+                          WHERE s.game_id = l.game_id AND s.team_id = l.team_id)""",  # noqa: S608
+        [d],
+    ).fetchall()
+    return {int(t): str(g) for t, g in rows}
+
+
+def predicted_players(nba: duckdb.DuckDBPyConnection, games: Sequence[Game]) -> dict[str, set[int]]:
+    """Every player id the production props model has stored for each slate game (all runs of
+    the date; ids only, never a prediction value or an outcome; the sentinel -1 is dropped)."""
+    gids = [g.game_id for g in games]
+    ph = ",".join("?" for _ in gids)
+    out: dict[str, set[int]] = {g: set() for g in gids}
+    for gid, pid in nba.execute(
+        f"""SELECT DISTINCT game_id, player_id FROM forward_predictions
+            WHERE model_name = ? AND game_id IN ({ph}) AND player_id >= 0""",  # noqa: S608
+        [PROPS_MODEL, *gids],
+    ).fetchall():
+        out[str(gid)].add(int(pid))
+    return out
+
+
+def _roster_predicted_result(
+    games: Sequence[Game],
+    rosters: dict[int, set[int]],
+    predicted: dict[str, set[int]],
+    out_excluded: str | None,
+) -> Result:
+    """The recent set against what predict stored (adversary M-B)."""
+    n_pred = sum(len(v) for v in predicted.values())
+    if n_pred == 0:
+        return Result(OK, "roster_predicted", "no run yet: no stored props rows for the slate", {})
+    outside: list[tuple[str, int]] = []
+    not_pred = 0
+    for g in games:
+        pool = rosters.get(g.home, set()) | rosters.get(g.away, set())
+        got = predicted.get(g.game_id, set())
+        outside += [(g.game_id, p) for p in sorted(got - pool)]
+        not_pred += len(pool - got) if got else 0
+    return Result(
+        FAIL if outside else OK,
+        "roster_predicted",
+        f"verified against forward_predictions: {n_pred} predicted players, "
+        f"{len(outside)} outside the recent set of their game's two teams"
+        + (f" {outside[:20]}" if outside else "")
+        + f"; {not_pred} recent players not predicted (information: OUTs, the 13-man cap and the"
+        f" P(play)/minutes floors; pretip log out_excluded={out_excluded or 'n/a'}, log only, no"
+        " stored count to compare, so no rule)",
+        {"predicted": n_pred, "outside": outside, "not_predicted": not_pred,
+         "out_excluded_log": out_excluded},
+    )  # fmt: skip
+
+
 def _roster_files_result(
     teams: Sequence[int], rosters: dict[int, set[int]], rdir: Path, note: str
 ) -> Result:
@@ -336,13 +429,18 @@ def _roster_files_result(
 
 
 def _roster_recent_result(
-    teams: Sequence[int], rosters: dict[int, set[int]], d: date, why: str
+    teams: Sequence[int],
+    rosters: dict[int, set[int]],
+    d: date,
+    why: str,
+    gaps: dict[int, str] | None = None,
 ) -> Result:
     size = {t: len(rosters.get(t, ())) for t in teams}
     short = [t for t in teams if size[t] < RECENT_FAIL_BELOW]
     thin = [t for t in teams if RECENT_FAIL_BELOW <= size[t] < MIN_ROSTER]
+    gaps = gaps or {}
     return Result(
-        FAIL if short else (WARN if thin else OK),
+        FAIL if short or gaps else (WARN if thin else OK),
         "roster_recent",
         f"source=recent ({why}): {len(teams) - len(short) - len(thin)}/{len(teams)} slate teams "
         f"with >={MIN_ROSTER} players in their last {RECENT_WINDOW_GAMES} games' box scores "
@@ -353,11 +451,17 @@ def _roster_recent_result(
             else ""
         )
         + (f"; thin={[(t, size[t]) for t in thin]}" if thin else "")
-        + "; not verifiable: that predict read this same set (recent runs store no roster record)",
+        + (
+            "; ingest gap, latest finished game has no box rows: "
+            + ", ".join(f"team {t} game {g}" for t, g in sorted(gaps.items()))
+            if gaps
+            else f"; every slate team's latest finished game before {d} has box rows"
+        ),
         {
             "source": "recent",
             "short": short,
             "thin": thin,
+            "box_gaps": {str(t): g for t, g in gaps.items()},
             "sizes": {str(t): size[t] for t in teams},
         },
     )
@@ -370,6 +474,7 @@ def check_roster(
     rdir: Path,
     source: tuple[str | None, str] = (None, "roster source not given"),
     slate_date: date | None = None,
+    pretip_text: str | None = None,
 ) -> list[Result]:
     """Roster coverage of the source that was ACTIVE for the date (``active_roster_source``).
     ``official``: the per-date files ``data/rosters/<date>/`` (FAIL when a slate team is short).
@@ -381,7 +486,10 @@ def check_roster(
     if src == "recent":
         d = slate_date or games[0].tip_et.date()
         rosters = recent_rosters(nba, teams, d)
-        out = [_roster_recent_result(teams, rosters, d, why)]
+        out = [_roster_recent_result(teams, rosters, d, why, missing_boxes(nba, teams, d))]
+        runs = parse_pretip_runs(pretip_text) if pretip_text else []
+        oe = runs[-1].get("out_excluded") if runs else None
+        out.append(_roster_predicted_result(games, rosters, predicted_players(nba, games), oe))
     else:
         out = [
             _roster_files_result(teams, rosters, rdir, "" if src else f"; source unknown: {why}")
@@ -446,6 +554,7 @@ def parse_pretip_runs(text: str) -> list[dict[str, Any]]:
                     "refused_after_tipoff": kv.get("refused_after_tipoff"),
                     "rows": kv.get("rows"),
                     "deduped": int(kv["deduped"]) if "deduped" in kv else None,
+                    "out_excluded": kv.get("out_excluded"),
                     "injury": inj[1] if inj else None,
                     "injury_as_of": inj[2] if inj else None,
                     "roster_source": None,
@@ -897,10 +1006,17 @@ def run(
     rosters = read_rosters(p.rosters)
     if nba is not None:
         guarded("schedule", lambda: check_schedule(nba, games))
-        source = active_roster_source(p.root, p.slate_date)
         guarded(
             "roster",
-            lambda: check_roster(nba, games, rosters, p.rosters, source, p.slate_date),
+            lambda: check_roster(
+                nba,
+                games,
+                rosters,
+                p.rosters,
+                active_roster_source(p.root, p.slate_date),
+                p.slate_date,
+                pretip_text,
+            ),
         )
         guarded("injury", lambda: check_injury(nba, games, pretip_text))
         if odds is not None:

@@ -387,3 +387,16 @@ def test_export_single_skip_below_threshold_is_silent(tmp_path: Path) -> None:
     assert app_export_skip_alerts(now, hb, 2, CT) == []
     _export_skip(hb, "2026-12-02T12:35:02-0600", 2, STALE)
     assert len(app_export_skip_alerts(now, hb, 2, CT)) == 1
+
+
+def test_export_reasons_differing_only_in_digits_are_one_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Minor 4 (digit masking in the key): "ended 08:16" then "ended 08:17" is one line a day."""
+    monkeypatch.delenv("NBA_SCHEDULE_TZ", raising=False)
+    ops, hb = tmp_path / "ops", tmp_path / "ops" / "heartbeat"
+    _export_skip(hb, "2026-12-02T12:05:02-0600", 2, STALE)
+    _tick(ops, "2026-12-02T12:10:00-06:00")
+    _export_skip(hb, "2026-12-02T12:35:02-0600", 3, STALE.replace("08:16", "08:17"))
+    _tick(ops, "2026-12-02T12:40:00-06:00")
+    assert len(_export_lines(ops)) == 1

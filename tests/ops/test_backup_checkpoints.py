@@ -84,6 +84,18 @@ def test_no_log_step_without_a_log(tmp_path: Path) -> None:
     (_checkpoints(root) / "checkpoint_log.jsonl").unlink()
     steps = _morning(root, tmp_path, "exit 0\n")
     assert "backup_checkpoints_drive" in steps and "backup_checkpoint_log_drive" not in steps
+    alerts = (root / "data/ops/ALERTS.md").read_text().splitlines()
+    missing = [a for a in alerts if "checkpoint_log.jsonl is missing" in a]
+    assert len(missing) == 1 and "backup_checkpoint_log_drive skipped" in missing[0]
+    assert not [a for a in alerts if "failed" in a]  # one line, not a failed step
+
+
+def test_present_log_raises_no_missing_alert(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    _checkpoints(root)
+    _morning(root, tmp_path, "exit 0\n")
+    alerts = root / "data/ops/ALERTS.md"
+    assert not alerts.exists() or "is missing" not in alerts.read_text()
 
 
 @pytest.mark.skipif(REAL_RCLONE is None, reason="rclone not installed")

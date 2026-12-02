@@ -765,7 +765,8 @@ can never change a morning or pretip exit code, and a slow Drive upload in the m
   lines stay fresh; the team-markets panel is empty), named in the END heartbeat `reason`, and alerted in `data/ops/ALERTS.md` once per export date per status (`game_lines_alerted` in `app-export.state.json`);
   `ok`, `disabled` or no `game_lines` block never alert; `team_game_factors` is never refused, but a block with 0 rows or a failed status on a
   date with games (today's tips; unreadable tips count as games) is named in the heartbeat `reason` and alerted once per export date per problem
-  (`team_game_factors_alerted`, 2026-12-02; `disabled` or no block never alert); a run has a
+  (`team_game_factors_alerted`, 2026-12-02); on a date with games an ABSENT `game_lines` or `team_game_factors` block is alerted
+  the same way (key `block absent`), while a block present as `disabled` never alerts; a run has a
   600 s deadline (each attempt `min(900, remaining)`, none starts with under 240 s left); one instance at a time (`data/ops/app_export_lock`, a dead owner's lock is cleared); `.latest.stage.<pid>` / `.latest.old.<pid>`
   of dead pids are removed at start; the state-file write cannot fail the run; any crash still writes the END heartbeat and an alert; two failed builds for the same pretip run record a skip (`app-export.fail.json`,
   watchdog alerts after two skips) instead of rebuilding until a newer pretip run ends. Last slot 23:05 (23:35 is a no-op).
@@ -888,7 +889,8 @@ Morning job (`local.nba.daily-morning`, 07:00 CDT = 08:00 ET), in order: `ingest
   gdrive:nba_backups/checkpoint_log_history --suffix -<timestamp>`: a changed log replaces the remote one only after the
   old remote version has been moved into the history folder, so a truncated local log cannot erase it. Before this,
   the log rode in the `--immutable` copy and failed rc 6 every morning from 2026-11-20 (the second look appended to it).
-  Review: `docs/reviews/backup_checkpoints_fix_2026-12-01.md`.
+  A missing local log (with `data/checkpoints/` present) writes one ALERTS line and skips the copy; it is not a failed
+  step (2026-12-02). Review: `docs/reviews/backup_checkpoints_fix_2026-12-01.md`.
 
 * **Why** (Devin, 2026-10-21: "can we not do an early morning version that says why?"): the forecast and the briefing
   must not wait behind the slow post-game fetches. `early_forecast` is the pretip predict call with the same flags
@@ -961,9 +963,12 @@ KALSHI_LONGSHOT_FORWARD and UNDERS_FORWARD on at least 72 % of nights, and an in
   morning while predict ran clean. The check now reads the date out of `ops/roster_source.sh`: through it, `roster_files`
   as before (FAIL when a slate team has under 13 players in the official files); after it, `roster_recent`, the same
   last-10-games box-score roster predict builds, recomputed read-only from `nba.duckdb` as of the date (FAIL under 10
-  players, WARN 10-12, OK 13+; 572 team-dates 10-25..12-02 had at least 13). The line says what it cannot verify: that
-  predict read this same set (a `recent` run stores no roster record). `roster_placement` uses the same map. An
-  unreadable script falls back to the official files, with the reason in the line.
+  players, WARN 10-12, OK 13+; 572 team-dates 10-25..12-02 had at least 13), and FAIL when a slate team's latest
+  finished game before the date has no box rows (an ingest gap, which the sliding window alone hides). `roster_predicted`
+  checks the player ids stored in `forward_predictions` for the slate against that set (FAIL when one is outside; the
+  count of recent players not predicted is information; `out_excluded` exists only in the pretip log line; "no run yet"
+  is OK). `roster_placement` uses the same map. An unreadable or impossible date in the script falls back to the official
+  files, with the reason in the line; quoted values and trailing comments are read as the shell reads them.
 * **Post-game fetches (rc 142).** The endpoints behind tracking, officials and matchups answer a JSON `null` / empty
   result for a game until they publish it (about a day later; hustle answers two team rows, personId 0). The fetch scope
   included today's unplayed slate, every miss counted toward the circuit breaker (3 in a row: 600 s, then 1200 s
