@@ -1,11 +1,13 @@
 // "What the sportsbooks say" on the game page, Market lens only: the books' consensus and each book's price for the winner, the spread, the
-// total and each half, every chance named as the market's. Our own number sits beside the winner only (the page's win_probability, the game model's: not checked against
-// results); the spread, the total and the halves have no number of ours, and the section says so once. Exchanges and prediction markets are not here.
+// total and each half, every chance named as the market's. Our own number sits beside the winner only (the page's win_probability, the game model's, which is
+// not checked against results); the spread, the total and the halves have no number of ours, and the section says so once. Exchanges and prediction markets are not here.
 import { api } from "../api";
+import { InfoGlyph, Pop } from "../ui/Pop";
+import { useMode } from "../prefs";
 import { Explain } from "../components";
 import { MISSING, percent, priceText } from "../format";
 import { stampShort } from "../time";
-import { consensusLead, MARKET_BETTER_SENTENCE, consensusSentence, ofPeriod, PERIODS, sideWithPoint, type Names } from "../teamMarkets";
+import { consensusLead, evidenceLine, MARKET_BETTER_SENTENCE, MARKET_EVIDENCE, MARKET_EVIDENCE_METHOD, MARKET_EVIDENCE_PLAIN, consensusSentence, ofPeriod, PERIODS, sideWithPoint, type Names } from "../teamMarkets";
 import type { MarketBook, MarketSection, MarketsView, Team, WinProbability } from "../types";
 import { useLoad } from "../useLoad";
 
@@ -27,6 +29,27 @@ function BookRow(props: { b: MarketBook; s: MarketSection; names: Names }) {
   );
 }
 
+/** The evidence behind "the market's price was the better forecast", one tap away: the plain sentence in both looks, the numbers and intervals in Analyst. */
+function BetterEvidence() {
+  const analyst = useMode() === "analyst";
+  return (
+    <Pop kind="info" trigger={<InfoGlyph />} label="Where this comes from" align="start">
+      <b class="pop-title">Where this comes from</b>
+      <span class="pop-line">{MARKET_EVIDENCE_PLAIN}</span>
+      {analyst ? (
+        <>
+          {MARKET_EVIDENCE.map((e) => (
+            <span class="pop-line num" key={e.ledger}>
+              {evidenceLine(e)}
+            </span>
+          ))}
+          <span class="pop-line">{MARKET_EVIDENCE_METHOD}</span>
+        </>
+      ) : null}
+    </Pop>
+  );
+}
+
 function MarketBlock(props: { s: MarketSection; names: Names; wp: WinProbability | null }) {
   const { s, names, wp } = props;
   const c = s.consensus;
@@ -44,7 +67,7 @@ function MarketBlock(props: { s: MarketSection; names: Names; wp: WinProbability
       )}
       {ours === null ? null : (
         <p class="mk-ours small">
-          Our game model, from the bar above (not checked against results): <b class="num">{names.home} {percent(ours)}</b>, <b class="num">{names.away} {percent(1 - ours)}</b>. {MARKET_BETTER_SENTENCE}
+          Our game model, from the bar above (not checked against results): <b class="num">{names.home} {percent(ours)}</b>, <b class="num">{names.away} {percent(1 - ours)}</b>. {MARKET_BETTER_SENTENCE} <BetterEvidence />
         </p>
       )}
       {s.few_books_note === null ? null : (

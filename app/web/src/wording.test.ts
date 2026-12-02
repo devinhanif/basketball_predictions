@@ -37,3 +37,41 @@ describe("B-1: nothing says a game-level chance is checked", () => {
     expect(FORBIDDEN.test(MARKET_BETTER_SENTENCE)).toBe(false);
   });
 });
+
+// n-4 (re-review): the strict rule, as the API applies it, for every web file that shows a game-level number (a win chance, the market's price for a
+// game). In these files any "checked" must be one of the pinned negations (or the player-line identifier hasChecked). Player-line files are not in this
+// list: they legitimately say "our checked chance".
+const GAME_LEVEL_FILES = [
+  "components.tsx", "pages/Game.tsx", "pages/GameMarkets.tsx", "teamMarkets.ts", "pages/Today.tsx", "pages/DiscoverParts.tsx", "pages/Teams.tsx",
+  "words.ts", "combo/useCandidates.ts",
+];
+const ALLOWED = [/hasChecked/g, /not checked against results/gi, /not a checked chance/gi];
+export function strictViolations(text: string): string[] {
+  let t = text;
+  for (const a of ALLOWED) t = t.replace(a, "");
+  return [...t.matchAll(/[^\n]{0,30}checked[^\n]{0,30}/gi)].map((m) => m[0]);
+}
+
+describe("n-4: in the game-level files any 'checked' is a pinned negation", () => {
+  it("every game-level file passes the strict rule", () => {
+    for (const f of GAME_LEVEL_FILES) expect(strictViolations(readFileSync(join(__dirname, f), "utf8")), f).toEqual([]);
+  });
+  it("the rule flags all eight false phrasings (five from the re-review, three more) and passes the pinned negations", () => {
+    const bad = [
+      "Our checked chance the home side wins: 82%",
+      "Our win number has been checked",
+      "checked chance to win",
+      "our checked chance of a CLE win",
+      "Our model is our checked chance the home side wins",
+      "The winner's chance is checked",
+      "a checked win probability",
+      "our game number is checked",
+    ];
+    for (const b of bad) expect(strictViolations(b).length, b).toBeGreaterThan(0);
+    expect(strictViolations("the game model's number, which is not checked against results")).toEqual([]);
+    expect(strictViolations("not a checked chance")).toEqual([]);
+  });
+  it("the list names files that exist", () => {
+    for (const f of GAME_LEVEL_FILES) expect(() => readFileSync(join(__dirname, f), "utf8"), f).not.toThrow();
+  });
+});

@@ -65,3 +65,21 @@ export function consensusLead(nb: number | null, listed: number): string {
 /** Said under our game model's number, beside the market's (T235 and T236: the market's price was the better forecast of who wins in both seasons). */
 export const MARKET_BETTER_SENTENCE =
   "In our tests on past games the market's price was the better forecast of who wins. Our model's number is here for comparison, not as a tip.";
+
+/** The evidence behind MARKET_BETTER_SENTENCE: ledger T235 and T236, written here exactly. Log loss difference = our game model's minus the market's (above 0 = the market was better); game-clustered 95% intervals; the market is Pinnacle's de-vigged price 60 minutes before tip. */
+export const MARKET_EVIDENCE = [
+  { ledger: "T235", season: "2023-24", games: 1318, diff: 0.021, lo: 0.013, hi: 0.03 },
+  { ledger: "T236", season: "2024-25", games: 1315, diff: 0.011, lo: 0.001, hi: 0.021 },
+] as const;
+
+/** The plain sentence (Simple look and the start of the Analyst look). */
+export const MARKET_EVIDENCE_PLAIN = "Two past seasons, about 1,300 games each: the market's forecast of the winner scored better than our game model's in both.";
+
+/** One season's numbers: "2023-24 (T235): 1,318 games, log loss difference +0.021 [0.013, 0.030]". */
+export function evidenceLine(e: (typeof MARKET_EVIDENCE)[number]): string {
+  const f = (x: number): string => x.toFixed(3);
+  return `${e.season} (${e.ledger}): ${e.games.toLocaleString("en-US")} games, log loss difference +${f(e.diff)} [${f(e.lo)}, ${f(e.hi)}]`;
+}
+
+export const MARKET_EVIDENCE_METHOD =
+  "Log loss difference is our game model's minus the market's, so above 0 means the market was better. Intervals are game-clustered 95% intervals, against Pinnacle's de-vigged price 60 minutes before tip.";

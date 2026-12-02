@@ -10,7 +10,7 @@ import { WinBars } from "./components";
 import { GameMarkets, MarketsBody, loadMarkets } from "./pages/GameMarkets";
 import { MISSING } from "./format";
 import { resetPrefsCache, setPref } from "./prefs";
-import { consensusLead, consensusSentence, MARKET_BETTER_SENTENCE, ofPeriod, signedPoint, sideWithPoint } from "./teamMarkets";
+import { MARKET_EVIDENCE, MARKET_EVIDENCE_METHOD, MARKET_EVIDENCE_PLAIN, evidenceLine, consensusLead, consensusSentence, MARKET_BETTER_SENTENCE, ofPeriod, signedPoint, sideWithPoint } from "./teamMarkets";
 import type { MarketBook, MarketSection, MarketsView, Team, WinProbability } from "./types";
 
 const HOME: Team = { id: 1, abbr: "HOM", city: "Home", name: "Hosts" };
@@ -108,6 +108,23 @@ describe("the section", () => {
     // only beside the winner
     const spread = out.slice(out.indexOf("Spread"), out.indexOf("Total"));
     expect(spread).not.toContain("better forecast");
+  });
+  it("n-7: the claim has its evidence one tap away; the numbers are T235 and T236 exactly", () => {
+    expect(MARKET_EVIDENCE.map(evidenceLine)).toEqual([
+      "2023-24 (T235): 1,318 games, log loss difference +0.021 [0.013, 0.030]",
+      "2024-25 (T236): 1,315 games, log loss difference +0.011 [0.001, 0.021]",
+    ]);
+    expect(MARKET_EVIDENCE_PLAIN).toBe("Two past seasons, about 1,300 games each: the market's forecast of the winner scored better than our game model's in both.");
+    expect(MARKET_EVIDENCE_METHOD).toContain("game-clustered 95% intervals");
+    expect(MARKET_EVIDENCE_METHOD).toContain("Pinnacle's de-vigged price 60 minutes before tip");
+    expect(MARKET_EVIDENCE_METHOD).toContain("above 0 means the market was better");
+    // the sentence is followed by the info button, in both looks, beside the winner only
+    for (const mode of ["simple", "analyst"] as const) {
+      setPref("mode", mode);
+      const out = html().replace(/&#39;/g, "'");
+      expect((out.match(/aria-label="Where this comes from"/g) ?? []).length).toBe(1);
+      expect(out.indexOf("not as a tip.")).toBeLessThan(out.indexOf('aria-label="Where this comes from"'));
+    }
   });
   it("the second half says it is a pre-game price and how many books post it, and not the halftime market", () => {
     const out = html();

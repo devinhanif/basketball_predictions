@@ -4,8 +4,8 @@ import { render } from "preact-render-to-string";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { AltSubject } from "./altLines";
-import { OLD_PRICE_MINUTES, RUNG_ASKS_NOTE, RungAsks, RungAsksBody, missingAsks, rungRows } from "./betting/RungAsks";
+import { altReading, type AltSubject } from "./altLines";
+import { AGE_TICK_MS, OLD_PRICE_MINUTES, RUNG_ASKS_NOTE, ageText, RungAsks, RungAsksBody, missingAsks, rungRows } from "./betting/RungAsks";
 import { FinderPrices } from "./betting/FinderPrices";
 import { resetPrefsCache, setPref } from "./prefs";
 import type { ApiBoard } from "./betting/snapshots";
@@ -61,34 +61,46 @@ describe("the ladder text", () => {
   });
 });
 
-describe("M-3: each ask shows when it was quoted; an old price is marked; a missing quote is marked missing", () => {
+describe("M-3 and n-6: each ask shows when it was quoted and how old it is; a missing quote is marked missing", () => {
   const OLD = "2026-12-01T16:00:00Z"; // six hours before NOW
   const mixed = board([{ line: 9.5, ask: 0.8 }, { line: 14.5, ask: 0.6, at: OLD }]);
   const rows = rungRows(mixed, P, NOW);
   const out = render(h(RungAsksBody, { rows, stat: "pts" })).replace(/&#39;/g, "'");
-  it("a fresh ask carries its time and no old mark; a six-hour-old ask carries its time and the old mark", () => {
-    expect(rows.map((r) => r.old)).toEqual([false, true]);
+  it("two asks of different age show both ages in words, each with its time", () => {
+    expect(rows.map((r) => r.ageMin)).toEqual([5, 365]);
     expect(rows.map((r) => r.at)).toEqual([QUOTED, OLD]);
-    const li = (out.split("</ul>")[0] ?? "").split("<li").slice(1); // rows only: the note below the list says "old price" too
-    expect(li[0]).toContain("as of 5:00 PM ET");
-    expect(li[0]).not.toContain("old price");
-    expect(li[1]).toContain("as of 11:00 AM ET");
-    expect(li[1]).toContain("old price");
+    const li = (out.split("</ul>")[0] ?? "").split("<li").slice(1);
+    expect(li[0]).toContain("as of 5:00 PM ET, 5 min old");
+    expect(li[1]).toContain("as of 11:00 AM ET, 6 h 5 min old");
+    expect(out).not.toContain("old price"); // no flag: the age itself is the mark
   });
-  it("the limit is the venue board's stale-price age (15 minutes) and the note says so", () => {
+  it("ages in words", () => {
+    expect([0, 1, 38, 59, 60, 95, 120, 47 * 60, 49 * 60].map(ageText)).toEqual(["under a minute old", "1 min old", "38 min old", "59 min old", "1 h old", "1 h 35 min old", "2 h old", "47 h old", "2 days old"]);
+  });
+  it("the same ask re-ages with the clock: a later `now` gives a larger age (the page ticks once a minute)", () => {
+    const at = (min: number) => rungRows(board([{ line: 9.5, ask: 0.8 }]), P, Date.parse(QUOTED) + min * 60_000)[0]?.ageMin;
+    expect([at(5), at(6), at(125)]).toEqual([5, 6, 125]);
+    expect(AGE_TICK_MS).toBe(60_000);
+    const src = readFileSync(join(__dirname, "betting", "RungAsks.tsx"), "utf8");
+    expect(src).toMatch(/setInterval\([\s\S]*AGE_TICK_MS\)/);
+    expect(src).toContain("rungRows(board, props.p, now)"); // rows are recomputed from the ticking clock, not frozen at load
+  });
+  it("the venue board's stale rule (15 minutes) still decides `old`, which only styles the age", () => {
     expect(OLD_PRICE_MINUTES).toBe(15);
-    expect(RUNG_ASKS_NOTE).toContain('older than 15 minutes is marked "old price"');
     const edge = (min: number) => rungRows(board([{ line: 9.5, ask: 0.8 }]), P, Date.parse(QUOTED) + min * 60_000)[0]?.old;
     expect(edge(15)).toBe(false);
     expect(edge(16)).toBe(true);
+    expect(RUNG_ASKS_NOTE).toContain("how old it is");
+    const html = render(h(RungAsksBody, { rows, stat: "pts" }));
+    expect((html.match(/ra-old/g) ?? []).length).toBe(1); // the 5-minute ask is fresh, the 6-hour ask is not
   });
-  it("an ask with an unreadable time says so, and is called old", () => {
+  it("an ask with an unreadable time says so (and counts as stale)", () => {
     const r = rungRows(board([{ line: 9.5, ask: 0.8, at: "garbled" }]), P, NOW);
     expect(r[0]?.at).toBeNull();
     expect(r[0]?.old).toBe(true);
     const text = render(h(RungAsksBody, { rows: r, stat: "pts" }));
     expect(text).toContain("time not stored");
-    expect(text).toContain("old price");
+    expect(text).not.toContain("min old");
   });
   it("a line our check covers where Kalshi has no stored ask is said to be missing, once, not drawn as a blank row", () => {
     const b2 = board([{ line: 9.5, ask: null }, { line: 14.5, ask: 0.6 }, { line: 19.5, ask: null }]);
@@ -99,6 +111,12 @@ describe("M-3: each ask shows when it was quoted; an old price is marked; a miss
     expect(text).toContain("Kalshi has no stored ask: 10+ points");
     expect(text).not.toMatch(/Kalshi ask 0/);
     expect(render(h(RungAsksBody, { rows: r, stat: "pts", missing: [] }))).not.toContain("no stored ask:");
+  });
+  it("n-5: the missing-ask sentence names only lines on Kalshi's own grid; a checked rung off the grid (13+ points) is not named", () => {
+    const withOffGrid = { ...P, rung_cal: { ...(P.rung_cal as NonNullable<AltSubject["rung_cal"]>), lines: [{ line: 9.5, p_over: 0.8 }, { line: 12.5, p_over: 0.65 }, { line: 14.5, p_over: 0.55 }] } } as AltSubject;
+    const b3 = board([{ line: 9.5, ask: null }, { line: 12.5, ask: null }, { line: 14.5, ask: 0.6 }]);
+    expect(altReading(withOffGrid, 12.5).over).not.toBeNull(); // we do have a checked chance at 13+
+    expect(missingAsks(b3, withOffGrid)).toEqual([9.5]);
   });
   it("with no ask anywhere, the ladder says there is none", () => {
     const r = rungRows(board([{ line: 9.5, ask: null }]), P, NOW);
