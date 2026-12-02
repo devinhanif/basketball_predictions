@@ -1,3 +1,25 @@
+# CHECKPOINT 2026-12-02 12:46 CST (same session as the block below, continued on 12-02 at Devin's direction; work is still running; read this block first)
+
+**Phone summary:**
+1. **Main got docs, one holdout-log row and one agent setting only.** No code merged, no freeze, no oracle run.
+2. **AVG December weights INSTALLED 12:31 CST** (bundle 2026-12, model 6547e94f, trained by Devin on a Colab A100; October's gate carried again, a second disclosed deviation; holdout row logged 11:55 before the export). OWED: (a) confirm the first pretip pass after 12:31 shows `month_block 2026-12`, `stale_model false` in data/ops/heartbeat/avg_shadow.json; (b) AFTER tonight's games are final and with no job holding data/ops/lock, the one database write: `cd /Users/devin/Downloads/nba-prediction && uv run --no-sync python -m nba.daily.avg_shadow.meta bundle data/avg_shadow/bundles/2026-12`, then a DECISIONS line. The 8 games of 12-01 stay stale for good.
+3. **Ops fixes are READY in one branch:** agent/steward-ops-fixes 29ecd170 (backup, export guard, roster check with ingest-gap and predicted-player checks, quieter export-skip alerts, empty-block alerts), adversary APPROVED (agent/adversary-ops-fixes-reread d6c958e3). Needs the replay oracle (holdout row first; draft in docs/reviews/ops_fixes_2026-12-02.md on the branch) and Devin's go. The two older steward branches are inside it.
+4. **App.** v2 (agent/app-play-nights 88e5c96a) approved, still waiting for Devin's phone look. Round 2b (agent/app-round2b 4066e880) approved at fe9efdf2 by the re-read (agent/adversary-app-round2b-reread 5fcb5fdc) plus one small batch read by the main session. Devin approved ALL 34 additions on the state map (https://claude.ai/artifact/16nviWCnVR5TVwjWvsfjqr) to build in waves, asked for Monte Carlo on props, per-prop shapes and motion everywhere, and set the app builder to OPUS (.claude/agents/app.md). Wave 1 is on agent/app-wave1 (e31f6b23: motion system, Run 1,000 nights for a prop and for the slip); an Opus builder is finishing it (per-prop dot pictures, sliding bars restored, a two-answers fix in the what-if strip, a polish pass). Then: one adversary read, then a stage link for Devin's eyes.
+5. **Capture gaps:** a read-only survey of every capture gap this season, what Kalshi and the-odds-api.com can backfill and at what cost, and a self-healing design is running (agent/market-capture-backfill-survey). Nothing is to be spent or built without Devin.
+6. **LINE_CAL_LIVE:** 193 of 200 games at 10:13 CST; tonight's 11 should pass 200; the look is the morning after, on Devin's go, holdout row first.
+
+**Devin's open decisions (new ones first):**
+1. Dot pictures: confirm the provisional choice that every checked prop's 20 dots are built to agree with the checked chance (today 411 of 2,045 draw no picture), with range text following on the cards where the raw shape disagrees.
+2. Roster source: extend ROSTER_OFFICIAL_THROUGH (steward recommends, through the regular season) or let it lapse. Since 12-01, players outside their team's last 10 games get no forecast (59 on the 12-02 slate: 34 with no minutes this season, 25 who played but not recently). Extending needs the oracle and his go.
+3. Go for the ops branch (oracle, then merge).
+4. data/ops/schedule_tz says Etc/GMT+4 while launchd fires on Central: delete it or set America/Chicago.
+5. rclone's shared Google login is being retired during 2026 (affects the Drive backup and the Colab hand-off): set up his own client id.
+6. Still open from the block below: the v2 phone look and merge go; team win in the finder; GAME_SCRIPTS_FORWARD C1 to C5 (target 12-10, deadline 12-28); the reading of "ingest green for 3 days"; agents committing on their own branches; his bet fills from 12-01.
+
+**Running or scheduled at this checkpoint:** the Opus wave 1 builder; the capture survey; a timer for the 12:50 AVG check; a timer at about 00:30 CST for the `meta bundle` write (it only fires if this session is still open). Stage link from last night still up on 88e5c96a. Two 15-day-old dev servers (ports 5173, 8000) run from the main checkout; not touched.
+
+**Records:** DECISIONS rows of 12-02 10:11 onward; PREDICTIONS_LEDGER (three more review rows scored today); HOLDOUT_ACCESS_LOG row of 12-02 (AVG refit, training use). Session-length note: this session was compacted once and has run since 12-01 16:00; start fresh once wave 1 is reviewed.
+
 # HANDOFF 2026-12-01 23:15 CST (session 12-01 16:00 -> 23:15; on autopilot from 17:12, wrapped up before the 01:15 end of the window because the queue was done; START A FRESH SESSION; read this block first)
 
 **Phone summary for Devin:**
