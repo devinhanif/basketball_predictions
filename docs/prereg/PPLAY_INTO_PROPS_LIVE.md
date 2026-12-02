@@ -48,3 +48,29 @@ Ties and clipping: p clipped to [1e-6, 1 - 1e-6]; K = 19 quantile points; percen
 === RESULTS BELOW ===
 
 (not run)
+
+### Looks of 2026-12-02 (appended by the main session 2026-12-02 15:52 CST; files at agent/modeler-minutes-align 6f716f54: reports/prereg_pplay_into_props_live/look_2026-12-02.md and the two JSON files)
+
+```
+2026-12-02 (modeler; record before any count: DECISIONS 2026-12-02 15:37, priors PREDICTIONS_LEDGER, commit b0046d09).
+Rule text sha256 3a305482... verified 15:37 CST; scorer unchanged since 4d8a1c7b (scoring-path functions source-identical;
+the only changes to imported modules, 3c423946, are outside the scoring path). Data: copy of nba.duckdb made 15:38:35 CST,
+read-only; run at f7d4e670 (agent/modeler-minutes-align) with research/eval/pplay_into_props_live_look.py, a wrapper over the
+frozen load_live / stamp_and_shadow_gates / score_live; seed 0, 2,000 game-clustered draws; one pass per stat, no rerun.
+Look timing read: "eligible rows at the Sunday night" = rows settled (forward_pplay_scores.scored_at) by Sunday 23:59 CT; each
+late look is rebuilt on the rows settled by its own Sunday. Eligible rows settled by Sunday (fg3m = ast): 10-25 1,035; 11-01
+2,301; 11-08 3,539; 11-15 4,981; 11-22 6,254; 11-29 7,218; today 7,842 (311 games).
+Integrity gates (whole shadow table): rows after tip 0; late-only pairs 1 / 10,618; prod-p mismatches 0 / 14,019; p_play_r
+coverage 21,328 / 21,328; dropped 0. Clean.
+fg3m FINAL look (due Sun 2026-11-01, run 31 days late), n 2,301 rows / 90 games: R - prod unconditional integer CRPS -0.0143
+[-0.0193, -0.0103] (half-width 0.0045), raw p 0.0005 (frozen; BH over the four is computed when all four have a final look; 4 x p
+= 0.0020 <= 0.05, so the BH condition holds whatever the others give); placebo -0.0081 [-0.0121, -0.0044]; day-shuffle +0.0260
+[+0.0164, +0.0354]; slices bench n 876 -0.0184, low-p n 1,217 -0.0180, second night n 413 -0.0222 (all CI upper < 0).
+VERDICT fg3m: PASS (a proposal to Devin, rule item 6).
+ast KILL-ONLY INTERIM (due Sun 2026-11-15, run 17 days late; the final is not yet due: 7,218 < 7,400 settled at Sun 11-29),
+n 4,981 rows / 197 games: R - prod -0.0253 [-0.0320, -0.0188]; placebo -0.0152 [-0.0212, -0.0097]; shuffle +0.0793
+[+0.0692, +0.0894]; bench n 1,962 -0.0259, low-p n 2,634 -0.0322, second night n 868 -0.0469 (all CI upper < 0).
+VERDICT ast interim: CONTINUE (no kill; an interim cannot declare success). ast final look: night of Sun 2026-12-06.
+pts and reb: not due, not read. No season-2025 row was read.
+Files: reports/prereg_pplay_into_props_live/look_{fg3m,ast}_2026-12-02.json, look_2026-12-02.md.
+```
