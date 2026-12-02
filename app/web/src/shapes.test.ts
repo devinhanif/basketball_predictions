@@ -60,11 +60,17 @@ describe("the eight shapes match the study's rows", () => {
     for (const [id, , n, share] of STUDY) expect(Math.round((100 * n) / total), id).toBe(share);
   });
   it("the frame's numbers are the study's: about 1% after the game, 0% before tip, 1,158 games, 23,528 player-games", () => {
-    expect(SHAPES_SOURCE.afterTheGamePct).toBe(1);
+    expect(SHAPES_SOURCE.afterTheGameU).toBe(0.0072);
+    expect(SHAPES_SOURCE.fourLabelsU).toBe(0.0108);
     expect(SHAPES_SOURCE.beforeTipPct).toBe(0);
     expect(SHAPES_SOURCE.usefulnessGames).toBe(1158);
     expect(SHAPES_SOURCE.usefulnessPlayerGames).toBe(23528);
-    expect(SHAPES_FRAME.after).toContain("about 1%");
+    expect(SHAPES_FRAME.after).toContain("less than 1%");
+    expect(SHAPES_FRAME.after).not.toContain("about 1%");
+    // m-1: the four labels carry a little MORE than the eight (0.0108 against 0.0072), never "the same"
+    expect(SHAPES_FRAME.fourLabels).toContain("a little more of that information than the eight do (1.08% against 0.72%, 1,158 games)");
+    expect(SHAPES_FRAME.fourLabels).not.toMatch(/same information/);
+    expect(SHAPES_SOURCE.fourLabelsU).toBeGreaterThan(SHAPES_SOURCE.afterTheGameU);
     expect(SHAPES_FRAME.before).toContain("(0%)");
   });
   it("the source path and commit are named in the data file", () => {

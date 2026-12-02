@@ -1,9 +1,8 @@
 # ruff: noqa: E501
 """What the forecast is looking at: up to three facts about one prop, from a fixed list of templates, filled only from stored data.
 
-Not a ranking and not an account of the model. The templates run in one fixed order (minutes, role, a teammate out, the opponent's
-pace) and the first three that can be filled are shown; none is ordered by how much it matters. There is no free text: every sentence below
-is one of four templates with stored numbers put in. No percent and no hit count ("N of his last M" about a stat) can come out of
+Not a ranking and not an account of the model. The templates run in one fixed order (minutes, role, a teammate out) and the first three that can be filled are shown; none is ordered by how much it matters. There is no free text: every sentence below
+is one of three templates with stored numbers put in. No percent and no hit count ("N of his last M" about a stat) can come out of
 them; the one count is the role fact (games started), which is not a stat line.
 
 Rules this module keeps:
@@ -11,9 +10,10 @@ Rules this module keeps:
   * known-at: every item carries the time its fact was known, and an item known after the forecast's own made-at is dropped;
   * no season-2025 game is in any average: only games of the same season as the game being forecast are counted, and the holdout season
     is refused by name as well (the box history holds 2025 rows for display; they are display only);
-  * a teammate who is out gets a direction (and nothing else) only where the export's ``teammate_sits`` row for that pair and stat
-    carries a rule word that allows it: the frozen word is HELPS, only for points and rebounds, and rebounds say "uncertain size".
-    Assists and threes never get one; no size is ever stated here (the team-level points bump stays on the Explore picker).
+  * every history row is cut at the forecast's made-at before any template reads it (a game played after the forecast was made is not in an
+    average, a count of starts or a teammate's rotation minutes);
+  * a teammate who is out is a fact alone: no direction and no size (the export's `teammate_sits` rows are never produced for a player who is already
+    out, so there is nothing true to add).
 Built here, in one function (``build_reasons``); the route and both screens only carry it.
 """
 
@@ -30,11 +30,9 @@ from .breakdown import AVAIL_LEAD, MAX_TEAMMATES, ROTATION_MIN, Context
 from .export_verify import HOLDOUT_SEASON
 from .forecast import shown_probs
 from .knows import _when, pre_tip_reports, pre_tip_snapshots
-from .scenarios import FLAT_BELOW
-from .trackrecord import MODEL_LOCK_FROM
 
 Json = dict[str, Any]
-Kind = Literal["minutes", "role", "teammate_out", "pace"]
+Kind = Literal["minutes", "role", "teammate_out"]
 
 HEADING = "What the forecast is looking at"
 NOTE = (
@@ -42,17 +40,11 @@ NOTE = (
     "minutes, and nobody knows those before tip."
 )
 #: The fixed order of the templates, and the most that are shown.
-ORDER: tuple[Kind, ...] = ("minutes", "role", "teammate_out", "pace")
+ORDER: tuple[Kind, ...] = ("minutes", "role", "teammate_out")
 MAX_ITEMS = 3
 #: Fewer games than this and an average or a count of starts is not worth a sentence.
 MIN_GAMES = 5
 LAST_N = 10
-#: The only rule word that lets a direction be said, and the stats it holds for (T526 / T526-a: points survived, rebounds wounded).
-SAYS_DIRECTION = "HELPS"
-DIRECTION_STATS = ("pts", "reb")
-#: The picker's words (web/src/sits.ts DIR_WORD).
-DIR_WORD = {"up": "higher", "down": "lower", "flat": "about the same"}
-STAT_WORD = {"pts": "points", "reb": "rebounds"}
 ET = ZoneInfo("America/New_York")
 
 
@@ -90,13 +82,13 @@ def _clock(utc: str) -> str:
 
 
 def _end_of_day(d: str) -> datetime:
-    """The end of an Eastern date, in UTC: games played on that date were over by then."""
+    """03:00 Eastern the day after a game date, in UTC: a late game dated that day was over by then (they end near half past midnight)."""
     nxt = date.fromisoformat(d) + timedelta(days=1)
-    return datetime(nxt.year, nxt.month, nxt.day, tzinfo=ET).astimezone(ZoneInfo("UTC"))
+    return datetime(nxt.year, nxt.month, nxt.day, 3, tzinfo=ET).astimezone(ZoneInfo("UTC"))
 
 
 def known_by(known_at: str, made: datetime | None) -> bool:
-    """False when the fact was only known after the forecast was made. A date means the end of that Eastern day. Unreadable is not known."""
+    """False when the fact was only known after the forecast was made. A date means 03:00 Eastern the next day. Unreadable is not known."""
     if "T" in known_at:
         t = _when(known_at)
     else:
@@ -123,9 +115,13 @@ def has_checked_chance(prop: Json, stat: str) -> bool:
     return shown_probs(prop, float(prop["line"]), stat).source in ("line_cal", "rung_cal")
 
 
-def recent_rows(ctx: Context) -> list[Any]:
-    """The games he played this season before tonight, newest last, at most LAST_N. Season 2025 is never in it."""
-    rows = [r for r in ctx.all_prior if r.season == ctx.season and r.season != HOLDOUT_SEASON]
+def recent_rows(ctx: Context, made: datetime | None = None) -> list[Any]:
+    """The games he played this season before tonight and known by the forecast's made-at, newest last, at most LAST_N. Season 2025 is never in it."""
+    rows = [
+        r
+        for r in ctx.all_prior
+        if r.season == ctx.season and r.season != HOLDOUT_SEASON and known_by(r.date, made)
+    ]
     return rows[-LAST_N:]
 
 
@@ -161,32 +157,7 @@ def _list(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def _direction_clause(
-    store: Any, g: Json, ctx: Context, stat: str, mate: int, name: str
-) -> str | None:
-    """The export's own word for this teammate and stat: a direction (and "uncertain size" for rebounds), only where the rule word allows it."""
-    if stat not in DIRECTION_STATS or (bool(g.get("final")) and str(g["date"]) >= MODEL_LOCK_FROM):
-        return None
-    for r in getattr(store, "sits_rows", {}).get(str(g["game_id"]), []):
-        if (
-            int(r["sitter_id"]) == mate
-            and int(r["player_id"]) == ctx.pid
-            and r["stat"] == stat
-            and r.get("rule_word") == SAYS_DIRECTION
-            and r.get("delta_mean") is not None
-        ):
-            d = float(r["delta_mean"])
-            word = DIR_WORD["up" if d >= FLAT_BELOW else "down" if d <= -FLAT_BELOW else "flat"]
-            size = " (uncertain size)" if stat == "reb" else ""
-            return (
-                f"With {name} out, the model's {STAT_WORD[stat]} forecast for him is {word}{size}."
-            )
-    return None
-
-
-def _teammates(
-    store: Any, g: Json, ctx: Context, stat: str, made: datetime | None
-) -> Reason | None:
+def _teammates(store: Any, g: Json, ctx: Context, made: datetime | None) -> Reason | None:
     tip = _when(g["tip_utc"])
     if tip is None:
         return None
@@ -206,7 +177,11 @@ def _teammates(
         rep = latest[pid]
         if rep["status"] != "out":
             continue
-        rows = [r for r in ctx.h.logs.get(pid, []) if r.date < ctx.date and r.season == ctx.season]
+        rows = [
+            r
+            for r in ctx.h.logs.get(pid, [])
+            if r.date < ctx.date and r.season == ctx.season and known_by(r.date, made)
+        ]  # only games over by the time the forecast was made
         if not rows or rows[-1].team != ctx.team:
             continue  # not (known to be) a teammate of his this season
         recent = rows[-LAST_N:]
@@ -220,32 +195,7 @@ def _teammates(
     report_at = max(o[2] for o in out)
     names = [o[1] for o in out]
     text = f"{_list(names)} {'is' if len(names) == 1 else 'are'} out tonight, per the {_clock(report_at)} report."
-    for pid, name, _ in out:
-        extra = _direction_clause(store, g, ctx, stat, pid, name)
-        if extra is not None:
-            text += f" {extra}"
-    return Reason(
-        kind="teammate_out", text=text, known_at=report_at, source="injury_report, teammate_sits"
-    )
-
-
-def _pace(store: Any, g: Json, pl: Json) -> Reason | None:
-    opp = g["away"] if pl["side"] == "home" else g["home"]
-    day = str(g["date"])
-    pr = getattr(store, "team_tables", None)
-    row = None if pr is None else pr.pace_rank(day, int(opp["id"]))
-    if row is None or row["n_games"] < MIN_GAMES or row["rank"] < 1:
-        return None
-    through = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
-    return Reason(
-        kind="pace",
-        text=(
-            f"{opp['abbr']} has played the {_ordinal(row['rank'])}-fastest pace of {row['of']} teams "
-            f"this season, over {row['n_games']} games."
-        ),
-        known_at=through,
-        source="team_game_factors",
-    )
+    return Reason(kind="teammate_out", text=text, known_at=report_at, source="injury_report")
 
 
 def build_reasons(store: Any, g: Json, pl: Json, stat: str) -> Reasons:
@@ -267,19 +217,17 @@ def build_reasons(store: Any, g: Json, pl: Json, stat: str) -> Reasons:
     hist = getattr(store, "history", None)
     ctx = Context(hist, g, pl, None) if hist is not None else None
     made_t = None if made is None else _when(made)
-    rows = [] if ctx is None else recent_rows(ctx)
+    rows = [] if ctx is None else recent_rows(ctx, made_t)
     items: list[Reason | None] = []
     for kind in ORDER:
-        if kind == "pace":
-            items.append(_pace(store, g, pl))
-        elif ctx is None:
+        if ctx is None:
             items.append(None)
         elif kind == "minutes":
             items.append(_minutes(ctx, prop, made, rows))
         elif kind == "role":
             items.append(_role(ctx, prop, made, rows))
         else:
-            items.append(_teammates(store, g, ctx, stat, made_t))
+            items.append(_teammates(store, g, ctx, made_t))
     kept = [i for i in items if i is not None and known_by(i.known_at, made_t)]
     out.items = kept[:MAX_ITEMS]
     out.available = bool(out.items)

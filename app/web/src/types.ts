@@ -591,7 +591,7 @@ export interface FactorsView {
 
 /** One fact from GET /api/reasons/{game}/{player}/{stat}: a fixed template filled from stored data (api/reasons.py). */
 export interface ReasonItem {
-  kind: "minutes" | "role" | "teammate_out" | "pace";
+  kind: "minutes" | "role" | "teammate_out";
   text: string;
   /** an instant (with a "T") or the date of the last game counted */
   known_at: string;

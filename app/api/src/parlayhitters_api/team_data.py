@@ -231,21 +231,6 @@ class TeamData:
             "notes": list(FACTOR_NOTES),
         }
 
-    def pace_rank(self, day: str, team_id: int) -> Json | None:
-        """How fast one team has played season to date, as of the games before ``day``: rank among the teams with a row for that date (1 is the
-        fastest), the number of teams, and the team's games. A fact about games already played; no season-2025 row is ever in ``std``."""
-        rows = {t: r for (d, t), r in self.std.items() if d == day and r.get("pace") is not None}
-        mine = rows.get(int(team_id))
-        if mine is None or len(rows) < 2:
-            return None
-        pace = float(mine["pace"])
-        return {
-            "rank": 1 + sum(1 for r in rows.values() if float(r["pace"]) > pace),
-            "of": len(rows),
-            "n_games": int(mine.get("n_games") or 0),
-            "as_of_date": day,
-        }
-
     @staticmethod
     def _teams(g: Json, pick: Any) -> list[Json]:
         out: list[Json] = []

@@ -22,7 +22,7 @@ const R: Reasons = {
   items: [
     { kind: "minutes", text: "Projected for 33 minutes tonight; he has averaged 34 over his last 10 games.", known_at: "2026-12-01T14:00:27Z", source: "prop_grids.proj_minutes, box_scores" },
     { kind: "role", text: "Started 10 of his last 10 games.", known_at: "2026-11-29", source: "box_scores" },
-    { kind: "pace", text: "IND has played the 4th-fastest pace of 30 teams this season, over 20 games.", known_at: "2026-11-30", source: "team_game_factors" },
+    { kind: "teammate_out", text: "Dennis Schröder is out tonight, per the 5:15 pm ET report.", known_at: "2026-11-25T22:15:00+00:00", source: "injury_report" },
   ],
 };
 const text = (s: string): string => s.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
@@ -42,7 +42,8 @@ describe("the block", () => {
     const t = text(html);
     expect(html.match(/class="fi-item"/g)).toHaveLength(3);
     expect(t.indexOf("Projected for 33")).toBeLessThan(t.indexOf("Started 10"));
-    expect(t.indexOf("Started 10")).toBeLessThan(t.indexOf("4th-fastest"));
+    expect(t.indexOf("Started 10")).toBeLessThan(t.indexOf("is out tonight"));
+    expect(t).not.toMatch(/pace/i); // B-2: the opponent's pace is not an input of the prop model
     expect(t).toContain("known Dec 1, 9:00 AM ET");
     expect(t).toContain("games through Nov 29, 2026");
     expect(t).not.toContain("%");
@@ -64,7 +65,7 @@ describe("the block", () => {
 describe("the screens only carry what the API sends", () => {
   it("the component holds no template words of its own", () => {
     const src = read("./pages/ForecastInputs.tsx");
-    for (const w of ["Projected for", "Started", "out tonight", "fastest pace", "averaged"]) expect(src.includes(w), w).toBe(false);
+    for (const w of ["Projected for", "Started", "out tonight", "fastest pace", "averaged", "forecast for him"]) expect(src.includes(w), w).toBe(false);
   });
   it("is on the leg page (model stats, not the snapshot) and on each prop of the player card (open props, not the snapshot)", () => {
     expect(read("./pages/Leg.tsx")).toContain("modelStat && !IS_ARTIFACT ? <ForecastInputs");

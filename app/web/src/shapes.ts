@@ -5,7 +5,8 @@
 //   cluster_profiles_2024.csv (labelling kmeans_8, n_games per cluster: the shares),
 //   shifts_2022_23_raw_units.csv (labelling kmeans_8, starters, d_pts and n: the shifts),
 //   examples_kmeans_8.csv (the example game for each cluster).
-// Phone-length block of the same file: "knowing the script after the game explains about 1% of a player's surprise" and "weighting the shifts by
+// Usefulness table of the same file: C9 (the four labels) U 0.0108, best stable set (k-means 8) U 0.0072, difference -0.0036 [-0.0052, -0.0019]; the Phone-length block says "about 1%" for scripts in general
+// ("knowing the script after the game explains about 1% of a player's surprise") and "weighting the shifts by
 // those chances explains 0% of player surprise" (2024, 1,158 games, 23,528 player-games).
 // shapes.test.ts pins every number below against these rows so a later edit cannot drift from them. No API call, no tonight's data.
 
@@ -20,8 +21,10 @@ export const SHAPES_SOURCE = {
   /** The games and player-games behind the two hindsight/pre-game explained-variance figures (2024-25). */
   usefulnessGames: 1158,
   usefulnessPlayerGames: 23528,
-  /** Share of a player's surprise explained by knowing the shape after the game (the study says "about 1%"). */
-  afterTheGamePct: 1,
+  /** Share of a player's surprise explained by knowing the eight shapes after the game: U 0.0072 (k-means 8, 2024-25), under 1%. The study's "about 1%" is about scripts in general. */
+  afterTheGameU: 0.0072,
+  /** The same for the app's four labels combined (C9): U 0.0108, 1,158 games. */
+  fourLabelsU: 0.0108,
   /** Share explained by the pre-game chances of each shape, weighted shifts (the study says 0%). */
   beforeTipPct: 0,
 } as const;
@@ -133,7 +136,7 @@ export function exampleText(e: Shape["example"]): string {
 /** The frame, said before the cards. */
 export const SHAPES_FRAME = {
   lead: "These are descriptions of games that already happened. They are not a forecast, and nothing on this page is a chance for tonight.",
-  after: "Once a game is over, knowing which shape it took explains about 1% of how far players landed from their usual.",
+  after: "Once a game is over, knowing which of the eight shapes it took explains less than 1% of how far players landed from their usual.",
   before: "Before tip, the chances of each shape add about nothing to a player forecast (0%).",
-  fourLabels: "The app's four labels (blowout, close game, high-scoring, low-scoring) carry the same information in two cuts. The eight are for understanding.",
+  fourLabels: "The app's four labels (blowout, close game, high-scoring, low-scoring) carry a little more of that information than the eight do (1.08% against 0.72%, 1,158 games), so the eight are for understanding.",
 } as const;

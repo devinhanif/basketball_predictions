@@ -46,7 +46,7 @@ function TeamsNight(props: { date: string; nights: string[]; onStale: (s: boolea
       <PageHead
         kicker={`${longDate(date)} · NBA`}
         title={Q("teams")}
-        description="Every game tonight: who is favoured, and the top scorers. Tap a player for their card."
+        description="Every game tonight: who our model favors, and the top scorers. Tap a player for their card."
       />
       <JobNights dates={props.nights} date={date} base="#/teams" />
       <LiveStrip date={date} games={liveGames} />

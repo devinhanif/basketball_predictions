@@ -37,14 +37,30 @@ describe("the list", () => {
     for (const q of QUESTIONS) expect(banned.test(q.question), q.question).toBe(false);
     expect(banned.test("Who should I bet?")).toBe(true);
     expect(banned.test("Who wins tonight?")).toBe(true);
+    expect(Q("card")).toBe("What could he do tonight?"); // m-3: not "likely"
+    expect(Q("slip")).toBe("Do these legs hold together?"); // m-4
   });
   it("route-level entries name routes that exist, and the five tabs' screens each have one", () => {
     for (const q of QUESTIONS) if (!q.where.includes(":") && q.where !== "finder") expect(ROUTE_NAMES as string[], q.id).toContain(q.where);
     for (const r of ["today", "teams", "props", "slip", "combo"]) expect(questionForRoute(r), r).not.toBeNull();
   });
-  it("the team screen says favored, and its answer names the game model as not checked against results", () => {
-    expect(Q("teams")).toBe("Who is favored tonight?");
+  it("the team screen names our model, not the market's word, and says so in the open (B-1)", () => {
+    expect(Q("teams")).toBe("Who does our model favor tonight?");
     expect(QUESTIONS.find((q) => q.id === "teams")?.answer).toContain("not checked against results");
+    expect(read("./pages/Teams.tsx")).not.toMatch(/favoured/); // m-6: one spelling
+    expect(read("./pages/Teams.tsx")).toContain("who our model favors");
+  });
+  it("the win-bar legend under the Teams screen says it, rendered, in the plain look and with the lens on (B-1)", async () => {
+    const { h } = await import("preact");
+    const { render } = await import("preact-render-to-string");
+    const { WinLegend } = await import("./components");
+    for (const showBook of [false, true]) {
+      const html = render(h(WinLegend, { showBook }));
+      const visible = html.replace(/<details[\s\S]*?<\/details>/g, ""); // the sentence is in the open, not inside the folded explanation
+      expect(visible.replace(/&#39;/g, "'"), `showBook ${String(showBook)}`).toContain("Our game model's number is not checked against results.");
+      expect(html).toContain("Our model"); // the rest of the legend is kept
+    }
+    expect(read("./pages/Teams.tsx")).toContain("<WinLegend showBook={market} />");
   });
 });
 
@@ -66,14 +82,19 @@ describe("the screens use the list", () => {
     for (const [f, re] of gone) expect(re.test(read(f)), f).toBe(false);
   });
   it("the document title follows the heading for the screens that have a question", () => {
-    expect(read("./Shell.tsx")).toContain("questionForRoute(props.route.name)");
-    for (const r of ["today", "teams", "props", "slip", "combo", "shapes"]) expect(read("./Shell.tsx"), r).toContain(`"${r}"`);
+    expect(read("./Shell.tsx")).toContain("const label = questionForRoute(props.route.name) ?? crumb");
+    expect(read("./Shell.tsx")).not.toMatch(/props\.route\.name === "slip"/); // m-9: no hand list of routes beside the list
   });
   it("Tonight keeps exactly one h1, now the question, with the briefing under it as the answer", () => {
     const t = read("./pages/Today.tsx");
     expect(t).toContain('<h1 class="page-heading-title today-q">{Q("tonight")}</h1>');
     expect(read("./Briefing.tsx")).not.toContain("<h1");
     expect(read("./Briefing.tsx")).toContain('<p class="answer keep briefing">');
+  });
+  it("the card heading is not drawn when every prop on the card is closed (m-3), and Leg's aria-labels follow the heading (m-7)", () => {
+    expect(read("./pages/PlayerCard.tsx")).toMatch(/tab === "tonight" && !tipped && \(card\?\.props\.length \?\? 0\) \+ \(anyFallback \? 1 : 0\) > 0 \? <h2 class="pc-q">/);
+    expect(read("./pages/Leg.tsx")).not.toContain('aria-label="What if"');
+    expect(read("./pages/Leg.tsx")).toContain('aria-label={Q("whatif")}');
   });
   it("the tabs keep their short labels", () => {
     const j = read("./jobs.ts");

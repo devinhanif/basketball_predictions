@@ -300,18 +300,26 @@ export function WinBars(props: { wp: WinProbability; home: Team; away: Team; sho
   );
 }
 
+/** Said in the open under every win bar, in both looks: the game model's number has not been tested against results. */
+export const WIN_CAVEAT = "Our game model's number is not checked against results.";
+
 export function WinLegend(props: { showBook?: boolean; marketName?: string }) {
   if (props.showBook === false) {
     return (
-      <Explain>
-        <p>
-          The bar splits 100% between the two teams. <strong>Our model</strong> is our own forecast, made before the game using only what
-          was known then.
-        </p>
-      </Explain>
+      <>
+        <p class="small muted win-caveat">{WIN_CAVEAT}</p>
+        <Explain>
+          <p>
+            The bar splits 100% between the two teams. <strong>Our model</strong> is our own forecast, made before the game using only what
+            was known then.
+          </p>
+        </Explain>
+      </>
     );
   }
   return (
+    <>
+    <p class="small muted win-caveat">{WIN_CAVEAT}</p>
     <Explain>
       <p>
         Each bar splits 100% between the two teams. <strong>Our model</strong> is our own forecast, made before the game
@@ -320,6 +328,7 @@ export function WinLegend(props: { showBook?: boolean; marketName?: string }) {
       </p>
       <p>If the two bars match, the market and our model see the game the same way. If they differ, we disagree.</p>
     </Explain>
+    </>
   );
 }
 

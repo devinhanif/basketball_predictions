@@ -83,7 +83,7 @@ function Header({ data, line }: { data: LegBreakdown; line: number }) {
 function LensExplore(props: { data: LegBreakdown; modelStat: boolean; lens: Lens }) {
   if (IS_ARTIFACT) {
     return (
-      <section class="panel flat" aria-label="What if">
+      <section class="panel flat" aria-label={Q("whatif")}>
         <h2>{Q("whatif")}</h2>
         <p class="small muted">The what-ifs need the live app. This snapshot holds the posted line only.</p>
       </section>
@@ -91,7 +91,7 @@ function LensExplore(props: { data: LegBreakdown; modelStat: boolean; lens: Lens
   }
   if (!props.modelStat) {
     return (
-      <section class="panel flat" aria-label="What if">
+      <section class="panel flat" aria-label={Q("whatif")}>
         <h2>{Q("whatif")}</h2>
         <p class="small muted">There is no model forecast for this stat, so there is nothing to move. The what-ifs cover points, rebounds, assists and threes.</p>
       </section>

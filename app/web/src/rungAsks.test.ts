@@ -3,7 +3,7 @@ import { h } from "preact";
 import { render } from "preact-render-to-string";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { altReading, type AltSubject } from "./altLines";
 import { AGE_TICK_MS, OLD_PRICE_MINUTES, RUNG_ASKS_NOTE, ageText, RungAsks, RungAsksBody, missingAsks, rungRows } from "./betting/RungAsks";
 import { FinderPrices } from "./betting/FinderPrices";
@@ -62,6 +62,13 @@ describe("the ladder text", () => {
 });
 
 describe("M-3 and n-6: each ask shows when it was quoted and how old it is; a missing quote is marked missing", () => {
+  // The row text prints a bare clock time only when the quote is from "today" (stampShort), so the clock is pinned to the test's own NOW:
+  // without this the test failed after midnight Eastern, whatever the date it was run.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(NOW));
+  afterAll(() => {
+    vi.useRealTimers();
+  });
   const OLD = "2026-12-01T16:00:00Z"; // six hours before NOW
   const mixed = board([{ line: 9.5, ask: 0.8 }, { line: 14.5, ask: 0.6, at: OLD }]);
   const rows = rungRows(mixed, P, NOW);

@@ -11,6 +11,7 @@ Each guard is shown to bite by the tests that plant what it refuses (and by the 
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Iterator
@@ -249,7 +250,8 @@ def test_a_teammate_out_is_a_fact_alone_when_the_table_has_no_row(planted_client
     assert "forecast" not in t and not SIZE.search(t.split("per the")[1].replace("12:15", ""))
 
 
-def test_direction_only_where_the_rule_word_allows_it_and_never_a_size(planted_client: Any) -> None:
+def test_no_direction_or_size_is_ever_said_about_a_teammate_who_is_out(planted_client: Any) -> None:
+    """m-8: the model-direction sentence is gone. Whatever the table holds (HELPS rows for every stat, other rule words), a teammate out is the plain fact."""
     start, pid = planted_client
     c = start(
         [
@@ -257,48 +259,25 @@ def test_direction_only_where_the_rule_word_allows_it_and_never_a_size(planted_c
             (0, "reb", -0.9, "HELPS"),
             (0, "ast", 1.2, "HELPS"),
             (0, "fg3m", 0.7, "HELPS"),
+            (0, "pts", 1.4, "CLOSED_TIE"),
         ]
     )
     with checked_everywhere():
-        pts, reb = (
-            _teammate_text(_line_for(c, pid, "pts")),
-            _teammate_text(_line_for(c, pid, "reb")),
-        )
-        ast, fg3m = (
-            _teammate_text(_line_for(c, pid, "ast")),
-            _teammate_text(_line_for(c, pid, "fg3m")),
-        )
-    assert pts is not None and "the model's points forecast for him is higher." in pts
+        for stat in ("pts", "reb", "ast", "fg3m"):
+            b = _line_for(c, pid, stat)
+            t = _teammate_text(b)
+            assert t is not None and t.endswith("report."), (stat, t)
+            assert not re.search(
+                r"forecast|model|higher|lower|uncertain", json.dumps(b["items"]), re.I
+            ), (
+                stat,
+                b,
+            )
     assert (
-        reb is not None
-        and "the model's rebounds forecast for him is lower (uncertain size)." in reb
+        not hasattr(R, "_direction_clause")
+        and "teammate_sits"
+        not in R.__doc__.split("Rules this module keeps")[1].split("fact alone")[0]
     )
-    for t in (ast, fg3m):  # nothing for assists or threes, whatever a table holds
-        assert t is not None and "forecast" not in t and "model" not in t
-    for t in (
-        pts,
-        reb,
-    ):  # a direction, not a size: no number in the clause (the fixture's sitter name carries an id, so it is cut out)
-        clause = t.split("report.")[1].replace("Unnamed player (id 990002)", "X")
-        assert not SIZE.search(clause), t
-        assert "1.4" not in t and "0.9" not in t
-
-
-def test_no_direction_for_a_rule_word_that_does_not_allow_one(planted_client: Any) -> None:
-    start, pid = planted_client
-    c = start([(0, "pts", 1.4, "CLOSED_TIE"), (0, "reb", 1.4, "UNTESTED")])
-    with checked_everywhere():
-        for stat in ("pts", "reb"):
-            t = _teammate_text(_line_for(c, pid, stat))
-            assert t is not None and "forecast" not in t and "model" not in t, (stat, t)
-
-
-def test_a_direction_is_not_said_for_a_pair_the_table_does_not_hold(planted_client: Any) -> None:
-    start, pid = planted_client
-    c = start([(1, "pts", 1.4, "HELPS")])  # a row for another player: not his pair
-    with checked_everywhere():
-        t = _teammate_text(_line_for(c, pid, "pts"))
-    assert t is not None and "forecast" not in t
 
 
 def test_a_report_published_after_the_forecast_was_made_is_not_shown(planted_client: Any) -> None:
@@ -312,17 +291,20 @@ def test_a_report_published_after_the_forecast_was_made_is_not_shown(planted_cli
     assert all(R.known_by(i["known_at"], _when(b["made_at"])) for i in b["items"])
 
 
-def test_at_most_three_when_all_four_templates_can_be_filled(planted_client: Any) -> None:
+def test_the_cap_cuts_in_the_fixed_order_and_pace_is_not_a_template(
+    planted_client: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B-2: three templates (minutes, role, a teammate out); the opponent's pace is not an input of the prop model and is not in the block."""
     start, pid = planted_client
-    c = start([(0, "pts", 1.4, "HELPS")])
+    c = start([])
+    assert R.ORDER == ("minutes", "role", "teammate_out") and R.MAX_ITEMS == 3
     with checked_everywhere():
-        b = _line_for(c, pid, "pts")
-        all_four = R.ORDER
-    kinds = [i["kind"] for i in b["items"]]
-    assert (
-        len(all_four) == 4 and len(kinds) == 3 and kinds == ["minutes", "role", "teammate_out"]
-    ), kinds
-    assert "pace" not in kinds  # cut by the cap, not by a ranking: the fixed order decides
+        full = [i["kind"] for i in _line_for(c, pid, "pts")["items"]]
+        monkeypatch.setattr(R, "MAX_ITEMS", 2)
+        cut = [i["kind"] for i in _line_for(c, pid, "pts")["items"]]
+    assert full == ["minutes", "role", "teammate_out"], full
+    assert cut == ["minutes", "role"], cut  # the fixed order decides what is cut, never a ranking
+    assert not hasattr(R, "_pace")
 
 
 def test_known_at_never_after_the_forecast_was_made_on_any_store(
@@ -416,6 +398,9 @@ def test_known_by_reads_instants_and_dates() -> None:
     )  # published after the forecast was made
     assert R.known_by("2024-11-04", made)  # games through Nov 4 (Eastern) were over by then
     assert not R.known_by("2024-11-05", made)  # games on the day itself were not
+    # m-5: a game dated D counts as known at 03:00 Eastern the next day, not at midnight (a late game ends near half past midnight)
+    assert not R.known_by("2024-11-05", _when("2024-11-06T07:00:00Z"))  # 02:00 ET
+    assert R.known_by("2024-11-05", _when("2024-11-06T09:00:00Z"))  # 04:00 ET
     assert not R.known_by("not a time", made) and not R.known_by("2024-13-45", made)
     assert R.known_by("2024-11-05", None)  # no made-at on record: nothing to compare against
 
@@ -423,7 +408,7 @@ def test_known_by_reads_instants_and_dates() -> None:
 def test_a_fact_known_after_the_forecast_was_made_is_dropped(
     export_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Make the shown forecast older than the games behind the role fact and the pace row: they were not known to it, so they are not shown."""
+    """Make the shown forecast older than the games behind the role fact: they were not known to it, so they are not shown."""
     monkeypatch.setenv("APP_EXPORT_DIR", str(export_dir))
     reset_store()
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as c:
@@ -439,6 +424,86 @@ def test_a_fact_known_after_the_forecast_was_made_is_dropped(
         pl = next(p for p in g["players"] if p["player_id"] == pl["player_id"])
         with checked_everywhere():
             early = _get(c, g, pl, stat)
-    assert {"role", "pace"} <= now, now
+    assert "role" in now, now
     assert early["made_at"].startswith("2024-10-25")
-    assert not {"role", "pace"} & {i["kind"] for i in early["items"]}, early["items"]
+    assert not {"role", "minutes"} & {i["kind"] for i in early["items"]}, early[
+        "items"
+    ]  # no game was over yet: no average, no count
+
+
+# ----------------------------------------------------------------------------- B-3: history is cut at the made-at before any template reads it
+
+
+def _row(game: str, day: str, minutes: float, started: bool, team: int = 1) -> Any:
+    from parlayhitters_api.history import Row
+
+    return Row(
+        game_id=game,
+        date=day,
+        season=2026,
+        team=team,
+        opp=2,
+        home=True,
+        minutes=minutes,
+        starter=started,
+        base=(0,) * 6,
+    )
+
+
+def _ctx(rows: list[Any], mates: dict[int, list[Any]] | None = None) -> Any:
+    from types import SimpleNamespace
+
+    from parlayhitters_api.breakdown import Context
+
+    ctx = Context.__new__(Context)
+    ctx.all_prior, ctx.season, ctx.pid, ctx.team, ctx.date = rows, 2026, 7, 1, "2026-12-01"
+    logs = mates or {}
+    ctx.h = SimpleNamespace(logs=logs, name=lambda p: f"Mate {p}")  # type: ignore[assignment]
+    return ctx
+
+
+def test_a_game_played_after_the_forecast_was_made_is_not_in_the_average_or_the_count() -> None:
+    rows = [_row(f"g{i}", f"2026-11-{10 + i:02d}", 20.0, False) for i in range(6)] + [
+        _row("late", "2026-11-29", 40.0, True)
+    ]
+    ctx = _ctx(rows)
+    made = _when("2026-11-29T14:00:00Z")  # the morning of his last game, which ends that evening
+    kept = R.recent_rows(ctx, made)
+    assert [r.game_id for r in kept] == [f"g{i}" for i in range(6)], (
+        "the Nov 29 game is not known to a forecast made that morning"
+    )
+    prop = {"forecast": {"proj_minutes": 30.0}}
+    m = R._minutes(ctx, prop, "2026-11-29T14:00:00Z", kept)
+    r = R._role(ctx, prop, "2026-11-29T14:00:00Z", kept)
+    assert m is not None and "averaged 20 over his 6 games this season" in m.text, m
+    assert r is not None and r.text == "Started 0 of his last 6 games.", r
+    # with the cut removed the late game would be in both (the pin is what fails when the guard goes)
+    allrows = R.recent_rows(ctx, None)
+    assert len(allrows) == 7 and "Started 1 of his last 7" in R._role(ctx, prop, None, allrows).text  # type: ignore[union-attr]
+
+
+def test_a_teammate_does_not_qualify_as_rotation_on_a_game_played_after_the_forecast() -> None:
+    from types import SimpleNamespace
+
+    mate = [_row(f"m{i}", f"2026-11-{10 + i:02d}", 12.0, False) for i in range(5)] + [
+        _row("mlate", "2026-11-29", 60.0, True)
+    ]
+    ctx = _ctx([], {9: mate})
+    g = {"game_id": "G", "tip_utc": "2026-12-02T00:00:00Z", "date": "2026-12-01"}
+    store = SimpleNamespace(
+        injury={
+            "G": [
+                {
+                    "at_utc": "2026-11-29T15:00:00+00:00",
+                    "player_id": 9,
+                    "team_id": 1,
+                    "status": "out",
+                    "reason": None,
+                }
+            ]
+        }
+    )
+    # known to a forecast made after that late game: his last 6 games average 20 minutes, a rotation player
+    assert R._teammates(store, g, ctx, _when("2026-12-01T14:00:00Z")) is not None
+    # a forecast made on the morning of Nov 29: the 60-minute game was not over, he averaged 12 and is not a rotation player
+    assert R._teammates(store, g, ctx, _when("2026-11-29T16:00:00Z")) is None
