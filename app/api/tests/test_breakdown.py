@@ -385,6 +385,27 @@ def test_heads_up_when_recent_form_and_model_disagree() -> None:
     assert b.heads_up is None
 
 
+def test_no_heads_up_even_when_a_checked_chance_and_recent_form_disagree() -> None:
+    """B-B (adversary 2026-12-01): with a printable (line_cal) chance and a last-10 rate 25+
+    points away, the old heads-up wrote "N of his last M, but our model gives X%". Nothing may
+    set a hit count beside a checked chance."""
+    prop = {
+        **_prop(Q_LOW),
+        "line": 14.5,
+        "book_main_line": 14.5,
+        "line_cal": {
+            "book": "draftkings", "main_line": 14.5, "price_at": None, "p_over_raw": 0.3,
+            "p_over_cal": 0.31, "map": "line_cal_map_v1", "map_sha8": "deadbeef",
+        },
+    }  # fmt: skip
+    b = _build(_full(), line=14.5, props={"pts": prop})
+    assert (
+        b.last10.hits == 8 and b.model.p_hit is not None
+    )  # a chance is printable, and the form is far from it
+    assert abs(b.last10.rate - b.model.p_hit) > 0.25  # type: ignore[operator]
+    assert b.heads_up is None
+
+
 def test_no_heads_up_when_they_agree() -> None:
     b = _build(_full(), line=17.5, props={"pts": _prop(Q_MID)})
     assert b.heads_up is None

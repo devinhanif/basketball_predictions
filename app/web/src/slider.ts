@@ -307,7 +307,8 @@ export function offeredLines(input: SliderInput, stat: Stat): number[] {
   if (posted !== null) cands.push(posted);
   const out = new Set<number>();
   for (const l of cands) {
-    if (!isHalfPoint(l) || l < FIT_MIN_LINE[stat] || read(input, l).p_over === null) continue; // B1: below the fit floor is extrapolation, never offered
+    // B1: a rung below the fit floor is extrapolation, never offered; m-A: the posted line is checked by line_cal, not by the rung map, so it is exempt
+    if (!isHalfPoint(l) || (l < FIT_MIN_LINE[stat] && !near(l, posted)) || read(input, l).p_over === null) continue;
     if (onKalshiGrid(stat, l) || near(l, posted) || near(l, main)) out.add(l);
   }
   return [...out].sort((a, b) => a - b);

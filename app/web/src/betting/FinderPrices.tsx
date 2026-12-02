@@ -7,7 +7,7 @@ import { parseInstant } from "../time";
 import type { PlayerLeg } from "../combo/types";
 import { centsFromAmerican, type ApiBoard } from "./snapshots";
 
-export const FINDER_PRICE_NOTE = "Estimate: priced leg by leg; a real parlay price will differ.";
+export const FINDER_PRICE_NOTE = "Estimate: priced leg by leg, before Kalshi's fees; a real parlay price will differ.";
 
 /** The Kalshi ask for one leg (0 to 1) from a stored board: the newest usable quote at exactly this line and side; null when there is none. Pure. */
 export function kalshiAsk(board: Pick<ApiBoard, "lines">, line: number, side: "over" | "under"): number | null {
@@ -23,6 +23,11 @@ export function kalshiAsk(board: Pick<ApiBoard, "lines">, line: number, side: "o
     }
   }
   return best === null ? null : best.c / 100;
+}
+
+/** The odds a combined price pays: at 25 cents per $1 of payout you win 75 for every 25 staked, 3 to 1. */
+export function oddsText(all: number): string {
+  return `${((1 - all) / all).toFixed(1)} to 1`;
 }
 
 /** The product of the asks (a number of dollars paid per $1 of payout), or null unless every leg has one. */
@@ -67,7 +72,7 @@ export function FinderPrices(props: { legs: readonly PlayerLeg[] }) {
         <p class="small">No combined estimate: not every leg has a Kalshi ask. {FINDER_PRICE_NOTE}</p>
       ) : (
         <p class="small">
-          Estimated combined price <span class="num">{centsText(all * 100, 1)}</span> per $1 of payout, about <span class="num">{(1 / all).toFixed(1)}</span> to 1. {FINDER_PRICE_NOTE}
+          Estimated combined price <span class="num">{centsText(all * 100, 1)}</span> per $1 of payout, about <span class="num">{oddsText(all)}</span>. {FINDER_PRICE_NOTE}
         </p>
       )}
     </div>

@@ -10,10 +10,10 @@ import { Card } from "../ui";
 import { CLOSED_SENTENCE, Face, Faces, HowToRead, teamName, OUT_OF_RANGE_NOTE, ResultBlock, legWords, matchup, pc, type Ctx } from "./Bits";
 import { searchRank, searchScore, teamWords } from "./buildSearch";
 import { PlayNights } from "./PlayNights";
-import { evaluateCombo, evaluateGiven, intervalProb, lineToBounds, pWin, statEntries } from "./engine";
+import { evaluateCombo, evaluateGiven, intervalProb, lineToBounds, statEntries } from "./engine";
 import { winLegsOf, useNight } from "./useCandidates";
 import { SCRIPT_TITLE, STAT_NAME, offerableLines, scriptGeneric } from "./script";
-import { MAX_SLIP_LEGS, dropGames, removeLeg, removeWin, setSide, toggleGiven, toggleLeg, toggleWin, useSlip, useWins, sameLeg, clearSlip } from "./slipStore";
+import { MAX_SLIP_LEGS, dropGames, removeLeg, setSide, toggleGiven, toggleLeg, useGiven, useSlip, sameLeg, clearSlip } from "./slipStore";
 import { SCRIPTS, type ComboResult, type ComboShared, type ComboGame, type ComboPlayer, type Leg, type PlayerLeg, type ScriptName, type TeamWinLeg } from "./types";
 
 const STATS = ["pts", "reb", "ast", "fg3m"] as const;
@@ -107,12 +107,14 @@ export function DroppedNote(props: { n: number }) {
   ) : null;
 }
 /** m8 (adversary 2026-12-01): a real player with no checked line tonight is said so, not called a misspelling. */
-function noCheckedLine(q: string, ctx: Ctx): string {
+export function noCheckedLine(q: string, ctx: Ctx): string {
   const hit = ctx.payload.games.flatMap((g) => g.players).find((p) => searchScore(q, { name: p.name, teams: [] }) > 0);
   return hit !== undefined
     ? `No checked line for ${hit.name} tonight, so there is nothing to add.`
     : `Nobody with a checked line matches "${q.trim()}". Check the spelling, or try a team's three-letter code.`;
 }
+/** Said wherever the "if X wins" what-if is shown: where its split point comes from, and that this is not a checked number. */
+export const WHATIF_SENTENCE = "The split point between a win and a loss comes from our game model, which is not checked against results the way player lines are.";
 export const COMBINE_FAILED_SENTENCE = "We could not work out the chance of this combination. Take the last leg off, or clear the slip and start again.";
 
 export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => void }) {
@@ -120,7 +122,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
   const analyst = useMode() === "analyst";
   const { open, closed, details, loaded, cands } = useNight(ctx);
   const legs = useSlip();
-  const { wins, given } = useWins();
+  const given = useGiven();
   const [q, setQ] = useState("");
   const [dropped, setDropped] = useState(0);
   useEffect(() => {
@@ -139,32 +141,20 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
       })
       .map((c) => ({ ...c, name: c.player.name, teams: c.searchTeams }));
   }, [q, cands]);
-  const teamRows = useMemo(() => {
-    if (q.trim() === "") return [];
-    const items = open.flatMap((g) =>
-      winLegsOf(g, details[g.game_id] ?? null).map((w) => {
-        const abbr = teamName(ctx, w.team);
-        return { w, g, abbr, name: teamWords(abbr)[0] ?? abbr, teams: [abbr] };
-      }),
-    );
-    return searchRank(q, items);
-  }, [q, open, details, ctx]);
   const groups = open.map((g) => ({ g, rows: hits.filter((h) => h.game.game_id === g.game_id) })).filter((x) => x.rows.length > 0);
 
   const [scriptSel, setScript] = useState<ScriptName | "">("");
   const hasAlt = legs.some((l) => l.p_checked !== undefined);
-  const hasWin = wins.length > 0;
   // The script model is checked at the book's line only: with an alt-line leg on the slip there is no script (no conditional ladder is invented).
-  const script: ScriptName | "" = hasAlt || hasWin ? "" : scriptSel;
+  const script: ScriptName | "" = hasAlt ? "" : scriptSel;
   const gamesById = useMemo(() => Object.fromEntries(open.map((g) => [g.game_id, g])), [open]);
   const live = legs.filter((l) => gamesById[l.game_id]?.players.some((p) => p.player_id === l.player_id && statEntries(p).some(([st]) => st === l.stat)) === true);
-  const liveWins = wins.filter((w) => gamesById[w.game_id] !== undefined);
   const combined = useMemo(
-    () => combineSlip([...live, ...liveWins], gamesById, ctx.payload.shared, script === "" ? null : script),
-    [live, liveWins.length, wins, gamesById, ctx.payload.shared, script],
+    () => combineSlip(live, gamesById, ctx.payload.shared, script === "" ? null : script),
+    [live, gamesById, ctx.payload.shared, script],
   );
   const result = combined.value;
-  const sameGame = new Set([...live, ...liveWins].map((l) => l.game_id)).size <= 1;
+  const sameGame = new Set(live.map((l) => l.game_id)).size <= 1;
   const full = legs.length >= MAX_SLIP_LEGS;
 
   const gameOptions = [...new Set(live.map((l) => l.game_id))].flatMap((id) => {
@@ -203,33 +193,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
         </label>
         {rungsExist ? <p class="small muted">{ALT_LABEL}</p> : null}
         {!loaded ? <p class="small muted" role="status">Loading the book's lines...</p> : null}
-        {teamRows.length > 0 ? (
-          <section class="cb-sgroup" aria-label="Teams">
-            <h3 class="cb-sgroup-h">Teams</h3>
-            <ul class="plain cb-sresults">
-              {teamRows.map((t) => {
-                const on = wins.some((x) => x.game_id === t.w.game_id && x.team === t.w.team);
-                const p = pWin(t.w, t.g);
-                return (
-                  <li class="cb-sres" key={`${t.w.game_id}|${t.w.team.toString()}`}>
-                    <div class="cb-sres-who">
-                      <span>
-                        <strong>{t.name}</strong> <span class="muted small">{matchup(ctx, t.g)}</span>
-                      </span>
-                    </div>
-                    <span class="cb-chips">
-                      <button type="button" class="cb-linechip" aria-pressed={on} disabled={full && !on} onClick={() => { toggleWin(t.w); }} aria-label={`${on ? "Remove" : "Add"} ${t.name} to win, chance ${pc(p, analyst ? 1 : 0)}`}>
-                        <b class="num">to win</b>
-                        <span class="num small">{pc(p, analyst ? 1 : 0)}</span>
-                      </button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ) : null}
-        {groups.length === 0 && teamRows.length === 0 ? (
+        {groups.length === 0 ? (
           <p class="small" role="status">
             {q.trim() === "" ? "No player in tonight's games has a line with a checked chance yet." : noCheckedLine(q, ctx)}
           </p>
@@ -276,7 +240,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
 
       <section class="panel" aria-labelledby="cb-legs-h">
         <h3 id="cb-legs-h">Your slip</h3>
-        {legs.length === 0 && wins.length === 0 ? (
+        {legs.length === 0 ? (
           <p class="small muted">No legs yet. Tap a line above.</p>
         ) : (
           <ul class="plain cb-legs">
@@ -308,27 +272,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
             })}
           </ul>
         )}
-        {liveWins.length > 0 ? (
-          <ul class="plain cb-legs">
-            {liveWins.map((w) => {
-              const g = gamesById[w.game_id] as ComboGame;
-              return (
-                <li key={`win|${w.game_id}`} class="cb-leg cb-leg2">
-                  <span class="cb-legline">
-                    {teamWords(teamName(ctx, w.team))[0] ?? teamName(ctx, w.team)} to win <span class="muted small">({matchup(ctx, g)}, {pc(pWin(w, g), 0)})</span>
-                  </span>
-                  <span class="cb-legtools">
-                    <button type="button" class="btn small" onClick={() => { removeWin(w.game_id); }} aria-label={`Remove ${teamName(ctx, w.team)} to win`}>
-                      Remove
-                    </button>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        {liveWins.length > 0 ? <p class="small muted">A team to win uses the same win chance as the game page. It is tied to the players in its game; other games stay independent.</p> : null}
-        {legs.length + wins.length > 0 ? (
+        {legs.length > 0 ? (
           <p class="small">
             <button type="button" class="linklike" onClick={clearSlip}>
               Clear the slip
@@ -357,7 +301,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
       {live.length > 0 && gameOptions.length > 0 ? (
         <section class="panel" aria-labelledby="cb-given-h">
           <h3 id="cb-given-h">If a team wins</h3>
-          <p class="small muted">Pick a team to see every leg in its game again, given that team wins. This is a what-if, not a leg.</p>
+          <p class="small muted">Pick a team to see every leg in its game again, given that team wins. This is a what-if, not a leg. {WHATIF_SENTENCE}</p>
           {gameOptions.map(({ g, ws }) => (
             <div class="field" key={g.game_id}>
               <span class="small">{matchup(ctx, g)}</span>
@@ -406,7 +350,7 @@ export function BuildTab(props: { ctx: Ctx; game: ComboGame; onFinder?: () => vo
       {result !== null ? (
         <Card title="The combined chance" tone="verdict">
           <ResultBlock r={result} sameGame={sameGame} />
-          {liveWins.length > 0 ? null : <PlayNights legs={live} gamesById={gamesById} shared={ctx.payload.shared} script={script} pJoint={result.p_joint} pIndependent={result.p_independent} />}
+          <PlayNights legs={live} gamesById={gamesById} shared={ctx.payload.shared} script={script} pJoint={result.p_joint} pIndependent={result.p_independent} />
         </Card>
       ) : null}
       <HowToRead ctx={ctx}>

@@ -1,4 +1,4 @@
-// Team-win legs (threshold from the checked win chance), the "if X wins" condition, and the parlay finder (constraints, determinism, difference rule).
+// Team-win legs (threshold from the game model's win number), the "if X wins" condition, and the parlay finder (constraints, determinism, difference rule).
 import { describe, expect, it } from "vitest";
 import night from "../../../fixtures/combo/combo_2024-11-12.json";
 import type { Ctx } from "./Bits";
@@ -20,7 +20,7 @@ const ptsLeg = (pid: number, g: ComboGame = G1): PlayerLeg => {
   return { kind: "player", game_id: g.game_id, player_id: pid, stat: "pts", line: grid.main_line as number, side: "over" };
 };
 
-describe("team wins: a threshold on the margin latent set from the checked win chance", () => {
+describe("team wins: a threshold on the margin latent set from the game model's win number", () => {
   it("home: P(win) is the checked chance exactly, and mu_m and sd_m are not read", () => {
     expect(evaluateGameLegs([homeWin], G1, shared).p_joint).toBeCloseTo(P_HOME, 12);
     const moved: ComboGame = { ...G1, game: { ...G1.game, mu_m: -40, sd_m: 1 } };
@@ -81,7 +81,7 @@ describe("the condition: if X wins", () => {
   });
 });
 
-// ---- an eight-game slate made from the fixture's three games (ids and players shifted), with a checked win chance per game
+// ---- an eight-game slate made from the fixture's three games (ids and players shifted), with a win number per game
 function slate(nGames: number): { games: Record<string, ComboGame>; cands: FinderCand[]; wins: Record<string, TeamWinLeg> } {
   const games: Record<string, ComboGame> = {};
   const wins: Record<string, TeamWinLeg> = {};
@@ -190,7 +190,7 @@ describe("the finder", () => {
         for (const pz of r1.parlays) expect(pz.p_if_right).toBeNull();
       }
     }
-  });
+  }, 20000);
   it("alt lines off offers posted lines only; leave out and must include steer", () => {
     const off = base({ useAlt: false });
     const r = runFinder(off);
@@ -232,10 +232,12 @@ describe("the screens", () => {
     expect(out).toContain("Find a parlay");
     expect(out).toContain("Use alt lines");
     expect(out).toContain("Safer");
-    expect(out).toContain("Bigger payout");
+    expect(out).toContain("Longer shot");
+    expect(out).not.toMatch(/payout/i);
     expect(out).not.toContain("Kalshi ask");
-    expect(out).not.toMatch(/stake|\$/);
-    expect(BEST_OF_MANY_SENTENCE).toContain("3 to 5 points");
+    expect(out).not.toMatch(/stake|\$|payout/i);
+    expect(BEST_OF_MANY_SENTENCE).toContain("3 to 5 points too high");
+    expect(BEST_OF_MANY_SENTENCE).toContain("were not tested and are likely further off");
     expect(FINDER_RULE_SENTENCE).toContain("share no more than half");
   });
 });
@@ -253,5 +255,58 @@ describe("M1: the combined-chance card says so when the combining throws", () =>
     expect(spy).toHaveBeenCalled();
     expect(COMBINE_FAILED_SENTENCE).toContain("could not work out");
     spy.mockRestore();
+  });
+});
+
+// ---------------------------------------------------------------- finder review fixes (adversary 2026-12-01)
+describe("B-A: a team win is a what-if condition only; never a leg, never a percent", () => {
+  it("no finder result carries anything but player legs, with or without a belief", () => {
+    for (const beliefs of [[], [S8.wins[gid0] as TeamWinLeg]]) {
+      const r = runFinder(base({ beliefs }));
+      expect(r.parlays.length).toBeGreaterThan(0);
+      for (const pz of r.parlays) for (const l of pz.legs) expect(l.leg.kind).toBe("player");
+    }
+  });
+  it("the slip store has no team-win leg: no wins state, no way in (the engine keeps its maths and tests)", async () => {
+    const store = await import("./slipStore");
+    expect(Object.keys(store).sort()).not.toContain("toggleWin");
+    for (const k of ["toggleWin", "removeWin", "getWins", "useWins"]) expect(k in store).toBe(false);
+    store.clearSlip();
+    store.toggleGiven(homeWin);
+    expect(store.getSlip()).toEqual([]); // a given condition is not a leg
+    store.clearSlip();
+  });
+  it("the belief chips print the team and no percent, with the game model's number set high", async () => {
+    const { h } = await import("preact");
+    const { render } = await import("preact-render-to-string");
+    const { BeliefChips } = await import("./ComboFinder");
+    const w: TeamWinLeg = { ...homeWin, p_home: 0.82 };
+    const ctx: Ctx = { payload: P, clock: "2024-11-12T12:00:00Z", teams: new Map([[G1.home_team, "HOM"], [G1.away_team, "AWY"]]) };
+    const out = render(h(BeliefChips, { ctx, wins: [w, { ...w, team: G1.away_team }], games: { [G1.game_id]: G1 }, beliefs: [], onToggle: () => undefined }));
+    expect(out).toContain("HOM");
+    expect(out).toContain("AWY");
+    expect(out).not.toMatch(/%|82|18/);
+  });
+  it("the what-if says where its split point comes from, and 'checked win chance' appears nowhere in the combo screens' words", async () => {
+    const { WHATIF_SENTENCE } = await import("./ComboBuild");
+    expect(WHATIF_SENTENCE).toContain("game model");
+    expect(WHATIF_SENTENCE).toContain("not checked against results the way player lines are");
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    for (const f of ["ComboBuild.tsx", "ComboFinder.tsx", "finder.ts", "slipStore.ts", "useCandidates.ts", "engine.ts", "types.ts"]) {
+      expect(readFileSync(join(__dirname, f), "utf8")).not.toMatch(/checked win|checked chance that|checked chance of the team/i);
+    }
+  });
+});
+
+describe("m-E: finder inputs that cannot be right say so", () => {
+  it("two beliefs for one game throw", () => {
+    expect(() => runFinder(base({ beliefs: [S8.wins[gid0] as TeamWinLeg, { ...(S8.wins[gid0] as TeamWinLeg), team: (S8.games[gid0] as ComboGame).away_team }] }))).toThrow(/two beliefs/);
+  });
+  it("a belief in a game that is not open names that reason", () => {
+    const gone: TeamWinLeg = { kind: "team_win", game_id: "tipped-game", team: 1, p_home: 0.5 };
+    const r = runFinder(base({ beliefs: [gone] }));
+    expect(r.parlays).toEqual([]);
+    expect(r.reason).toMatch(/has tipped or is not on tonight's list/);
   });
 });

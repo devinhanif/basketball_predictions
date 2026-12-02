@@ -548,23 +548,10 @@ def _tabs(ctx: Context) -> list[StatTab]:
 
 
 def _heads_up(line: float, side: Side, l10: Tally, model: Model, name: str) -> str | None:
-    if not model.available or model.p_hit is None or l10.rate is None or l10.n == 0:
-        return None
-    gap = l10.rate - model.p_hit
-    if abs(gap) < HEADS_UP_GAP:
-        return None
-    word = "over" if side == "over" else "under"
-    recent = f"{name} went {word} {line:g} in {l10.hits} of his last {l10.n}"
-    ours = f"our model gives {round(model.p_hit * 100)}%"
-    if gap > 0:
-        tail = "Recent results are running well ahead of the forecast."
-    else:
-        tail = "Recent results are running well behind the forecast."
-    small = " That is a small sample." if l10.small else ""
-    return (
-        f"Heads up: {recent}, but {ours}. {tail}{small} They measure different things, and "
-        "neither is a promise."
-    )
+    """No heads-up line. Its one job was to set "N of his last M" beside our chance, which the
+    display lock forbids (a checked chance never sits beside a hit count), and where the chance is
+    not printable there is nothing to set it against. The field stays, always empty."""
+    return None
 
 
 def _notes(l10: Tally, ctx: Context) -> list[str]:

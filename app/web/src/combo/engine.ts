@@ -160,7 +160,7 @@ function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
   const acc = new Map<string, [number, number]>();
   const ents = new Map<string, Entity>();
   const checked = new Map<string, number>();
-  const winP = new Map<string, number>(); // margin entity -> checked P(home wins), when a team_win leg is present
+  const winP = new Map<string, number>(); // margin entity -> the game model's P(home wins), when a team_win leg is present
   const marginKinds = new Set<string>();
   const seen = new Map<string, number>();
   const g = game.game;
@@ -179,7 +179,7 @@ function mergeLegs(legs: readonly Leg[], game: ComboGame): Merged[] {
       }
     } else if (leg.kind === "team_win") {
       e = { kind: "margin", player_id: 0, stat: "" };
-      if (!(leg.p_home > 0 && leg.p_home < 1)) throw new Error("a team-win leg needs a checked win chance strictly between 0 and 1");
+      if (!(leg.p_home > 0 && leg.p_home < 1)) throw new Error("a team-win leg needs a win chance strictly between 0 and 1");
       const prev = winP.get(entKey(e));
       if (prev !== undefined && prev !== leg.p_home) throw new Error("two different win chances for one game");
       winP.set(entKey(e), leg.p_home);
@@ -602,7 +602,7 @@ export function evaluateCombo(
 // ---------------------------------------------------------------- "if X wins": a condition on the win event
 
 export interface WinConditional {
-  /** the checked chance that the team wins (the game page's number, exactly) */
+  /** the game model's chance that the team wins (the game page's number, exactly; not a checked chance) */
   p_win: number;
   /** P(all the legs and the win) */
   p_joint_and_win: number;
@@ -614,7 +614,7 @@ export interface WinConditional {
   legs: { p: number; p_given_win: number }[];
 }
 
-/** P(team wins) from the checked chance: the home number, or one minus it for the away team. Throws for a team not in the game. */
+/** P(team wins) from the game model's number: the home number, or one minus it for the away team. Throws for a team not in the game. */
 export function pWin(win: TeamWinLeg, game: ComboGame): number {
   if (win.team === game.home_team) return win.p_home;
   if (win.team === game.away_team) return 1 - win.p_home;
@@ -623,7 +623,7 @@ export function pWin(win: TeamWinLeg, game: ComboGame): number {
 
 /**
  * The legs of ONE game given that `win`'s team wins: P(legs and win) / P(win), from the same copula (the win is a threshold on the margin latent,
- * set from the checked win chance). Legs in other games are not touched by this: games are independent, so their chances do not move.
+ * set from the game model's win number). Legs in other games are not touched by this: games are independent, so their chances do not move.
  */
 export function conditionalOnWin(
   legs: readonly Leg[],

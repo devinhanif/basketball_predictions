@@ -116,7 +116,7 @@ export function offeredLegLines(data: { stat: string; line: number; model: { ava
   const grid = data.stat === "pts" || data.stat === "reb" || data.stat === "ast" || data.stat === "fg3m" ? data.stat : null;
   const posted = data.prices.posted_line;
   return data.ladder
-    .filter((r) => r.model_source !== "model" && r.model_over !== null && (grid === null || r.line >= FIT_MIN_LINE[grid]) && ((grid !== null && onKalshiGrid(grid, r.line)) || (posted !== null && Math.abs(r.line - posted) < 1e-9) || Math.abs(r.line - data.line) < 1e-9))
+    .filter((r) => r.model_source !== "model" && r.model_over !== null && (grid === null || r.line >= FIT_MIN_LINE[grid] || (posted !== null && Math.abs(r.line - posted) < 1e-9)) && ((grid !== null && onKalshiGrid(grid, r.line)) || (posted !== null && Math.abs(r.line - posted) < 1e-9) || Math.abs(r.line - data.line) < 1e-9))
     .map((r) => r.line)
     .sort((a, b) => a - b);
 }

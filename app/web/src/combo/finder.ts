@@ -2,7 +2,7 @@
 // belief stated, just generate parlays. Pure (no UI, no I/O); every number is from the combo engine (the Gaussian copula) and the checked chances.
 //
 // THE RANKING RULE (also stated in plain words on the screen, FINDER_RULE_SENTENCE):
-//  1. Candidate legs are the covered lines only: each leg's chance on its own must sit in the preset's band (Balanced 40% to 85%), a leg the belief
+//  1. Candidate legs are the covered lines only (player lines only: a team win is never a leg): each leg's chance on its own must sit in the preset's band (Balanced 40% to 85%), a leg the belief
 //     hurts by more than one point is dropped, one leg per player-stat, at most two legs on one player, at least two players, no leg of a
 //     player who is left out, and a "must include" player is in every parlay.
 //  2. A parlay's score is 2 * TOP - BOTTOM, where TOP is the chance all legs hit if the belief is right (no belief: the overall chance) and BOTTOM
@@ -20,7 +20,7 @@ import type { ComboGame, ComboShared, PlayerLeg, TeamWinLeg } from "./types";
 
 export type Preset = "safer" | "balanced" | "bigger";
 export const PRESETS: readonly Preset[] = ["safer", "balanced", "bigger"];
-export const PRESET_TITLE: Record<Preset, string> = { safer: "Safer", balanced: "Balanced", bigger: "Bigger payout" };
+export const PRESET_TITLE: Record<Preset, string> = { safer: "Safer", balanced: "Balanced", bigger: "Longer shot" };
 /** The band each leg's own chance must sit in. */
 export const PRESET_BAND: Record<Preset, readonly [number, number]> = { safer: [0.55, 0.92], balanced: [0.4, 0.85], bigger: [0.25, 0.65] };
 export const FINDER_BEAM = 30;
@@ -36,7 +36,7 @@ export const MAX_PER_PLAYER = 2;
 export const FINDER_RULE_SENTENCE =
   "Each leg has to sit in the preset's range of chances on its own; parlays are ranked by the chance all legs hit, plus a bonus for how much your belief (or the legs moving together) adds, and the five shown share no more than half their legs.";
 export const BEST_OF_MANY_SENTENCE =
-  "These parlays were picked as the best of many, so they hit a few points less often than shown (our own test of top picks found 3 to 5 points).";
+  "These parlays were picked as the best of many, so they hit less often than shown. Our test of 2 and 3 leg top picks found them 3 to 5 points too high; longer parlays of high-chance legs were not tested and are likely further off.";
 
 /** One covered line: the leg, and the checked chance of that leg on its own. */
 export interface FinderCand {
@@ -61,7 +61,7 @@ export interface FinderInput {
   cands: readonly FinderCand[];
   games: Readonly<Record<string, ComboGame>>;
   shared: ComboShared;
-  /** At most one team per game; each carries the game's checked home win chance. */
+  /** At most one team per game. A belief is only a what-if condition: the game model's win number sets its split point and is not shown. */
   beliefs: readonly TeamWinLeg[];
   nLegs: number;
   preset: Preset;
@@ -103,6 +103,12 @@ export interface FinderResult {
   reason: string | null;
 }
 
+/** m-D: is the slip exactly this parlay already (so putting it there needs no question)? */
+export const slipIsParlay = (slip: readonly PlayerLeg[], legs: readonly PlayerLeg[]): boolean => slip.length === legs.length && legs.every((l) => slip.some((s) => legKey(s) === legKey(l)));
+
+/** m-F: a belief moves a leg by at least half a point, or the screen does not say it does. */
+export const MOVES_BELIEF = 0.005;
+
 export const legKey = (l: PlayerLeg): string => `${l.game_id}|${l.player_id.toString()}|${l.stat}|${l.line.toString()}|${l.side}`;
 const slot = (l: PlayerLeg): string => `${l.game_id}|${l.player_id.toString()}|${l.stat}`;
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -130,6 +136,11 @@ interface GameEval {
 export function runFinder(inp: FinderInput): FinderResult {
   const n = Math.min(MAX_LEGS, Math.max(MIN_LEGS, Math.trunc(inp.nLegs)));
   const [lo, hi] = PRESET_BAND[inp.preset];
+  const seen = new Set<string>();
+  for (const b of inp.beliefs) {
+    if (seen.has(b.game_id)) throw new Error(`two beliefs for game ${b.game_id}: a game takes one team`);
+    seen.add(b.game_id);
+  }
   const beliefByGame = new Map(inp.beliefs.map((b) => [b.game_id, b]));
   const hasBelief = beliefByGame.size > 0;
   const only = inp.onlyGames === null || inp.onlyGames.length === 0 ? null : new Set([...inp.onlyGames, ...beliefByGame.keys()]);
@@ -168,7 +179,10 @@ export function runFinder(inp: FinderInput): FinderResult {
   capped.sort((a, b) => cmp(a.key, b.key));
   if (capped.length < n) return { parlays: [], poolSize: capped.length, reason: `Only ${capped.length.toString()} covered line${capped.length === 1 ? "" : "s"} fit this range, so there is no ${n.toString()}-leg parlay. Try a wider preset, more games, or fewer legs.` };
   if (must !== null && !capped.some(isMust)) return none("None of that player's covered lines sits in this range, so no parlay can include him. Try another preset, or clear the must-include.");
-  if (hasBelief && !capped.some((e) => beliefByGame.has(e.c.leg.game_id))) return none("None of the covered lines in your belief's game fits this range, so nothing here depends on your belief. Try a wider preset.");
+  if (hasBelief && !capped.some((e) => beliefByGame.has(e.c.leg.game_id))) {
+    const closed = inp.beliefs.filter((b) => inp.games[b.game_id] === undefined);
+    return none(closed.length > 0 ? "The game you picked a team in has tipped or is not on tonight's list, so nothing here can depend on your belief. Pick a team in a game that is still open." : "None of the covered lines in your belief's game fits this range, so nothing here depends on your belief. Try a wider preset.");
+  }
 
   // ---- scoring (cached per game and leg set)
   const cache = new Map<string, GameEval>();

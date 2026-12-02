@@ -5,11 +5,12 @@ import { nPlus } from "../altLines";
 import { FinderPricesSlot } from "../BetSlots";
 import { useMode } from "../prefs";
 import { Card } from "../ui";
+import { WHATIF_SENTENCE } from "./ComboBuild";
 import { CLOSED_SENTENCE, HowToRead, matchup, pc, teamName, type Ctx } from "./Bits";
 import { teamWords } from "./buildSearch";
-import { BEST_OF_MANY_SENTENCE, DEFAULT_LEGS, FINDER_RULE_SENTENCE, MAX_LEGS, MIN_LEGS, PRESETS, PRESET_BAND, PRESET_TITLE, finderCandidates, runFinder, type FinderParlay, type Preset } from "./finder";
+import { BEST_OF_MANY_SENTENCE, DEFAULT_LEGS, FINDER_RULE_SENTENCE, MAX_LEGS, MIN_LEGS, PRESETS, PRESET_BAND, PRESET_TITLE, MOVES_BELIEF, finderCandidates, runFinder, slipIsParlay, type FinderParlay, type Preset } from "./finder";
 import { STAT_NAME } from "./script";
-import { MAX_SLIP_LEGS, addLeg, useSlip } from "./slipStore";
+import { addLeg, clearSlip, useSlip } from "./slipStore";
 import type { ComboGame, PlayerLeg, TeamWinLeg } from "./types";
 import { useNight, winLegsOf } from "./useCandidates";
 
@@ -19,6 +20,24 @@ const teamLong = (ctx: Ctx, id: number): string => teamWords(teamName(ctx, id))[
 function legText(l: PlayerLeg, name: string): string {
   const stat = STAT_NAME[l.stat] ?? l.stat;
   return l.side === "under" ? `${name} under ${l.line.toString()} ${stat}` : `${name} ${nPlus(l.line).toString()}+ ${stat}`;
+}
+
+/** The "I think this team wins" chips: the team's code and nothing else. The game model's win number is not a checked chance, so no percent is printed here. */
+export function BeliefChips(props: { ctx: Ctx; wins: readonly TeamWinLeg[]; games: Readonly<Record<string, ComboGame>>; beliefs: readonly TeamWinLeg[]; onToggle: (w: TeamWinLeg) => void }) {
+  const { ctx } = props;
+  return (
+    <span class="cb-chips" role="group" aria-labelledby="cf-belief-l">
+      {props.wins.map((w) => {
+        const g = props.games[w.game_id] as ComboGame;
+        const on = props.beliefs.some((x) => x.game_id === w.game_id && x.team === w.team);
+        return (
+          <button key={`${w.game_id}|${w.team.toString()}`} type="button" class="cb-linechip" aria-pressed={on} onClick={() => { props.onToggle(w); }} aria-label={`${on ? "Remove" : "I think"} ${teamLong(ctx, w.team)} wins, ${matchup(ctx, g)}`}>
+            <b class="num">{teamName(ctx, w.team)}</b>
+          </button>
+        );
+      })}
+    </span>
+  );
 }
 
 export function FinderTab(props: { ctx: Ctx }) {
@@ -35,6 +54,7 @@ export function FinderTab(props: { ctx: Ctx }) {
   const [out, setOut] = useState("");
   const [asked, setAsked] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
+  const [asking, setAsking] = useState<number | null>(null);
   const pp = (x: number): string => pc(x, analyst ? 1 : 0);
 
   const gamesById = useMemo(() => Object.fromEntries(night.open.map((g) => [g.game_id, g])), [night.open]);
@@ -73,6 +93,7 @@ export function FinderTab(props: { ctx: Ctx }) {
   const reset = (): void => {
     setAsked(false);
     setAdded(null);
+    setAsking(null);
   };
   const toggleBelief = (w: TeamWinLeg): void => {
     setBeliefs((b) => (b.some((x) => x.game_id === w.game_id && x.team === w.team) ? b.filter((x) => x.game_id !== w.game_id) : [...b.filter((x) => x.game_id !== w.game_id), w]));
@@ -85,11 +106,18 @@ export function FinderTab(props: { ctx: Ctx }) {
   const beliefNames = beliefs.map((b) => teamLong(ctx, b.team));
   const [lo, hi] = PRESET_BAND[preset];
 
+  // m-D: a parlay replaces the slip (it is not merged into it, which would make a hybrid that is neither parlay). When the slip holds anything else
+  // the first tap asks.
   const put = (pz: FinderParlay, i: number): void => {
-    let ok = true;
-    if (slip.length + pz.legs.filter((l) => !slip.some((s) => s.game_id === l.leg.game_id && s.player_id === l.leg.player_id && s.stat === l.leg.stat)).length > MAX_SLIP_LEGS) ok = false;
-    else for (const l of pz.legs) addLeg(l.leg);
-    setAdded(ok ? `parlay ${(i + 1).toString()}` : `full:${(i + 1).toString()}`);
+    const same = slipIsParlay(slip, pz.legs.map((l) => l.leg));
+    if (slip.length > 0 && !same && asking !== i) {
+      setAsking(i);
+      return;
+    }
+    clearSlip();
+    for (const l of pz.legs) addLeg(l.leg);
+    setAsking(null);
+    setAdded(`parlay ${(i + 1).toString()}`);
   };
 
   return (
@@ -101,23 +129,11 @@ export function FinderTab(props: { ctx: Ctx }) {
         <div class="field">
           <span id="cf-belief-l">I think this team wins (optional)</span>
           {winLegs.length === 0 ? (
-            <p class="small muted">{night.loaded ? "No game tonight has a checked win chance yet, so there is no team to pick. Parlays can still be found without one." : "Loading the games..."}</p>
+            <p class="small muted">{night.loaded ? "No game tonight has a game forecast yet, so there is no team to pick. Parlays can still be found without one." : "Loading the games..."}</p>
           ) : (
-            <span class="cb-chips" role="group" aria-labelledby="cf-belief-l">
-              {winLegs.map((w) => {
-                const g = gamesById[w.game_id] as ComboGame;
-                const on = beliefs.some((x) => x.game_id === w.game_id && x.team === w.team);
-                const p = w.team === g.home_team ? w.p_home : 1 - w.p_home;
-                return (
-                  <button key={`${w.game_id}|${w.team.toString()}`} type="button" class="cb-linechip" aria-pressed={on} onClick={() => { toggleBelief(w); }} aria-label={`${on ? "Remove" : "I think"} ${teamLong(ctx, w.team)} wins, ${matchup(ctx, g)}`}>
-                    <b class="num">{teamName(ctx, w.team)}</b>
-                    <span class="num small">{pc(p, 0)}</span>
-                  </button>
-                );
-              })}
-            </span>
+            <BeliefChips ctx={ctx} wins={winLegs} games={gamesById} beliefs={beliefs} onToggle={toggleBelief} />
           )}
-          <span class="small muted">One team per game; the number is the game page's chance that the team wins.</span>
+          <span class="small muted">One team per game. This is a what-if, not a leg. {WHATIF_SENTENCE}</span>
         </div>
 
         <div class="field">
@@ -147,7 +163,7 @@ export function FinderTab(props: { ctx: Ctx }) {
           <span>
             <input type="checkbox" checked={useAlt} onChange={(e) => { setUseAlt(e.currentTarget.checked); reset(); }} /> Use alt lines
           </span>
-          <span class="small muted">Lines below the book's line, in the usual steps, where the check covers them.</span>
+          <span class="small muted">Other lines in the usual steps, where the check covers them.</span>
         </label>
 
         <details class="cf-more">
@@ -206,7 +222,7 @@ export function FinderTab(props: { ctx: Ctx }) {
             <p class="small muted">Legs in different games are treated as independent. Chances are for if every player named plays.</p>
           </section>
           {result.parlays.map((pz, i) => {
-            const lean = [...pz.legs].filter((l) => l.lift !== 0).sort((a, b) => Math.abs(b.lift) - Math.abs(a.lift)).slice(0, 2);
+            const lean = [...pz.legs].filter((l) => Math.abs(l.lift) >= MOVES_BELIEF).sort((a, b) => Math.abs(b.lift) - Math.abs(a.lift)).slice(0, 2);
             return (
               <Card key={pz.legs.map((l) => `${l.leg.player_id.toString()}${l.leg.stat}${l.leg.line.toString()}`).join("-")} title={`Parlay ${(i + 1).toString()}`}>
                 <ul class="plain cf-legs">
@@ -215,7 +231,7 @@ export function FinderTab(props: { ctx: Ctx }) {
                       {legText(l.leg, nameOf(l.leg.player_id))}{" "}
                       <span class="muted">({matchup(ctx, gamesById[l.leg.game_id] as ComboGame)}{l.kind === "alt" ? ", alt line" : ""})</span>{" "}
                       <span class="num">{pp(l.p)}</span>
-                      {pz.p_if_right !== null && l.lift !== 0 ? (
+                      {pz.p_if_right !== null && Math.abs(l.lift) >= MOVES_BELIEF ? (
                         <span class="num muted"> then {pp(l.p_if_right)} if you are right</span>
                       ) : null}
                     </li>
@@ -253,10 +269,15 @@ export function FinderTab(props: { ctx: Ctx }) {
                 <FinderPricesSlot legs={pz.legs.map((l) => l.leg)} />
                 <p>
                   <button type="button" class="btn small" onClick={() => { put(pz, i); }}>
-                    Put on the slip
+                    {asking === i ? `Replace the ${slip.length.toString()} ${slip.length === 1 ? "leg" : "legs"} on your slip` : "Put on the slip"}
                   </button>{" "}
+                  {asking === i ? (
+                    <button type="button" class="linklike small" onClick={() => { setAsking(null); }}>
+                      Keep my slip
+                    </button>
+                  ) : null}
+                  {asking === i ? <span class="small" role="status"> Your slip has other legs. This parlay would replace them.</span> : null}
                   {added === `parlay ${(i + 1).toString()}` ? <span class="small" role="status">On the slip. See the Build tab.</span> : null}
-                  {added === `full:${(i + 1).toString()}` ? <span class="small" role="status">The slip would pass eight legs. Clear it in Build first.</span> : null}
                 </p>
               </Card>
             );

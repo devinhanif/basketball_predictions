@@ -316,10 +316,7 @@ def test_schema1_alt_lines_use_the_exact_stored_table(v1_client: TestClient) -> 
     for line in (10.5, 20.5, 25.5, 30.5, 99.5):
         r = v1_client.get(f"/api/props/{gid}/{star['player_id']}/pts", params={"line": line}).json()
         want = surv_probs(c, n, line)
-        if (
-            r["p_over"] is None
-        ):  # B1: a rung outside the map's fit range is not offered as a checked chance
-            continue
+        assert r["p_over"] is not None  # schema 1 has no rung map: no line is refused
         assert r["p_over"] == pytest.approx(want.p_over)
         assert r["p_under"] == pytest.approx(want.p_under)
         assert r["extrapolated"] is False
@@ -329,9 +326,7 @@ def test_schema1_alt_lines_use_the_exact_stored_table(v1_client: TestClient) -> 
         assert r["p_over"] == pytest.approx((c[k - 1] / n) if k - 1 < len(c) else 0.0)
     ladder = v1_client.get(f"/api/breakdown/{gid}/{star['player_id']}/pts").json()["ladder"]
     row = next(x for x in ladder if x["line"] == 25.5)
-    assert row["model_over"] is None or row["model_over"] == pytest.approx(
-        surv_probs(c, n, 25.5).p_over
-    )  # B2
+    assert row["model_over"] is None  # B2: schema 1 has no calibrated number, so none is printed
     assert row["over_price"] is None
 
 

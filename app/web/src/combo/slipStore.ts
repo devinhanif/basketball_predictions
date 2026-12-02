@@ -50,47 +50,24 @@ export function setSide(leg: PlayerLeg, side: "over" | "under"): void {
 }
 export function clearSlip(): void {
   legs = [];
-  wins = [];
   given = [];
   emit();
 }
-/** Takes off the legs whose game is no longer open; returns how many it took off (player, win and given legs together). */
+/** Takes off the legs whose game is no longer open; returns how many it took off (player legs and what-if conditions together). */
 export function dropGames(open: ReadonlySet<string>): number {
   const keep = legs.filter((l) => open.has(l.game_id));
-  const keepW = wins.filter((l) => open.has(l.game_id));
   const keepG = given.filter((l) => open.has(l.game_id));
-  const removed = legs.length - keep.length + (wins.length - keepW.length) + (given.length - keepG.length);
-  if (keep.length !== legs.length || keepW.length !== wins.length || keepG.length !== given.length) {
+  const removed = legs.length - keep.length + (given.length - keepG.length);
+  if (keep.length !== legs.length || keepG.length !== given.length) {
     legs = keep;
-    wins = keepW;
     given = keepG;
     emit();
   }
   return removed;
 }
 
-// ---- team-win legs ("X to win"): one per game, each carrying the game's checked win chance
-let wins: readonly TeamWinLeg[] = [];
-export const getWins = (): readonly TeamWinLeg[] => wins;
-/** Tapping "to win": off when that team is already on, else on (replacing the other team of the same game). false when the slip is full. */
-export function toggleWin(w: TeamWinLeg): boolean {
-  if (wins.some((x) => x.game_id === w.game_id && x.team === w.team)) {
-    wins = wins.filter((x) => x.game_id !== w.game_id);
-    emit();
-    return true;
-  }
-  const rest = wins.filter((x) => x.game_id !== w.game_id);
-  if (legs.length + rest.length >= MAX_SLIP_LEGS) return false;
-  wins = [...rest, w];
-  emit();
-  return true;
-}
-export function removeWin(gameId: string): void {
-  wins = wins.filter((x) => x.game_id !== gameId);
-  emit();
-}
-
-// ---- the condition "if X wins": a win assumed for a game (not a leg), so the same-game legs' chances are shown given it
+// ---- the condition "if X wins": a win assumed for a game, so the same-game legs' chances are shown given it. It is NEVER a leg: nothing on the
+// slip is a team win (the game model's win number is not a checked chance), so no team-win chance is multiplied into a combined chance.
 let given: readonly TeamWinLeg[] = [];
 export const getGiven = (): readonly TeamWinLeg[] => given;
 /** Assume a team wins (one per game); the same team again turns it off. */
@@ -99,12 +76,12 @@ export function toggleGiven(w: TeamWinLeg): void {
   emit();
 }
 
-export function useWins(): { wins: readonly TeamWinLeg[]; given: readonly TeamWinLeg[] } {
-  const [v, setV] = useState({ wins, given });
+export function useGiven(): readonly TeamWinLeg[] {
+  const [v, setV] = useState<readonly TeamWinLeg[]>(given);
   useEffect(() => {
-    setV({ wins, given });
+    setV(given);
     return subscribeSlip(() => {
-      setV({ wins, given });
+      setV(given);
     });
   }, []);
   return v;
