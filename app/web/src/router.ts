@@ -433,13 +433,17 @@ function useHashRoute(): Route {
       // rise-and-fade the App plays. A failure of the transition never stops the page from changing.
       if (canViewTransition()) {
         try {
-          void (document as unknown as { startViewTransition: (f: () => Promise<void>) => unknown }).startViewTransition(
+          // The update resolves on the next frame or after 50 ms, whichever comes first: a frame that never comes (a busy or background tab)
+          // must not hold the old screen for the browser's DOM-update timeout. A rejected transition is swallowed (the page has changed anyway).
+          const vt = (document as unknown as { startViewTransition: (f: () => Promise<void>) => { ready?: Promise<unknown>; finished?: Promise<unknown>; updateCallbackDone?: Promise<unknown> } | undefined }).startViewTransition(
             () =>
               new Promise<void>((done) => {
                 apply();
                 window.requestAnimationFrame(() => { done(); });
+                window.setTimeout(done, 50);
               }),
           );
+          for (const pr of [vt?.ready, vt?.finished, vt?.updateCallbackDone]) pr?.catch(() => undefined);
           return;
         } catch {
           /* fall through to the plain change */

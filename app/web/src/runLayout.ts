@@ -42,10 +42,11 @@ export function colRange(c: Pick<Col, "lo" | "hi">): string {
   return c.lo === c.hi ? c.lo.toString() : `${c.lo.toString()} to ${c.hi.toString()}`;
 }
 
-export function layoutRun(run: Run, w: number, h: number): Layout {
+/** `domain`: the stat's shared axis (combo/DotPlot STAT_AXIS), so the rain and the 20 dots it ends on read on the same range; widened to hold every night. */
+export function layoutRun(run: Run, w: number, h: number, domain?: readonly [number, number]): Layout {
   const cut = firstOver(run.line);
-  let lo = cut - 1;
-  let hi = cut;
+  let lo = Math.min(cut - 1, domain?.[0] ?? Infinity);
+  let hi = Math.max(cut, domain?.[1] ?? -Infinity);
   for (const v of run.outcomes) {
     if (v < lo) lo = v;
     if (v > hi) hi = v;

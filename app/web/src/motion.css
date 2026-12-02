@@ -163,10 +163,10 @@
 }
 
 /* the scan line: ONE thin pass over a card as its data arrives, never looping */
-:root[data-motion="full"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict) {
+:root[data-motion="full"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict, .scoreboard, .props-game:first-of-type, .worth, .runslip, .run, section.panel[aria-labelledby="cb-legs-h"], section.panel[aria-labelledby="cb-b-h"]) {
   position: relative;
 }
-:root[data-motion="full"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict)::after {
+:root[data-motion="full"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict, .scoreboard, .props-game:first-of-type, .worth, .runslip, .run, section.panel[aria-labelledby="cb-legs-h"], section.panel[aria-labelledby="cb-b-h"])::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -175,21 +175,23 @@
   animation: m-scan var(--m-slow) var(--m-settle) 1 both;
   animation-delay: 60ms;
 }
-:root[data-motion="full"][data-mode="simple"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict)::after {
+:root[data-motion="full"][data-mode="simple"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict, .scoreboard, .props-game:first-of-type, .worth, .runslip, .run, section.panel[aria-labelledby="cb-legs-h"], section.panel[aria-labelledby="cb-b-h"])::after {
   filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--job-ink, var(--accent)) 60%, transparent));
 }
 
 /* section labels type once, left to right, when they first appear; the text is in the page from the start (clip only) */
 :root[data-motion="full"] .kicker,
+:root[data-motion="full"] .door-group:not(.inline) .door-group-label,
+:root[data-motion="full"] .run-h,
 :root[data-motion="full"] .m-type {
   animation: m-type var(--m-slow) steps(18, end) backwards;
 }
 
 /* press feedback: a small push on anything tappable */
-:root[data-motion="full"] :is(.btn, .seg-btn, .leg-side, .tab, .leg-tab, .icon-btn, .chip-link, .linklike, a.pl-name, .job-tab, .nav-link, .pop-chip):active {
+:root[data-motion="full"] :is(.btn, .seg-btn, .leg-side, .tab, .leg-tab, .icon-btn, .chip-link, .linklike, a.pl-name, .job-tab, .nav-link, .pop-chip, .home-door, .cb-linechip, .pop-btn):active {
   transform: scale(0.97);
 }
-:root[data-motion="full"] :is(.btn, .seg-btn, .leg-side, .tab, .leg-tab, .icon-btn, .chip-link, .job-tab, .nav-link) {
+:root[data-motion="full"] :is(.btn, .seg-btn, .leg-side, .tab, .leg-tab, .icon-btn, .chip-link, .job-tab, .nav-link, .home-door, .cb-linechip, .pop-btn) {
   transition: transform var(--m-fast) var(--m-ease);
 }
 
@@ -228,5 +230,15 @@
 :root[data-motion="full"] .dp-rerun .dot {
   animation: m-fall var(--m-med) var(--m-settle) backwards;
   animation-delay: min(calc(var(--c, 0) * 12ms), 72ms);
+}
+
+/* the end of a run in Simple: the rain cuts to the 20 dots by a fast fade, and the dots then fall into place (the same fall as a re-run), so the cut
+   reads as the thousand nights settling into twenty, never as one picture morphing into another */
+:root[data-motion="full"] .run-cut {
+  animation: m-fade var(--m-fast) linear;
+}
+/* the running tally: the number is the thing that accumulates (a real count, rule 1 allows it); the words stay still */
+:root[data-motion="full"] .run-tally-n.landing {
+  text-shadow: var(--m-glow);
 }
 

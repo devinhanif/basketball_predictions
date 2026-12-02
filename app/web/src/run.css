@@ -41,8 +41,32 @@
 }
 .run-tally {
   margin: 0;
+}
+.run-tally > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+/* scoreboard numerals for the count, plain words beside it */
+.run-tally-n {
   font-family: var(--mono, ui-monospace, monospace);
-  font-weight: 600;
+  font-weight: 700;
+  font-size: clamp(1.6rem, 6vw, 2.2rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  min-width: 3.2ch;
+  color: var(--job-ink, var(--accent));
+}
+.run-tally .run-tally-w {
+  font-family: var(--font);
+  font-size: var(--fs-sm, 0.9rem);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+html[data-mode="analyst"] .run-tally-n {
+  font-size: clamp(1.3rem, 5vw, 1.7rem);
 }
 .run-col {
   margin: 0;

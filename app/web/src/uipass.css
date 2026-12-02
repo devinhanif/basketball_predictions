@@ -692,6 +692,10 @@ html[data-mode="simple"] .mb-end b {
   fill: var(--job-ink);
   stroke: var(--job-ink);
 }
+/* Simple is rounded with a little glow; Analyst stays a flat terminal mark */
+html[data-mode="simple"] .dotplot .dot.on {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--job-ink) 55%, transparent));
+}
 .dotplot .dot.recent {
   stroke-width: 2;
   fill: var(--ink);

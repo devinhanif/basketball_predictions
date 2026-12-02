@@ -234,6 +234,14 @@ export function RunSlip(props: {
   const base = useRef(props.seed ?? freshSeed());
   const [doneSeed, setDoneSeed] = useState<number | null>(null);
   const tally = useRef<HTMLSpanElement>(null);
+  const tallyN = useRef<HTMLSpanElement>(null);
+  const tallyW = useRef<HTMLSpanElement>(null);
+  /** the count in scoreboard numerals, the words beside it (the same tally as the one-prop run) */
+  const setTally = (n: number, final: boolean): void => {
+    if (tallyN.current !== null) tallyN.current.textContent = fmt(n);
+    if (tallyW.current !== null) tallyW.current.textContent = ` of ${fmt(SLIP_N)} made-up nights with every leg hit${final ? "" : " so far"}`;
+    tallyN.current?.classList.toggle("landing", !final);
+  };
   const seed = useMemo(() => mixSeed(base.current, nonce, `${key}|${String(props.pJoint)}`), [nonce, key, props.pJoint]);
   // A different slip, or a different joint chance, is a new question: it starts folded (never the old field under a new number).
   const first = useRef(true);
@@ -304,16 +312,17 @@ export function RunSlip(props: {
             analyst={analyst}
             animate={animate}
             onTally={(n) => {
-              if (tally.current !== null) tally.current.textContent = `${fmt(n)} of ${fmt(SLIP_N)} made-up nights with every leg hit so far`;
+              setTally(n, false);
             }}
             onDone={() => {
               setDoneSeed(seed);
-              if (tally.current !== null) tally.current.textContent = `${fmt(finalK)} of ${fmt(SLIP_N)} made-up nights with every leg hit`;
+              setTally(finalK, true);
             }}
           />
           <p class="run-tally num">
             <span ref={tally} data-final={finalK}>
-              {`${fmt(finalK)} of ${fmt(SLIP_N)} made-up nights with every leg hit${animate && !done ? " so far" : ""}`}
+              <span ref={tallyN} class="run-tally-n">{fmt(animate && !done ? 0 : finalK)}</span>
+              <span ref={tallyW} class="run-tally-w">{` of ${fmt(SLIP_N)} made-up nights with every leg hit${animate && !done ? " so far" : ""}`}</span>
             </span>
           </p>
           <p class="sr-only" role="status">

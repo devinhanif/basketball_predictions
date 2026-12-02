@@ -100,7 +100,7 @@ describe("the slip run on screen", () => {
     const out = panel(legs);
     expect(out).toContain(`(${Math.round(p * 100).toString()}%)`);
     expect(out).toContain(slipFrequency(p));
-    expect(out).toContain(`${Math.round(SLIP_N * p).toString()} of 1,000 made-up nights with every leg hit`);
+    expect(out.replace(/<[^>]+>/g, "")).toContain(`${Math.round(SLIP_N * p).toString()} of 1,000 made-up nights with every leg hit`);
     expect(out).toContain(`data-final="${Math.round(SLIP_N * p).toString()}"`);
     expect(out).toContain(SLIP_LABEL);
   });

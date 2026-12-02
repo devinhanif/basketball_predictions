@@ -105,19 +105,28 @@ function draw(ctx: CanvasRenderingContext2D, el: HTMLCanvasElement, run: Run, la
     if (i % every !== 0) return;
     ctx.fillText(c.lo.toString(), c.x + lay.cw / 2, lay.plotH + 13);
   });
-  ctx.strokeStyle = ink;
+  // the line mark: while the nights are landing it is lit in the side colour with a soft glow (the eye goes to the split as it forms); when the
+  // rain ends it settles to plain ink. Nothing about the split moves: only the mark's light.
+  const raining = elapsed > 0 && elapsed < RAIN_MS;
+  ctx.save();
+  if (raining) {
+    ctx.shadowColor = on;
+    ctx.shadowBlur = 8;
+  }
+  ctx.strokeStyle = raining ? on : ink;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(lay.lineX, 2);
   ctx.lineTo(lay.lineX, lay.plotH);
   ctx.stroke();
+  ctx.restore();
   ctx.fillStyle = ink;
   ctx.textAlign = lay.lineX > lay.w - 60 ? "right" : "left";
   ctx.fillText(`line ${lineText(run.line)}`, lay.lineX + (lay.lineX > lay.w - 60 ? -4 : 4), 12);
 }
 
 /** The canvas: sharp on any screen (device-pixel-ratio aware), paused when off screen or the tab is hidden, silent when there is no motion. */
-function RunCanvas(props: { run: Run; unit: string; animate: boolean; onTally: (landedOnSide: number) => void; onDone: () => void; onColumn: (text: string | null) => void }) {
+function RunCanvas(props: { run: Run; unit: string; domain?: readonly [number, number] | undefined; animate: boolean; onTally: (landedOnSide: number) => void; onDone: () => void; onColumn: (text: string | null) => void }) {
   const { run } = props;
   const ref = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -161,7 +170,7 @@ function RunCanvas(props: { run: Run; unit: string; animate: boolean; onTally: (
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(CANVAS_H * dpr);
-    const lay = layoutRun(run, width, CANVAS_H);
+    const lay = layoutRun(run, width, CANVAS_H, props.domain);
     layRef.current = lay;
     const ctx = canvas.getContext("2d");
     if (ctx === null) return;
@@ -307,6 +316,14 @@ export function RunPanel(props: {
   const [doneSeed, setDoneSeed] = useState<number | null>(null);
   const [col, setCol] = useState<string | null>(null);
   const tallyRef = useRef<HTMLSpanElement>(null);
+  const tallyN = useRef<HTMLSpanElement>(null);
+  const tallyW = useRef<HTMLSpanElement>(null);
+  /** The running tally, written straight to the page each frame (no re-render): the count in scoreboard numerals, the words beside it. */
+  const setTally = (n: number, final: boolean): void => {
+    if (tallyN.current !== null) tallyN.current.textContent = fmt(n);
+    if (tallyW.current !== null) tallyW.current.textContent = ` of ${fmt(N_RUN)} made-up nights ${shownSide}${final ? "" : " so far"}`;
+    tallyN.current?.classList.toggle("landing", !final);
+  };
   const stateId = `${state.key}|${state.line.toString()}|${String(state.chance)}|${state.side}`;
   const seed = useMemo(() => mixSeed(base.current, nonce, stateId), [nonce, stateId]);
   const done = !animate || doneSeed === seed;
@@ -355,20 +372,22 @@ export function RunPanel(props: {
             <RunCanvas
               run={run}
               unit={unit}
+              domain={STAT_AXIS[props.stat]}
               animate={animate}
               onTally={(n) => {
-                if (tallyRef.current !== null) tallyRef.current.textContent = `${fmt(n)} of ${fmt(N_RUN)} made-up nights ${shownSide} so far`;
+                setTally(n, false);
               }}
               onDone={() => {
                 setDoneSeed(seed);
-                if (tallyRef.current !== null) tallyRef.current.textContent = `${fmt(finalTally)} of ${fmt(N_RUN)} made-up nights ${shownSide}`;
+                setTally(finalTally, true);
               }}
               onColumn={setCol}
             />
           )}
           <p class="run-tally num" aria-hidden={animate && !done ? "true" : undefined}>
             <span ref={tallyRef} data-final={finalTally}>
-              {tallyText}
+              <span ref={tallyN} class="run-tally-n">{fmt(animate && !done ? 0 : finalTally)}</span>
+              <span ref={tallyW} class="run-tally-w">{tallyText.slice(fmt(finalTally).length)}</span>
             </span>
           </p>
           <p class="sr-only" role="status">
