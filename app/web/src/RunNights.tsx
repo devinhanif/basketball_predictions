@@ -24,6 +24,8 @@ export interface RunState {
   side: "over" | "under";
   /** the state's own label for its chance, as the screen words it ("model only, scaled to 32 minutes") */
   chanceLabel?: string;
+  /** true when the chance is the model's own, not checked against results (the minutes what-if): the run never calls it checked */
+  modelOnly?: boolean;
 }
 
 /** A panel is only opened with at least one state; this is what an empty list would read as (no chance, so no run). */
@@ -59,8 +61,24 @@ export function chanceSentence(s: RunState): string {
   return `${s.chanceLabel ?? "Our checked chance"}, going ${s.side} ${lineText(s.line)}: ${inTenNights(s.chance)} (${pct(s.chance)}).`;
 }
 
-export const RUN_LABEL =
-  "The split at the line is our checked chance. The spread around it is the model's stored range, shown as made-up nights. You get a fresh thousand each run. The nights illustrate the number; they are not extra evidence for it.";
+const RUN_REST = "The spread around it is the model's stored range, shown as made-up nights. You get a fresh thousand each run. The nights illustrate the number; they are not extra evidence for it.";
+export const RUN_LABEL = `The split at the line is our checked chance. ${RUN_REST}`;
+
+/** The run's label, from the state: "checked" only where the chance is checked; a labelled chance is "the chance above"; a model-only one says so. */
+export function runLabel(s: RunState): string {
+  if (s.modelOnly === true) {
+    const own = s.chanceLabel === undefined ? "model-only chance" : `${s.chanceLabel.charAt(0).toLowerCase()}${s.chanceLabel.slice(1)}`;
+    return `The split at the line is the ${own}. The calibration does not apply to it, so it is model only, and rougher. ${RUN_REST}`;
+  }
+  if (s.chanceLabel !== undefined) return `The split at the line is the chance above. ${RUN_REST}`;
+  return RUN_LABEL;
+}
+
+/** The words under the 20 dots: from the chance on screen (never from the dot count, which can round the other way), and the state's own label. */
+export function dotsWords(s: RunState): string | null {
+  if (s.chance === null) return null;
+  return `${inTenNights(s.chance)}${s.modelOnly === true && s.chanceLabel !== undefined ? `. ${s.chanceLabel}` : ""}`;
+}
 
 function cssVar(el: Element, name: string, fallback: string): string {
   const v = getComputedStyle(el).getPropertyValue(name).trim();
@@ -286,7 +304,7 @@ export function TwentyDots(props: { stored: Stored; state: RunState; unit: strin
         {...(props.stat !== undefined && STAT_AXIS[props.stat] !== undefined ? { domain: STAT_AXIS[props.stat] } : {})}
       />
       <p class="small run-dots-say" data-filled={n}>
-        {caption}: {inTenNights(n / 20)}.
+        {caption}: {dotsWords(state)}.
       </p>
     </div>
   );
@@ -398,7 +416,7 @@ export function RunPanel(props: {
               {col ?? "Tap a column to see how many of the nights landed on it."}
             </p>
           ) : null}
-          <p class="small run-label">{RUN_LABEL}</p>
+          <p class="small run-label">{runLabel(state)}</p>
           <p class="small muted run-source">
             The shape comes from {SOURCE_WORDS[run.source]}.{analyst ? ` Seed ${seed.toString()}.` : ""}
           </p>

@@ -12,7 +12,7 @@ import { SitsPicker } from "./TeammateSits";
 import { useLoad } from "./useLoad";
 import { DistStrip, ProbBar } from "./Viz";
 import { LineSteps } from "./LineSteps";
-import { RunBlock, TwentyDots } from "./RunNights";
+import { RunBlock, TwentyDots, type RunState } from "./RunNights";
 import { twentyDots } from "./propRun";
 import { useMode } from "./prefs";
 import { sideText } from "./words";
@@ -27,6 +27,11 @@ import {
 } from "./whatif";
 
 const S = (n: number): string => n.toString();
+
+/** The lab's one state: the checked chance at the stored minutes; once the minutes move, the model-only scaled chance, labelled as such everywhere. */
+export function labState(line: number, pOver: number | null, unchanged: boolean, minutes: number): RunState {
+  return { key: "lab", label: "At this what-if line", line, chance: pOver, side: "over", ...(unchanged ? {} : { chanceLabel: `Model-only chance, scaled to ${S(minutes)} minutes`, modelOnly: true }) };
+}
 const signedMoney = (x: number): string => `${x < 0 ? "-" : "+"}$${Math.abs(x).toFixed(2)}`;
 
 /** The minutes block: his projection, the slider, and how much of the spread minutes explain. */
@@ -310,7 +315,7 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
           // line or minute re-runs them
           <TwentyDots
             stored={runStored}
-            state={{ key: "lab", label: "", line, chance: pOver, side: "over" }}
+            state={labState(line, pOver, unchanged, minutes)}
             unit={STAT_LABEL[stat].toLowerCase()}
             stat={stat}
             rerunKey={`${line.toString()}|${unchanged ? "base" : `${minutes.toString()}|${narrow ? "n" : ""}`}|${pOver.toFixed(4)}`}
@@ -341,16 +346,7 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
             <RunBlock
               stat={card.stat}
               stored={runStored}
-              states={[
-                {
-                  key: "lab",
-                  label: "At this what-if line",
-                  line,
-                  chance: pOver,
-                  side: "over",
-                  ...(unchanged ? {} : { chanceLabel: `Model-only chance, scaled to ${S(minutes)} minutes` }),
-                },
-              ]}
+              states={[labState(line, pOver, unchanged, minutes)]}
             />
           </>
         ) : null}

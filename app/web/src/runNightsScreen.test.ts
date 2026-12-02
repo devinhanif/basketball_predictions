@@ -39,10 +39,14 @@ describe("the run on screen", () => {
     expect(out).toContain(`(${Math.round(checked.view.model_p_over * 100).toString()}%)`);
     expect(out).toContain('data-final="' + k.toString() + '"');
   });
-  it("carries the label line: the split is our checked chance, the spread is the stored range as made-up nights, a fresh thousand, not extra evidence", () => {
+  it("carries the label line: the split is our checked chance (checked states only), the spread is the stored range as made-up nights, a fresh thousand, not extra evidence", () => {
     const out = block(checked, [state()]);
     expect(out).toContain(RUN_LABEL);
     expect(RUN_LABEL).toMatch(/split at the line is our checked chance/);
+    // a model-only state (the minutes what-if) is never called checked anywhere in the block (fix round, B2)
+    const mo = block(checked, [state({ chanceLabel: "Model-only chance, scaled to 30 minutes", modelOnly: true })]).replace(/<[^>]+>/g, " ");
+    expect(mo).not.toMatch(/checked/i);
+    expect(mo).toContain("model-only chance, scaled to 30 minutes");
     expect(RUN_LABEL).toMatch(/model's stored range, shown as made-up nights/);
     expect(RUN_LABEL).toMatch(/fresh thousand/);
     expect(RUN_LABEL).toMatch(/not extra evidence/);

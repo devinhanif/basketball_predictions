@@ -10,7 +10,7 @@ import { CalTag } from "./components";
 import { lineText, num, pct, pctBounded } from "./format";
 import { STAT_AXIS } from "./combo/DotPlot";
 import type { Dotplot } from "./combo/dots";
-import { chanceDotplot, dotRanges, splitDisagrees } from "./propRun";
+import { chanceDotplot } from "./propRun";
 import { PlusSlip } from "./combo/PlusSlip";
 import { madeAtOf, STAT_SWING_WORD, statusOfSource, sureWords, usuallyText } from "./info";
 import { useMode } from "./prefs";
@@ -39,10 +39,9 @@ export function dotsFor(p: KeyProp): { plot: Dotplot; side: "over"; rerun: strin
   return plot === null ? null : { plot, side: "over", rerun: `over|${p.line.toString()}|${p.model_p_over.toFixed(4)}`, domain: STAT_AXIS[p.stat] ?? [0, 10] };
 }
 
-/** The Analyst row's quartiles: the stored ones, or read off the 20 dots where the stored range's own split is more than a dot from the checked chance. */
-function quartiles(p: KeyProp, plot: Dotplot | null): [number, number, number] {
-  const r = plot !== null && splitDisagrees(plot) ? dotRanges(plot.dots) : null;
-  return r === null ? [p.q25, p.q50, p.q75] : [r.half[0], r.mid, r.half[1]];
+/** The Analyst row's quartiles: always the stored ones, since that is what the labels q25, q50, q75 say (never values read off the dots). */
+export function quartiles(p: Pick<KeyProp, "q25" | "q50" | "q75">): [number, number, number] {
+  return [p.q25, p.q50, p.q75];
 }
 
 /** "Alt lines 15+ 81% · 17+ 72%": only on a row whose export carries checked chances below the book's line; nothing otherwise. */
@@ -66,7 +65,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
   const href = playerHref(props.gameId, p.player_id, { stat: p.stat });
   const what = `${p.name}, ${STAT_LABEL[p.stat]} over ${lineText(p.line)}`;
   const dots = reference ? null : dotsFor(p);
-  const [aq25, aq50, aq75] = quartiles(p, dots?.plot ?? null);
+  const [aq25, aq50, aq75] = quartiles(p);
   return (
     <li class="pl">
       <Avatar name={p.name} team={props.team} playerId={p.player_id} size={props.size ?? "md"} remote />
