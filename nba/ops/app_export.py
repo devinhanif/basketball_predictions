@@ -27,7 +27,8 @@ Once the morning job has finished cleanly it runs ``python -m nba.export build -
   Guards: a build whose manifest says lines ``locked``/``absent`` is NOT swapped over a same-day export whose lines were ``ok`` (treated as rc 2:
   retried, then an alert, the last export kept, no state written), and the same for a ``game_lines`` block that is ``locked`` over a
   same-day ``game_lines`` ``ok`` (2026-12-01); any other failed ``game_lines`` status (``error:<Type>``, ``no_table``, ...) is swapped in so
-  prop lines stay fresh, put in the heartbeat ``reason`` and alerted once per export date per status (state file ``game_lines_alerted``); one run has a 600 s deadline (an attempt gets min(900, remaining) and none
+  prop lines stay fresh, put in the heartbeat ``reason`` and alerted once per export date per status (state file ``game_lines_alerted``); likewise a
+  ``team_game_factors`` block with 0 rows or a failed status on a date with games (``team_game_factors_alerted``, 2026-12-02, never a refusal); one run has a 600 s deadline (an attempt gets min(900, remaining) and none
   starts with under 240 s left, so the job lets go of nba.duckdb before the next pretip run); one instance at a time (``data/ops/app_export_lock``);
   staging directories of dead pids are removed at start; two failed builds for the same pretip run back off (a recorded skip) until a newer
   pretip run ends. A failed re-export keeps the last good export, exits non-zero for the watchdog and appends a line to ``data/ops/ALERTS.md``.
@@ -287,12 +288,39 @@ def game_lines_failure(export: Path) -> str | None:
     return None if not has_gl or st in GAME_LINES_CHOSEN else str(st)
 
 
+def factors_problem(export: Path) -> str | None:
+    """Why the swapped-in export's ``team_game_factors`` is empty, or None (2026-12-02).
+
+    A present block (contract docs/contracts/team_game_factors_export_v1.md) whose status is not ``ok``/``disabled``, or whose
+    row count is 0, is a problem; an absent block (an export built before the table existed) or ``disabled`` is a choice. The caller
+    alerts only for a date with games, once per export date per problem, and never refuses the swap (descriptive table)."""
+    try:
+        m = json.loads((export / "manifest.json").read_text())
+    except (OSError, ValueError):
+        return None
+    has, st = _block_status(m, "team_game_factors") if isinstance(m, dict) else (False, None)
+    if not has or st == "disabled":
+        return None
+    if st != "ok":
+        return f"status {st!r}"
+    block = m.get("team_game_factors")
+    counts = m.get("row_counts")
+    n: object = counts.get("team_game_factors") if isinstance(counts, dict) else None
+    try:  # never raises: the export is already swapped in when this runs
+        if n is None and isinstance(block, dict):
+            n = int(block.get("game_rows") or 0) + int(block.get("season_to_date_rows") or 0)
+        return "0 rows" if int(str(n)) == 0 else None
+    except (TypeError, ValueError):
+        return f"row count unreadable ({n!r})"
+
+
 def lines_regression(stage: Path, out: Path, today: date) -> str | None:
     """Why the staged export must not replace the current one, or None. A stage manifest that cannot be read is refused; a stage whose
     lines status is not ``ok`` is refused when the current export is today's and has lines ``ok`` (a locked market store is not an export).
     ``game_lines`` (2026-12-01, adversary M1 follow-up): only the transient ``locked`` is refused over a same-day ``game_lines`` ``ok``; any
     other failure (``error:<Type>``, ``no_table``, ...) is likely persistent and swaps, so prop lines stay fresh, and is alerted once a day
-    (``game_lines_failure``). ``team_game_factors`` is not guarded (see docs/reviews/game_lines_guard_2026-12-01.md)."""
+    (``game_lines_failure``). ``team_game_factors`` is never refused (see docs/reviews/game_lines_guard_2026-12-01.md); an empty or failed
+    block on a date with games is alerted once a day (``factors_problem``, 2026-12-02)."""
     try:
         new = json.loads((stage / "manifest.json").read_text())
         new_status = (new.get("lines") or {}).get("status")
@@ -460,6 +488,7 @@ def run(
                 "ts": start,
                 "consecutive_skips": n,
                 "reason": why,
+                "export_date": today.isoformat(),  # the watchdog tells tomorrow's night skips apart
             },
         )
         say(f"skipped ({n} consecutive): {why}")
@@ -581,6 +610,25 @@ def _run_locked(
             if gl_bad is not None:
                 note = f"game_lines status {gl_bad!r}: team markets are empty in today's export; prop lines published"
                 say(note)
+            # team_game_factors (2026-12-02): same once-per-date-per-problem line, only on a date with games; never refuses the swap
+            tf_bad = factors_problem(out)
+            if tf_bad is not None:
+                try:
+                    has_games = bool(tips_fn(root / "data", today))
+                except Exception:  # unknown slate: say it rather than stay quiet
+                    has_games = True
+                tf_bad = tf_bad if has_games else None
+            tf_alerted: list[str] = []
+            with contextlib.suppress(OSError, ValueError, AttributeError, TypeError):
+                st = json.loads((hb_dir / STATE_FILE).read_text())
+                if st.get("export_date") == today.isoformat():
+                    tf_alerted = [str(s) for s in st.get("team_game_factors_alerted", [])]
+            tf_first = tf_bad is not None and tf_bad not in tf_alerted
+            tf_note = ""
+            if tf_bad is not None:
+                tf_note = f"team_game_factors {tf_bad} in today's export on a date with games; the rest of the export published"
+                say(tf_note)
+                note = f"{note}; {tf_note}" if note else tf_note
             try:
                 _write_json(
                     hb_dir / STATE_FILE,
@@ -588,12 +636,20 @@ def _run_locked(
                         "export_date": today.isoformat(),
                         "build_start_ts": now.astimezone().isoformat(),
                         "game_lines_alerted": sorted({*alerted, *([gl_bad] if gl_bad else [])}),
+                        "team_game_factors_alerted": sorted(
+                            {*tf_alerted, *([tf_bad] if tf_bad else [])}
+                        ),
                     },
                 )
             except OSError as exc:
                 say(f"state file not written ({exc}); the manifest's made_at stands in")
             if first:
-                _alert(ops, note)  # once per export date per status
+                _alert(
+                    ops,
+                    f"game_lines status {gl_bad!r}: team markets are empty in today's export; prop lines published",
+                )  # once per export date per status
+            if tf_first:
+                _alert(ops, tf_note)  # once per export date per problem
     shutil.rmtree(stage, ignore_errors=True)
     if rc == 0:
         (hb_dir / f"{JOB}.skip.json").unlink(missing_ok=True)

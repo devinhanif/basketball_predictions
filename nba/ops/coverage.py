@@ -243,25 +243,149 @@ def latest_prod_forecasts(
     ]
 
 
-def check_roster(
-    nba: duckdb.DuckDBPyConnection, games: Sequence[Game], rosters: dict[int, set[int]], rdir: Path
-) -> list[Result]:
-    teams = sorted({t for g in games for t in (g.home, g.away)})
-    bad_teams = [t for t in teams if len(rosters.get(t, ())) < MIN_ROSTER]
-    out = [
-        Result(
-            FAIL if bad_teams else OK,
-            "roster_files",
-            f"{len(teams) - len(bad_teams)}/{len(teams)} slate teams with >={MIN_ROSTER} players "
-            f"in {rdir}"
-            + (
-                f"; short/missing={[(t, len(rosters.get(t, ()))) for t in bad_teams]}"
-                if bad_teams
-                else ""
-            ),
-            {"short": bad_teams, "sizes": {str(t): len(rosters.get(t, ())) for t in teams}},
+#: ops/roster_source.sh (relative to the root) is the ONE place the live jobs choose the roster
+#: source: ``official`` through ``ROSTER_OFFICIAL_THROUGH`` (inclusive, ET date), ``recent`` after.
+ROSTER_SOURCE_SH = Path("ops") / "roster_source.sh"
+_THROUGH = re.compile(r"^ROSTER_OFFICIAL_THROUGH=(\d{4}-\d\d-\d\d)\s*$", re.M)
+#: ``recent`` roster = players whose latest played game is one of their team's last N games; keep
+#: equal to ``nba.props.forward.ForwardConfig.roster_window_games`` (a test pins it).
+RECENT_WINDOW_GAMES = 10
+#: a ``recent`` team below this many candidates FAILs (an ingest gap gives 0); from here up to
+#: ``MIN_ROSTER`` it WARNs. Measured 2026-10-25..12-02: 572 slate team-dates, minimum 13.
+RECENT_FAIL_BELOW = 10
+
+
+def active_roster_source(root: Path, d: date) -> tuple[str | None, str]:
+    """``(source, why)``: the roster source the live jobs used for ET date ``d``, read from
+    ``ops/roster_source.sh`` the way the shell does (``official`` when ``d <= THROUGH``). ``None``
+    when the file or the date in it cannot be read."""
+    f = root / ROSTER_SOURCE_SH
+    try:
+        m = _THROUGH.search(f.read_text())
+    except OSError as e:
+        return None, f"{ROSTER_SOURCE_SH} unreadable ({type(e).__name__})"
+    if m is None:
+        return None, f"no ROSTER_OFFICIAL_THROUGH=YYYY-MM-DD line in {ROSTER_SOURCE_SH}"
+    through = date.fromisoformat(m[1])
+    if d <= through:
+        return "official", f"official through {through}"
+    return "recent", f"official window ended {through}"
+
+
+def recent_rosters(
+    nba: duckdb.DuckDBPyConnection, teams: Sequence[int], d: date
+) -> dict[int, set[int]]:
+    """The ``recent`` roster input as of ``d`` (box scores dated before ``d`` only): per slate
+    team, the players whose latest played game is one of the team's last ``RECENT_WINDOW_GAMES``
+    games. Same rule as ``nba.props.forward._candidate_roster`` before injury-report OUTs."""
+    if not teams:
+        return {}
+    tl = ",".join(str(int(t)) for t in teams)
+    rows = nba.execute(
+        f"""
+        WITH played AS (
+            SELECT s.player_id, s.team_id, g.game_date, g.game_id
+            FROM player_game_stats s JOIN games g USING (game_id)
+            WHERE s.minutes > 0 AND g.game_date < ?
+        ),
+        team_recent AS (
+            SELECT team_id, game_id FROM (
+                SELECT team_id, game_id, row_number() OVER
+                    (PARTITION BY team_id ORDER BY game_date DESC, game_id DESC) rn
+                FROM (SELECT DISTINCT team_id, game_id, game_date FROM played
+                      WHERE team_id IN ({tl}))
+            ) WHERE rn <= {int(RECENT_WINDOW_GAMES)}
+        ),
+        latest AS (
+            SELECT player_id, team_id, game_id, row_number() OVER
+                (PARTITION BY player_id ORDER BY game_date DESC, game_id DESC) rn
+            FROM played
         )
-    ]
+        SELECT l.team_id, l.player_id FROM latest l
+        JOIN team_recent r ON r.team_id = l.team_id AND r.game_id = l.game_id
+        WHERE l.rn = 1""",  # noqa: S608
+        [d],
+    ).fetchall()
+    out: dict[int, set[int]] = {}
+    for t, pid in rows:
+        out.setdefault(int(t), set()).add(int(pid))
+    return out
+
+
+def _roster_files_result(
+    teams: Sequence[int], rosters: dict[int, set[int]], rdir: Path, note: str
+) -> Result:
+    bad_teams = [t for t in teams if len(rosters.get(t, ())) < MIN_ROSTER]
+    return Result(
+        FAIL if bad_teams else OK,
+        "roster_files",
+        f"{len(teams) - len(bad_teams)}/{len(teams)} slate teams with >={MIN_ROSTER} players "
+        f"in {rdir}"
+        + (
+            f"; short/missing={[(t, len(rosters.get(t, ()))) for t in bad_teams]}"
+            if bad_teams
+            else ""
+        )
+        + note,
+        {
+            "source": "official",
+            "short": bad_teams,
+            "sizes": {str(t): len(rosters.get(t, ())) for t in teams},
+        },
+    )
+
+
+def _roster_recent_result(
+    teams: Sequence[int], rosters: dict[int, set[int]], d: date, why: str
+) -> Result:
+    size = {t: len(rosters.get(t, ())) for t in teams}
+    short = [t for t in teams if size[t] < RECENT_FAIL_BELOW]
+    thin = [t for t in teams if RECENT_FAIL_BELOW <= size[t] < MIN_ROSTER]
+    return Result(
+        FAIL if short else (WARN if thin else OK),
+        "roster_recent",
+        f"source=recent ({why}): {len(teams) - len(short) - len(thin)}/{len(teams)} slate teams "
+        f"with >={MIN_ROSTER} players in their last {RECENT_WINDOW_GAMES} games' box scores "
+        f"before {d} (nba.duckdb)"
+        + (
+            f"; missing/short (<{RECENT_FAIL_BELOW})={[(t, size[t]) for t in short]}"
+            if short
+            else ""
+        )
+        + (f"; thin={[(t, size[t]) for t in thin]}" if thin else "")
+        + "; not verifiable: that predict read this same set (recent runs store no roster record)",
+        {
+            "source": "recent",
+            "short": short,
+            "thin": thin,
+            "sizes": {str(t): size[t] for t in teams},
+        },
+    )
+
+
+def check_roster(
+    nba: duckdb.DuckDBPyConnection,
+    games: Sequence[Game],
+    rosters: dict[int, set[int]],
+    rdir: Path,
+    source: tuple[str | None, str] = (None, "roster source not given"),
+    slate_date: date | None = None,
+) -> list[Result]:
+    """Roster coverage of the source that was ACTIVE for the date (``active_roster_source``).
+    ``official``: the per-date files ``data/rosters/<date>/`` (FAIL when a slate team is short).
+    ``recent``: the box-score roster recomputed from nba.duckdb as of the date (FAIL when a slate
+    team has under ``RECENT_FAIL_BELOW`` candidates). Unknown source: the official files, as
+    before 2026-12-02, with the reason in the line. Placement uses the same roster map."""
+    teams = sorted({t for g in games for t in (g.home, g.away)})
+    src, why = source
+    if src == "recent":
+        d = slate_date or games[0].tip_et.date()
+        rosters = recent_rosters(nba, teams, d)
+        out = [_roster_recent_result(teams, rosters, d, why)]
+    else:
+        out = [
+            _roster_files_result(teams, rosters, rdir, "" if src else f"; source unknown: {why}")
+        ]
     team_of: dict[int, set[int]] = defaultdict(set)
     for t, ids in rosters.items():
         for i in ids:
@@ -773,7 +897,11 @@ def run(
     rosters = read_rosters(p.rosters)
     if nba is not None:
         guarded("schedule", lambda: check_schedule(nba, games))
-        guarded("roster", lambda: check_roster(nba, games, rosters, p.rosters))
+        source = active_roster_source(p.root, p.slate_date)
+        guarded(
+            "roster",
+            lambda: check_roster(nba, games, rosters, p.rosters, source, p.slate_date),
+        )
         guarded("injury", lambda: check_injury(nba, games, pretip_text))
         if odds is not None:
             guarded("lines", lambda: check_lines(nba, odds, games))

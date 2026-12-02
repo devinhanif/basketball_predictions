@@ -25,6 +25,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -323,7 +324,9 @@ def evaluate(
             if kalshi_log is not None and kalshi_log.exists():
                 mtime = datetime.fromtimestamp(kalshi_log.stat().st_mtime).astimezone()
             start = mtime
-        if spec.max_skips is not None and spec.heartbeat:
+        if spec.name == APP_EXPORT_JOB and spec.max_skips is not None:
+            alerts += app_export_skip_alerts(now, hb_dir, spec.max_skips, tz, jobs)
+        elif spec.max_skips is not None and spec.heartbeat:
             n_skips = read_skips(hb_dir, spec.name)
             if n_skips >= spec.max_skips:
                 why = (
@@ -368,6 +371,67 @@ def evaluate(
                 Alert(f"{label}:launchctl", f"launchctl last exit status {code} for {label}")
             )
     return alerts
+
+
+APP_EXPORT_JOB = "app-export"
+MORNING_JOB = "daily-morning"
+
+
+def _morning_due(export_date: date, tz: ZoneInfo, jobs: tuple[JobSpec, ...]) -> datetime:
+    """When the morning job of ``export_date`` should have ended (slot plus grace, slot clock)."""
+    spec = next((j for j in (*jobs, *JOBS) if j.name == MORNING_JOB), None)
+    if spec is None or not spec.hours:
+        return datetime.combine(export_date, time(9, 0), tzinfo=tz)
+    slot = datetime.combine(export_date, time(spec.hours[0], spec.minutes[0]), tzinfo=tz)
+    return slot + spec.grace
+
+
+def app_export_skip_alerts(
+    now: datetime,
+    hb_dir: Path,
+    max_skips: int,
+    tz: ZoneInfo = SCHEDULE_TZ,
+    jobs: tuple[JobSpec, ...] = JOBS,
+) -> list[Alert]:
+    """The app export's skip alert, with its reason and count (2026-12-02).
+
+    Silent when the latest skip is EXPECTED: recorded before the morning job of its export date
+    was due (the 23:05 / 23:35 slots build for tomorrow's ET date, whose morning run is 08:00), so
+    "morning heartbeat is stale" there is the normal state of the night, not a failure. Otherwise
+    one alert at ``max_skips`` consecutive skips, keyed once per ET day per distinct reason (digits
+    masked, so "ended 08:16" and "ended 08:17" are one reason): a changed reason alerts again, the
+    same reason does not repeat every tick or every 6 h. A cleared skip record (an export or a
+    no-op ran) is silence. The count includes any expected night skips before it."""
+    try:
+        rec = json.loads((hb_dir / f"{APP_EXPORT_JOB}.skip.json").read_text())
+    except (OSError, ValueError):
+        return []
+    if not isinstance(rec, dict) or rec.get("status") != "skipped":
+        return []
+    try:
+        n = int(rec.get("consecutive_skips", 0))
+    except (TypeError, ValueError):
+        n = 0
+    if n < max_skips:
+        return []
+    reason = str(rec.get("reason") or "no reason recorded")
+    ts = _parse_ts(rec.get("ts"))
+    exp: date | None = None
+    with contextlib.suppress(TypeError, ValueError):
+        exp = date.fromisoformat(str(rec.get("export_date")))
+    if exp is None and ts is not None:
+        exp = ts.astimezone(ET).date()  # older records: the export date is the ET date of the run
+    if ts is not None and exp is not None and ts < _morning_due(exp, tz, jobs):
+        return []  # the night slots for tomorrow, before its morning run: expected
+    norm = re.sub(r"\d+", "#", reason)
+    when = f" at {ts.astimezone(tz):%H:%M}" if ts is not None else ""
+    return [
+        Alert(
+            f"{GAMEDAY_PREFIX}{now.astimezone(ET):%Y-%m-%d}:{APP_EXPORT_JOB}:skipped:{norm}",
+            f"{APP_EXPORT_JOB} skipped {n} consecutive runs, latest{when} for "
+            f"{exp or 'unknown date'}: {reason}; the app still shows the previous export",
+        )
+    ]
 
 
 #: a shadow heartbeat whose last activity is older than this is a flag that was switched off: silent

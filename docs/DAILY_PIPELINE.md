@@ -763,10 +763,16 @@ can never change a morning or pretip exit code, and a slow Drive upload in the m
   **Guards**: a build whose manifest has `lines.status` other than `ok` is not swapped over a same-day export whose lines were `ok` (rc 2: retried, then an alert, last export kept, no state written); the same holds for
   `game_lines.status` `locked` (transient) over a same-day export whose `game_lines` was `ok` (2026-12-01). Any other failed `game_lines` status (`error:<Type>`, `no_table`, ...) is likely persistent, so it IS swapped in (prop
   lines stay fresh; the team-markets panel is empty), named in the END heartbeat `reason`, and alerted in `data/ops/ALERTS.md` once per export date per status (`game_lines_alerted` in `app-export.state.json`);
-  `ok`, `disabled` or no `game_lines` block never alert; `team_game_factors` is not guarded; a run has a
+  `ok`, `disabled` or no `game_lines` block never alert; `team_game_factors` is never refused, but a block with 0 rows or a failed status on a
+  date with games (today's tips; unreadable tips count as games) is named in the heartbeat `reason` and alerted once per export date per problem
+  (`team_game_factors_alerted`, 2026-12-02; `disabled` or no block never alert); a run has a
   600 s deadline (each attempt `min(900, remaining)`, none starts with under 240 s left); one instance at a time (`data/ops/app_export_lock`, a dead owner's lock is cleared); `.latest.stage.<pid>` / `.latest.old.<pid>`
   of dead pids are removed at start; the state-file write cannot fail the run; any crash still writes the END heartbeat and an alert; two failed builds for the same pretip run record a skip (`app-export.fail.json`,
   watchdog alerts after two skips) instead of rebuilding until a newer pretip run ends. Last slot 23:05 (23:35 is a no-op).
+  **Watchdog on skips (2026-12-02):** the skip record carries `export_date`; the `app-export` alert names the count, the time and the reason, and fires
+  once per ET day per distinct reason (digits masked) instead of every 6 h. A skip recorded before the morning job of its export date was due
+  (08:00 + 45 min on the slot clock) is expected and silent: the 23:05 / 23:35 slots build for tomorrow's ET date and always find yesterday's morning
+  heartbeat (they raised the 23:42 and 05:42 lines of 12-01 and 12-02).
   **Not installed by anything in the repo.** Install: `cp ops/launchd/local.nba.app-export.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.nba.app-export.plist && launchctl kickstart -k gui/$(id -u)/local.nba.app-export`
   (the kickstart writes the first heartbeat at once, otherwise the watchdog alerts `app-export:stale` until the first slot has run; it runs the gate, so it may record a skip);
   remove: `launchctl bootout gui/$(id -u)/local.nba.app-export`.
@@ -949,6 +955,15 @@ KALSHI_LONGSHOT_FORWARD and UNDERS_FORWARD on at least 72 % of nights, and an in
   reading a whole file into memory killed the 07:00 `coverage_yesterday` (rc 137) and the 20:52 pretip coverage.
   Fix: logs are streamed and filtered (own `[stamp]` lines, `run ...`, `models:`); only a line that STARTS with
   `[stamp] ALERT: ` counts (echoes are indented); the printed list is capped at 50.
+* **Roster coverage follows the active source (2026-12-02).** `ops/roster_source.sh` switched the forecasts from the
+  official roster to `recent` on 2026-12-01 (`ROSTER_OFFICIAL_THROUGH=2026-11-30`), and nothing writes
+  `data/rosters/<date>/` under `recent`, so `roster_files` reported 0/16 and 0/22 and `coverage_yesterday` alerted every
+  morning while predict ran clean. The check now reads the date out of `ops/roster_source.sh`: through it, `roster_files`
+  as before (FAIL when a slate team has under 13 players in the official files); after it, `roster_recent`, the same
+  last-10-games box-score roster predict builds, recomputed read-only from `nba.duckdb` as of the date (FAIL under 10
+  players, WARN 10-12, OK 13+; 572 team-dates 10-25..12-02 had at least 13). The line says what it cannot verify: that
+  predict read this same set (a `recent` run stores no roster record). `roster_placement` uses the same map. An
+  unreadable script falls back to the official files, with the reason in the line.
 * **Post-game fetches (rc 142).** The endpoints behind tracking, officials and matchups answer a JSON `null` / empty
   result for a game until they publish it (about a day later; hustle answers two team rows, personId 0). The fetch scope
   included today's unplayed slate, every miss counted toward the circuit breaker (3 in a row: 600 s, then 1200 s
