@@ -38,7 +38,7 @@ for (const d of (await get("/api/slates")).map((s) => s.date).sort().reverse()) 
 found.splice(2);
 if (found.length === 0) fail("no prop with a checked chance and a stored distribution");
 
-const host = ".leg-head + .run";
+const host = ".leg > .run"; // fix round: the run sits among the model panels, away from the Headline tile
 for (const f of found) {
   for (const mode of ["simple", "analyst"]) {
     const tag = `${f.name} ${f.stat} ${f.line} ${mode}`;

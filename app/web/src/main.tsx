@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { App } from "./App";
 import { applyDensity, applyMode, applyMotion, watchMotion, applyTheme, getPrefs } from "./prefs";
+import { watchTypedDigits } from "./motion";
 import { startUserStateSync } from "./userState";
 import { startWatchSync } from "./watch";
 import { startPhotoSync } from "./photos";
@@ -33,6 +34,7 @@ applyDensity(getPrefs().density);
 applyMode(getPrefs().mode);
 applyMotion();
 watchMotion();
+watchTypedDigits();
 void startUserStateSync();
 void startWatchSync();
 void startPhotoSync();

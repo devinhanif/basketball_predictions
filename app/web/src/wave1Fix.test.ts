@@ -9,7 +9,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { hasChecked, isHalf, rungMap } from "./altLines";
 import fixture from "./runProps.fixture.json";
 import { resetPrefsCache, setPref } from "./prefs";
-import { chanceSentence, inTenNights, RunBlock, TwentyDots, type RunState } from "./RunNights";
+import { chanceSentence, inTenNights, NOT_A_RECORD, RunBlock, TwentyDots, type RunState } from "./RunNights";
+import { markTypedDigits } from "./motion";
 import { labState } from "./Explore";
 import { keyPropOf, quartiles, PropLineRow, rowDetail, rowSource } from "./PropLine";
 import type { PlayerView, PropView } from "./types";
@@ -252,5 +253,50 @@ describe("a prop with no stored table has no picture anywhere, and its run ends 
     const out = render(h(RunBlock, { stat: r.stat, states: [s], stored: { table: null, q: r.view.q }, startOpen: true, seed: 1, animate: false }));
     expect(out).toContain("made-up nights");
     expect(out).not.toContain('class="dot');
+  });
+});
+
+describe("minors", () => {
+  const css = readFileSync(join(import.meta.dirname, "motion.css"), "utf8");
+  it("a typed label that carries a digit is never typed: it appears whole", () => {
+    const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const typed = flat.slice(0, flat.indexOf("animation: m-type"));
+    const rule = typed.slice(typed.lastIndexOf("}") + 1);
+    const sels = rule.replace("{", "").split(",").map((x) => x.trim()).filter((x) => x !== "");
+    expect(sels.length).toBe(4);
+    for (const sel of sels) expect(sel, sel).toMatch(/:not\(\[data-digits\]\)/);
+    const el = (text: string): { textContent: string; dataset: Record<string, string> } => ({ textContent: text, dataset: {} });
+    const a = el("Dec 2 · tip-off 7:00 pm");
+    const b = el("Tonight's props");
+    markTypedDigits({ querySelectorAll: () => [a, b] } as unknown as ParentNode);
+    expect(a.dataset["digits"]).toBe("");
+    expect(b.dataset["digits"]).toBeUndefined();
+  });
+  it("at the cut to the 20 dots every dot is there from the first frame (no dot lands on its own)", () => {
+    expect(css).toMatch(/:root\[data-motion="full"\] \.run-cut \.dot \{\s*animation: none;/);
+    expect(css.indexOf(".run-cut .dot")).toBeGreaterThan(css.indexOf(".dp-rerun .dot"));
+  });
+  const r = fx.find((x) => x.table !== null && checkedStates(x).length > 0) as Row;
+  const run = (animate: boolean): string => render(h(RunBlock, { stat: r.stat, states: [checkedStates(r)[0] as RunState], stored: { table: r.table }, startOpen: true, seed: 2, animate }));
+  it("Simple never shows the per-count table, motion on or off; Analyst does", () => {
+    expect(run(false)).not.toContain("The counts behind the picture");
+    setPref("mode", "analyst");
+    expect(run(false)).toContain("The counts behind the picture");
+  });
+  it("the made-up tally says it is not his record, and on the one-line page the run sits away from the Headline's real hit count", () => {
+    expect(strip(run(false))).toContain(NOT_A_RECORD);
+    const leg = readFileSync(join(import.meta.dirname, "pages", "Leg.tsx"), "utf8");
+    const headline = leg.indexOf("<Headline data=");
+    const runAt = leg.indexOf("<PropRun");
+    expect(runAt).toBeGreaterThan(leg.indexOf("<ModelPanel data="));
+    expect(leg.slice(headline, runAt)).toContain("<Games data=");
+  });
+});
+
+describe("no animation is left held after it ends", () => {
+  it("the scan line rests hidden and fills backwards only, so a finished scan leaves nothing in document.getAnimations()", () => {
+    const css = readFileSync(join(import.meta.dirname, "motion.css"), "utf8");
+    expect(css).toMatch(/opacity: 0;\s*animation: m-scan var\(--m-slow\) var\(--m-settle\) 1 backwards;/);
+    expect(css).not.toMatch(/m-scan[^;]*\bboth\b/);
   });
 });

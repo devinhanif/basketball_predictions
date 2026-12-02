@@ -172,7 +172,9 @@
   inset: 0;
   pointer-events: none;
   background: linear-gradient(to bottom, transparent calc(100% - 2px), var(--job-ink, var(--accent)) calc(100% - 2px));
-  animation: m-scan var(--m-slow) var(--m-settle) 1 both;
+  /* the scan's end state is the resting state (hidden), so the animation fills backwards only and ends: nothing is left held after it (fix round) */
+  opacity: 0;
+  animation: m-scan var(--m-slow) var(--m-settle) 1 backwards;
   animation-delay: 60ms;
 }
 :root[data-motion="full"][data-mode="simple"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict, .scoreboard, .props-game:first-of-type, .worth, .runslip, .run, section.panel[aria-labelledby="cb-legs-h"], section.panel[aria-labelledby="cb-b-h"])::after {
@@ -180,10 +182,11 @@
 }
 
 /* section labels type once, left to right, when they first appear; the text is in the page from the start (clip only) */
-:root[data-motion="full"] .kicker,
-:root[data-motion="full"] .door-group:not(.inline) .door-group-label,
-:root[data-motion="full"] .run-h,
-:root[data-motion="full"] .m-type {
+/* a label that carries a digit (data-digits, set by motion.ts) is never typed: it appears whole, so no frame shows "7:0" */
+:root[data-motion="full"] .kicker:not([data-digits]),
+:root[data-motion="full"] .door-group:not(.inline) .door-group-label:not([data-digits]),
+:root[data-motion="full"] .run-h:not([data-digits]),
+:root[data-motion="full"] .m-type:not([data-digits]) {
   animation: m-type var(--m-slow) steps(18, end) backwards;
 }
 
@@ -236,6 +239,11 @@
    reads as the thousand nights settling into twenty, never as one picture morphing into another */
 :root[data-motion="full"] .run-cut {
   animation: m-fade var(--m-fast) linear;
+}
+/* at the cut every one of the 20 dots is there from the first frame (they fade in together with the cut, never land one by one), so no frame shows
+   a filled count other than round(20 x the chance) */
+:root[data-motion="full"] .run-cut .dot {
+  animation: none;
 }
 /* the running tally: the number is the thing that accumulates (a real count, rule 1 allows it); the words stay still */
 :root[data-motion="full"] .run-tally-n.landing {

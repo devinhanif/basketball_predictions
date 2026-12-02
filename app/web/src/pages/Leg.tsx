@@ -216,6 +216,14 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
       ) : (
         <>
           <Headline data={data} row={row} side={side} line={shown} fresh={fresh} market={market} />
+          {market ? <EdgePanel data={data} line={shown} /> : null}
+          {market ? <LensExplore data={data} modelStat={modelStat} lens={lens} /> : null}
+          {modelStat && !IS_ARTIFACT ? <ForecastInputs gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
+          <InWords data={data} />
+          <HeadsUp data={data} />
+          <Games data={data} side={side} line={shown} row={row} />
+          <ModelPanel data={data} side={side} line={shown} row={row} />
+          {/* the made-up nights sit away from the Headline's real "X of 10 went over" tile, so a drawn tally is never read beside a record */}
           {runStat !== null && !IS_ARTIFACT ? (
             pointChance === null && tileChance !== null ? (
               <p class="small leg-bound" role="note">
@@ -225,13 +233,6 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
               <PropRun gameId={data.game_id} playerId={data.player_id} stat={runStat} states={[{ key: "line", label: "At this line", line: shown, chance: pointChance, side }]} />
             )
           ) : null}
-          {market ? <EdgePanel data={data} line={shown} /> : null}
-          {market ? <LensExplore data={data} modelStat={modelStat} lens={lens} /> : null}
-          {modelStat && !IS_ARTIFACT ? <ForecastInputs gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
-          <InWords data={data} />
-          <HeadsUp data={data} />
-          <Games data={data} side={side} line={shown} row={row} />
-          <ModelPanel data={data} side={side} line={shown} row={row} />
           {modelStat ? <DistributionPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} line={shown} source={chanceSource(row, data.model)} side={side} chance={pointChance} /> : null}
           {mode === "analyst" ? <LegPlaceholders /> : null}
           {modelStat && !IS_ARTIFACT ? <PlayerKnowsPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}

@@ -31,6 +31,9 @@ export interface RunState {
 /** A panel is only opened with at least one state; this is what an empty list would read as (no chance, so no run). */
 const NO_STATE: RunState = { key: "none", label: "", line: 0.5, chance: null, side: "over" };
 
+/** Under the tally: a made-up count is never read as his record (fix round). */
+export const NOT_A_RECORD = "Drawn from the forecast, not games he played: his real record is counted separately.";
+
 export const NO_TABLE = "The stored distribution for this prop is not available, so there are no nights to run.";
 
 export const RAIN_MS = 2000;
@@ -408,6 +411,7 @@ export function RunPanel(props: {
               <span ref={tallyW} class="run-tally-w">{tallyText.slice(fmt(finalTally).length)}</span>
             </span>
           </p>
+          <p class="small muted run-not-record">{NOT_A_RECORD}</p>
           <p class="sr-only" role="status">
             {done ? `${fmt(finalTally)} of ${fmt(N_RUN)} made-up nights ${shownSide} ${lineText(state.line)}.` : ""}
           </p>
@@ -420,7 +424,7 @@ export function RunPanel(props: {
           <p class="small muted run-source">
             The shape comes from {SOURCE_WORDS[run.source]}.{analyst ? ` Seed ${seed.toString()}.` : ""}
           </p>
-          {analyst || !animate ? <CountTable run={run} unit={unit} /> : null}
+          {analyst ? <CountTable run={run} unit={unit} /> : null}
         </>
       )}
       <div class="run-ctl">

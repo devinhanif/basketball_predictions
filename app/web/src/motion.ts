@@ -121,3 +121,24 @@ export function playScreenEnter(el: Element | null): void {
   (el as HTMLElement).getBoundingClientRect();
   el.classList.add("m-screen");
 }
+
+/** The elements the CSS types in letter by letter (motion.css, m-type). */
+export const TYPED_SELECTOR = ".kicker, .door-group:not(.inline) .door-group-label, .run-h, .m-type";
+
+/** A label that carries a digit (a date, a tip time, "1,000") is never typed: a half-typed "7:0" would be a wrong number on screen for a moment. */
+export function markTypedDigits(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>(TYPED_SELECTOR).forEach((el) => {
+    const has = /\d/.test(el.textContent);
+    if (has && el.dataset["digits"] === undefined) el.dataset["digits"] = "";
+    else if (!has && el.dataset["digits"] !== undefined) delete el.dataset["digits"];
+  });
+}
+
+/** Marks typed labels with digits as they appear (a mutation callback runs before the frame is painted, so no frame shows them half-typed). */
+export function watchTypedDigits(): void {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
+  markTypedDigits(document);
+  new MutationObserver(() => {
+    markTypedDigits(document);
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+}

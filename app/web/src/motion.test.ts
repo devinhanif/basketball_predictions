@@ -138,7 +138,8 @@ describe("motion.css", () => {
       const uses = [...m.matchAll(new RegExp(`animation: ${name}[^;]*;`, "g"))].map((x) => x[0]);
       for (const u of uses) expect(u).not.toContain("infinite");
     }
-    expect(m).toMatch(/animation: m-scan[^;]* 1 both/);
+    // fix round 2026-12-02: the scan plays once and ends (fills backwards, rests hidden), so nothing is left held after it
+    expect(m).toMatch(/animation: m-scan[^;]* 1 backwards/);
   });
   it("is loaded by both entry points", () => {
     expect(read("main.tsx")).toContain('import "./motion.css"');
