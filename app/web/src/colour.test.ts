@@ -377,30 +377,32 @@ describe("round 2: one no-prices view, switches in the profile menu, the termina
     expect(script).toContain("const H = 812;");
   });
 
-  it("the Analyst terminal look: self-hosted mono and display faces, sharp corners, no shadows, a prompt heading; Manrope for sentences", () => {
-    const t = read("terminal.css");
-    expect(t).toContain('font-family: "Martian Mono"');
-    expect(t).toContain('font-family: "Unbounded"');
-    expect(t).not.toMatch(/https?:\/\//);
-    expect(t).toMatch(/html\[data-mode="analyst"\] \*,[\s\S]*border-radius: 0 !important/);
-    expect(t).toMatch(/box-shadow: none !important/);
-    expect(t).toMatch(/html\[data-mode="analyst"\] \.page-heading-title::before \{\s*content: "> "/);
-    expect(t).toMatch(/--font: "Manrope"/);
-    expect(t).toMatch(/--mono: "Martian Mono"/);
-    // the two looks: Simple is rounded with a glow, and neither look is forked into other components
-    const u = read("uipass.css");
-    expect(u).toMatch(/html\[data-mode="simple"\] \{[^}]*--radius: 16px/);
-    expect(u).toContain("--glow:");
-    expect(read("theme.css")).toMatch(/font-weight: 400;[\s\S]*manrope-latin-400-normal/);
-    expect(read("theme.css")).toContain("manrope-latin-500-normal");
-    expect(read("theme.css")).not.toMatch(/https?:\/\//);
-    for (const f of ["martian-mono-latin-400-normal", "martian-mono-latin-600-normal", "unbounded-latin-600-normal", "unbounded-latin-800-normal"]) {
+  it("the soft orbit look (2026-12-02): Outfit and Plus Jakarta Sans, self-hosted; no monospace anywhere; two looks that differ in shape and depth", () => {
+    const o = read("orbit.css");
+    expect(o).toContain('font-family: "Outfit"');
+    expect(o).toContain('font-family: "Plus Jakarta Sans"');
+    expect(o).not.toMatch(/https?:\/\//);
+    expect(o).toMatch(/--font: "Plus Jakarta Sans"/);
+    expect(o).toMatch(/--display: "Outfit"/);
+    expect(o).toMatch(/--mono: var\(--display\)/);
+    // Simple is the full orbit (large radii, gradient cards, glow); Analyst is denser and flat (small radii, no glow)
+    expect(o).toMatch(/html\[data-mode="simple"\] \{[^}]*--radius: 26px[^}]*--radius-xl: 30px/);
+    expect(o).toMatch(/html\[data-mode="analyst"\] \{[^}]*--radius: 10px[^}]*--glow: none[^}]*--dot-glow: none/);
+    for (const f of ["outfit-latin-400-normal", "outfit-latin-600-normal", "plus-jakarta-sans-latin-400-normal", "plus-jakarta-sans-latin-700-normal"]) {
       expect(readFileSync(join(dir, "fonts", `${f}.woff2`)).length, f).toBeGreaterThan(5000);
     }
-    expect(readFileSync(join(dir, "fonts", "OFL-Martian-Mono.txt"), "utf8")).toContain("SIL Open Font License");
+    expect(readFileSync(join(dir, "fonts", "OFL-Outfit.txt"), "utf8")).toContain("SIL Open Font License");
+    expect(readFileSync(join(dir, "fonts", "OFL-Plus-Jakarta-Sans.txt"), "utf8")).toContain("SIL Open Font License");
+    // no monospace face and none of the retired faces in any stylesheet, script or canvas
+    for (const f of readdirSync(dir, { recursive: true }) as string[]) {
+      if (!/\.(css|tsx?)$/.test(f) || /\.test\.ts$/.test(f)) continue;
+      const t = readFileSync(join(dir, f), "utf8");
+      expect(t, f).not.toMatch(/monospace|Martian Mono|"Unbounded"|'Unbounded'|Menlo|Consolas|SFMono/);
+    }
+    expect(read("theme.css")).not.toMatch(/https?:\/\//);
     // no text under 12px: the smallest type token
     expect(readFileSync(join(dir, "theme.css"), "utf8")).toContain("--fs-xs: 0.75rem;");
-    expect(read("main.tsx")).toContain('import "./terminal.css";\nimport "./uipass.css";');
+    expect(read("main.tsx")).toContain('import "./run.css";\nimport "./orbit.css";');
   });
 
   it("a player named in a game card on home or Teams has a photo with the team colour on its edge", () => {

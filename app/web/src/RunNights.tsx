@@ -119,7 +119,7 @@ function draw(ctx: CanvasRenderingContext2D, el: HTMLCanvasElement, run: Run, la
   ctx.lineTo(lay.w, lay.plotH + 0.5);
   ctx.stroke();
   ctx.fillStyle = off;
-  ctx.font = "11px 'Martian Mono', ui-monospace, monospace";
+  ctx.font = "500 11px Outfit, 'Avenir Next', system-ui, sans-serif";
   ctx.textAlign = "center";
   const every = Math.max(1, Math.ceil(lay.cols.length / 9));
   lay.cols.forEach((c, i) => {

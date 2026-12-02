@@ -50,7 +50,7 @@
 }
 /* scoreboard numerals for the count, plain words beside it */
 .run-tally-n {
-  font-family: var(--mono, ui-monospace, monospace);
+  font-family: var(--display);
   font-weight: 700;
   font-size: clamp(1.6rem, 6vw, 2.2rem);
   line-height: 1;

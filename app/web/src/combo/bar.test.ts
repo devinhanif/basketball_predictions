@@ -75,9 +75,9 @@ describe("terminal counts and photos", () => {
     // the photo layer is transparent while it loads, so the initials show through
     expect(readFileSync(join(import.meta.dirname, "../desk.css"), "utf8")).toMatch(/\.avatar-stack > img\.avatar\.headshot \{\s*background: transparent/);
   });
-  it("Analyst is a terminal (monospace, square corners, no glow) and Simple keeps larger type and photos", () => {
+  it("Analyst is dense (numbers in the display face, small corners, no glow) and Simple keeps larger type and photos", () => {
     const css = read("combo.css");
-    expect(css).toMatch(/\.cb-term \{[^}]*font-family: var\(--mono\)/);
+    expect(css).toMatch(/\.cb-term \{[^}]*font-family: var\(--mono\)/); // --mono is the display face now (orbit.css): no monospace anywhere
     expect(css).toMatch(/\.cb-simple\.cb-term \{\s*font-size: var\(--fs-lg\)/);
     expect(css).toMatch(/\.cb-term \.btn,[\s\S]*?border-radius: 0;[\s\S]*?box-shadow: none/);
     expect(css).toMatch(/\.cb-simple \.cb-row \.cb-av \.avatar \{\s*width: 56px;\s*height: 68px/);

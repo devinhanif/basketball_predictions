@@ -7,7 +7,8 @@ import { chanceDotplot, dotRanges, splitDisagrees, splitGap, type Stored } from 
 import { loadStored } from "./storedCache";
 import { bandLines, infoLines, NOT_RECORDED, whyLine, type InfoFields, type RangeDetail } from "./info";
 import { CT_ZONE, stamp } from "./time";
-import { isBoundText } from "./format";
+import { chanceText, isBoundText } from "./format";
+import { Ring } from "./Ring";
 import { InfoGlyph, Pop } from "./ui/Pop";
 
 export interface PanelChip {
@@ -48,9 +49,12 @@ export function ChanceTap(props: {
   analyst?: boolean;
   modelLine?: string | null;
   madeAt?: string | null;
+  /** the chance as a number: in Simple the button shows it as a ring (Ring.tsx), only when the ring's printed number is exactly `text` */
+  ring?: number | null;
 }) {
+  const ring = props.ring !== undefined && props.ring !== null && props.analyst !== true && chanceText(props.ring) === props.text ? props.ring : null;
   return (
-    <Pop kind="chance" trigger={props.text} label={`${props.what}: ${props.text}. Tap for how wide the range is`} align={props.align ?? "end"}>
+    <Pop kind="chance" trigger={ring === null ? props.text : <Ring p={ring} label={props.what} size={64} />} label={`${props.what}: ${props.text}. Tap for how wide the range is`} align={props.align ?? "end"}>
       {props.source && !isBoundText(props.text) ? <SourcedRange {...props} source={props.source} /> : <RangeBody {...props} dots={isBoundText(props.text) ? null : (props.dots ?? null)} />}
     </Pop>
   );

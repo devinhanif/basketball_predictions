@@ -1,6 +1,6 @@
 /* The 2026-11-30 UI pass, loaded last. Three things live here:
-   1. the type roles (Unbounded headlines / team abbreviations / big numbers, Martian Mono numbers / labels / chrome, Manrope sentences
-      and player names), the same in both looks;
+   1. the type roles (the display face for headlines, team abbreviations, numbers, labels and chrome; the sentence face for sentences and
+      player names; both are set in orbit.css, 2026-12-02), the same in both looks;
    2. the two looks as tokens on html[data-mode]: SIMPLE (rounded, a little glow on the active colour, larger type, honesty notes quiet)
       and ANALYST (the sharp terminal in terminal.css: square, flat, no glow, mono heavier);
    3. the new pieces: the typed briefing, "worth a look", compact games, the game-card chips, one prop row, the tap-for-range and "i"
@@ -122,10 +122,6 @@ html[data-mode="analyst"] th,
 html[data-mode="analyst"] .tip,
 html[data-mode="analyst"] .wb-end {
   font-weight: 600;
-}
-html[data-mode="analyst"] .briefing::before {
-  content: "> ";
-  color: var(--job-ink);
 }
 html[data-mode="analyst"] .early-tag {
   border-radius: 0;
@@ -806,7 +802,7 @@ html[data-mode="simple"] .dotplot .dot.on {
 }
 /* the combo screen's script bars slide when the script changes: motion.css, "bars slide" (Devin, 2026-11-30; restored 2026-12-02) */
 
-/* ---- 15. the combo screens: sentences and names in Manrope (numbers stay mono), Simple rounded, rows that fit a phone ---- */
+/* ---- 15. the combo screens: sentences and names in the sentence face (numbers in the display face), Simple rounded, rows that fit a phone ---- */
 .cb-term,
 .cb-term .btn,
 .cb-term select,

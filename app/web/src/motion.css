@@ -5,7 +5,8 @@
  * correct (content never depends on an animation: no primitive starts a thing hidden and leaves it hidden). Transform and opacity only, never
  * a property that moves layout. Content is readable within 150 ms: the longest entrance delay is the cap in motion.ts (5 x 30 ms).
  *
- * Tokens: three durations, two easings. Simple is a little springy with a soft glow; Analyst is quick and linear, like a terminal, no glow.
+ * Tokens: three durations, two easings. Simple (the soft orbit, 2026-12-02) is springy and flowing with a soft glow; Analyst is quick, settles
+ * without a bounce, no glow.
  * Primitives: screen enter, staggered list entrance, sheet rise, one scan line, section labels that type once, press feedback, a pulse on
  * live things, and the rain (used by the one-prop run and the slip run). Pictures of outcomes are never morphed (UX playbook U6): they are
  * re-run (the rain falls again) or cut; nothing here slides one answer into another.
@@ -18,7 +19,7 @@
   --m-med: 240ms;
   --m-slow: 420ms;
   --m-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --m-spring: cubic-bezier(0.34, 1.35, 0.5, 1);
+  --m-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --m-ease: var(--m-spring);
   --m-stagger: 20ms;
   --m-glow: 0 0 10px color-mix(in srgb, var(--job-ink, var(--accent)) 55%, transparent);
@@ -27,7 +28,7 @@
   --m-fast: 90ms;
   --m-med: 150ms;
   --m-slow: 260ms;
-  --m-ease: linear;
+  --m-ease: var(--m-settle);
   --m-stagger: 14ms;
   --m-glow: none;
 }
@@ -50,7 +51,7 @@
 /* ---- keyframes: the only ones in the app (the old ones were moved here and given the tokens) ---- */
 @keyframes m-rise {
   from {
-    transform: translateY(10px);
+    transform: translateY(12px) scale(0.985);
     opacity: 0;
   }
 }
@@ -67,8 +68,8 @@
 }
 @keyframes m-sheet {
   from {
-    transform: translateY(24px);
-    opacity: 0.6;
+    transform: translateY(36px) scale(0.98);
+    opacity: 0.4;
   }
 }
 @keyframes m-drawer {
@@ -117,6 +118,16 @@
 @keyframes m-blink {
   to {
     visibility: hidden;
+  }
+}
+/* the ring draws itself in once (Ring.tsx): the one keyframe that moves a stroke, named like the bars' exception below; the number inside the
+   ring never moves or counts, and with motion off the arc is simply there */
+@keyframes m-ring {
+  from {
+    stroke-dashoffset: var(--ring-len);
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 @keyframes m-tint {
@@ -196,6 +207,26 @@
 }
 :root[data-motion="full"] :is(.btn, .seg-btn, .leg-side, .tab, .leg-tab, .icon-btn, .chip-link, .job-tab, .nav-link, .home-door, .cb-linechip, .pop-btn) {
   transition: transform var(--m-fast) var(--m-ease);
+}
+
+/* the ring draws in once, springier in Simple, quick in Analyst */
+:root[data-motion="full"] .ring-draw {
+  animation: m-ring calc(var(--m-slow) * 2) var(--m-settle) 80ms 1 backwards;
+}
+
+/* Simple, the soft orbit: labels rise softly instead of typing (typing letter by letter was the terminal's), and the scan line is the Analyst's
+   alone; Simple cards rise and settle instead */
+:root[data-motion="full"][data-mode="simple"] .kicker:not([data-digits]),
+:root[data-motion="full"][data-mode="simple"] .door-group:not(.inline) .door-group-label:not([data-digits]),
+:root[data-motion="full"][data-mode="simple"] .run-h:not([data-digits]),
+:root[data-motion="full"][data-mode="simple"] .m-type:not([data-digits]) {
+  animation: m-rise-soft var(--m-med) var(--m-ease) 1 backwards;
+}
+:root[data-motion="full"][data-mode="simple"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict, .scoreboard, .props-game:first-of-type, .worth, .runslip, .run, section.panel[aria-labelledby="cb-legs-h"], section.panel[aria-labelledby="cb-b-h"])::after {
+  animation: none;
+}
+:root[data-motion="full"][data-mode="simple"] :is(.leg-head, .pc-head, .pc-prop, .xp-lab, .panel.verdict, .scoreboard, .worth, .run) {
+  animation: m-rise var(--m-slow) var(--m-ease) 1 backwards;
 }
 
 /* a pulse on live things */

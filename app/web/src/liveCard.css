@@ -1,5 +1,5 @@
 /* The live score card. Terminal look from the app's own tokens: dark base (theme.css flips it in the light theme),
-   monospace numbers, sharp corners, flat square bars, the purple accent. Green and red are always beside a word. */
+   tabular numbers, soft corners, rounded bars, the purple accent. Green and red are always beside a word. */
 .lcd-board {
   display: grid;
   gap: var(--sp-2);

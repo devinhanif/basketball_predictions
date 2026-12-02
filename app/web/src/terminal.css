@@ -1,62 +1,11 @@
-/* Two looks on one set of components (Devin, 2026-11-30), chosen by html[data-mode]:
-   ANALYST is the terminal: sharp corners, 1px rules instead of shadows, no glow, square bars, a `> ` prompt as each job screen's
-   heading, Martian Mono heavier. SIMPLE (see uipass.css) is rounded, larger, with a little glow on the active colour.
-   Both share the type roles (2026-11-30, from the 11-17 mock-ups): Unbounded for headlines, team abbreviations and big numbers;
-   Martian Mono for numbers, labels and the chrome; Manrope for every sentence and every player name.
-   Fonts are self-hosted (SIL OFL 1.1; licences beside the files in ./fonts): Martian Mono 400 and 600, Unbounded 600 and 800,
-   latin subset; no font service is contacted. Loaded last. */
-@font-face {
-  font-family: "Martian Mono";
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/martian-mono-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Martian Mono";
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/martian-mono-latin-600-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Unbounded";
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/unbounded-latin-600-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Unbounded";
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/unbounded-latin-800-normal.woff2") format("woff2");
-}
-
+/* The old Analyst terminal (2026-11-30) is retired by the soft orbit look (Devin, 2026-12-02; orbit.css). What is left here is layout that both
+   looks still need (phone rows, the profile menu, wide figures that must fit a phone) and the market flag. No fonts are declared here, and
+   no fixed-width face is used anywhere. */
 :root {
-  --font: "Manrope", "Helvetica Neue", Arial, sans-serif;
-  --mono: "Martian Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --display: "Unbounded", "Martian Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --fs-2xl: 1.3rem;
   --fs-3xl: 1.4rem;
   --fs-xl: 1.05rem;
   --fs-lg: 0.95rem;
-  --track-title: 0;
-  --track-head: 0;
-  --elev-1: none;
-  --elev-2: none;
-  --elev-3: none;
-  --shadow: none;
-}
-html[data-mode="analyst"] {
-  --radius: 0;
-  --radius-sm: 0;
-  --radius-xs: 0;
-  --radius-2xs: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --pill: 0;
 }
 body {
   font-size: 13px;
@@ -88,18 +37,6 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Analyst: sharp corners everywhere, flat: a rule is 1px, never a shadow or a glow (focus keeps its outline) */
-html[data-mode="analyst"] *,
-html[data-mode="analyst"] *::before,
-html[data-mode="analyst"] *::after {
-  border-radius: 0 !important;
-  text-shadow: none !important;
-}
-html[data-mode="analyst"] *:not(:focus-visible),
-html[data-mode="analyst"] *::before,
-html[data-mode="analyst"] *::after {
-  box-shadow: none !important;
-}
 html[data-mode="analyst"] .topbar,
 html[data-mode="analyst"] .nav-bottom,
 html[data-mode="analyst"] .sidebar,
@@ -109,11 +46,6 @@ html[data-mode="analyst"] .drawer-scrim * {
   backdrop-filter: none !important;
 }
 
-/* The page prompt: `> Title` in the screen's colour is the heading style of a job screen. */
-html[data-mode="analyst"] .page-heading-title::before {
-  content: "> ";
-  color: var(--job-ink);
-}
 .page-heading-title {
   font-size: var(--fs-xl);
 }
@@ -126,12 +58,6 @@ html[data-mode="analyst"] .page-heading-title::before {
   font-family: var(--mono);
   border-color: var(--line-strong);
   background: var(--surface);
-}
-@media (min-width: 480px) {
-  html[data-mode="analyst"] .search-btn .icon-btn-text::before {
-    content: "> ";
-    color: var(--job-ink);
-  }
 }
 .kbd {
   border: 1px solid var(--line-strong);
@@ -170,14 +96,6 @@ html[data-mode="analyst"] .page-heading-title::before {
   margin-right: 8px;
 }
 
-/* bars are square: a marker for the value, a band for a change, a line at the reference */
-.wp-bar,
-.wp-bar > i,
-.meter,
-.meter > span,
-svg rect {
-  border-radius: 0;
-}
 .side-link[aria-current="page"] {
   box-shadow: none;
   border-left: 3px solid var(--job-ink);
@@ -197,11 +115,11 @@ html[data-mode="analyst"] .panel {
   border-color: var(--line);
 }
 
-/* initials sit on a square without wrapping (the wide display face did not fit 28px) */
+/* initials sit in the avatar without wrapping */
 .avatar {
   font-family: var(--mono);
   font-weight: 600;
-  letter-spacing: -0.08em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
 }

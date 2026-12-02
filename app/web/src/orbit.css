@@ -1,0 +1,292 @@
+/* THE SOFT ORBIT LOOK (Devin, 2026-12-02: direction C of three; "super dynamic and flowing and visual, no more robotic fonts, make everything feel
+   like the future", then "way less words"). Loaded last, so every screen picks it up from here; the job colours (colour.css) are untouched.
+
+   Type: Outfit for headlines and numbers, Plus Jakarta Sans for every sentence. NO fixed-width face anywhere, in either look: numbers line up by
+   tabular numerals instead. Fonts are self-hosted (SIL OFL 1.1; licences beside the files in ./fonts), latin subset; no font service is
+   contacted.
+
+   Two looks on one set of components, chosen by html[data-mode]; switching shows the difference in one second:
+   SIMPLE  = the full soft orbit: rings, big rounded cards (22 to 30 px), gentle gradients, generous space, pills, a faint ring of glow on a
+             filled dot, labels in sentence case, springy motion.
+   ANALYST = the same type family, denser and flatter: small radii (4 to 10 px), no gradients and no glow, thin 1 px rules, tables and full
+             ladders kept, small uppercase labels, numbers first, quick motion. */
+
+@font-face {
+  font-family: "Outfit";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/outfit-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Outfit";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/outfit-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Outfit";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/outfit-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Outfit";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/outfit-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/plus-jakarta-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/plus-jakarta-sans-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/plus-jakarta-sans-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2");
+}
+
+/* ---- 1. tokens: type, shape, depth (both looks), then each look's own ---- */
+:root {
+  --font: "Plus Jakarta Sans", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: "Outfit", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* the old "mono" role (numbers, labels, chrome) is now the round display face with tabular numerals: no fixed-width face anywhere */
+  --mono: var(--display);
+  --track-title: -0.02em;
+  --track-head: -0.01em;
+  --track-kicker: 0;
+  --fs-xl: 1.2rem;
+  --fs-2xl: 1.6rem;
+  --fs-3xl: 1.9rem;
+  /* the ring and the pill */
+  --ring-w: 9;
+  --ring-track: color-mix(in srgb, var(--ink) 12%, transparent);
+  --orbit-card: linear-gradient(160deg, color-mix(in srgb, var(--surface-2) 92%, var(--job-ink) 8%), var(--surface) 72%);
+  --orbit-line: color-mix(in srgb, var(--line-strong) 70%, var(--job-ink) 30%);
+  --dot-glow: 0 0 0 3px color-mix(in srgb, var(--job-ink) 18%, transparent);
+}
+html[data-mode="simple"] {
+  --radius: 26px;
+  --radius-sm: 18px;
+  --radius-xs: 14px;
+  --radius-2xs: 10px;
+  --radius-lg: 28px;
+  --radius-xl: 30px;
+  --pill: 999px;
+  --elev-1: 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent) inset, 0 10px 30px -18px color-mix(in srgb, var(--job-ink) 45%, transparent);
+  --elev-2: 0 18px 50px -20px color-mix(in srgb, var(--job-ink) 40%, #000 60%);
+  --elev-3: 0 28px 80px -24px #000000aa;
+  --glow: 0 0 0 4px color-mix(in srgb, var(--job-ink) 22%, transparent);
+  --pad: 20px;
+  --row-gap: 18px;
+}
+html[data-mode="analyst"] {
+  --radius: 10px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
+  --radius-2xs: 4px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --pill: 6px;
+  --elev-1: none;
+  --elev-2: 0 8px 24px #00000040;
+  --elev-3: 0 12px 40px #00000055;
+  --glow: none;
+  --dot-glow: none;
+  --orbit-card: var(--surface);
+  --pad: 12px;
+  --row-gap: 10px;
+}
+
+/* ---- 2. type ---- */
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+h1,
+h2,
+h3,
+.big-num,
+.tile-v,
+.brand,
+.team,
+.leg-big,
+.page-heading-title {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: var(--track-head);
+}
+h1,
+.page-heading-title {
+  letter-spacing: var(--track-title);
+}
+.num,
+.tabular,
+.big-num,
+.tile-v,
+.leg-big,
+td,
+th {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+html[data-mode="simple"] body {
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+html[data-mode="analyst"] body {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+html[data-mode="simple"] h1,
+html[data-mode="simple"] .page-heading-title {
+  font-size: var(--fs-3xl);
+  line-height: 1.12;
+}
+html[data-mode="analyst"] h1,
+html[data-mode="analyst"] .page-heading-title {
+  font-size: var(--fs-xl);
+}
+/* labels: sentence case and calm in Simple; small uppercase labels are Analyst's (denser, numbers first) */
+html[data-mode="simple"] :is(.kicker, .eyebrow, .label, .tag, .badge, .pop-k, .pop-title, .pc-label, .side-label, .search-group, .door-name, .door-group-label, .home-door-name, .home-legend-title, .job-title, .game-state, .wp-lab, .early-tag, .alt-tag, .state-word, .prop-q dt, .market-flag, .mk-period-title, th, .leg-table thead th, .swipe-card .stat, .chip.kind) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+html[data-mode="analyst"] :is(.kicker, .eyebrow, .label, th, .pop-k) {
+  letter-spacing: 0.05em;
+}
+.pc-now .pop-btn-chance,
+.pop-btn-chance {
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+/* ---- 3. surfaces: big soft cards in Simple, flat ruled panels in Analyst ---- */
+html[data-mode="simple"] :is(.panel, .game, .cgame, .worth-item, .tile, .home-door, .door, .pc-prop, .leg-head, .xp-lab, .run, .runslip, .scoreboard, .state, .disc-feature) {
+  background: var(--orbit-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--elev-1);
+}
+html[data-mode="analyst"] :is(.panel, .game, .cgame, .worth-item, .tile, .home-door, .door, .pc-prop, .leg-head, .xp-lab, .run, .runslip, .scoreboard, .state, .disc-feature) {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+html[data-mode="analyst"] :is(.topbar, .nav-bottom, .sidebar, .modal, .popover) {
+  backdrop-filter: none;
+}
+html[data-mode="analyst"] *,
+html[data-mode="analyst"] *::before,
+html[data-mode="analyst"] *::after {
+  text-shadow: none !important;
+}
+
+/* ---- 4. pills: every chip, tab, segment and button is a pill in Simple; a small rounded rectangle in Analyst ---- */
+:is(.btn, .seg, .seg-btn, .tab, .chip, .chip-link, .pop-chip, .cb-linechip, .leg-side, .leg-tab, .job-tab, .icon-btn, .search-btn, .tag, .badge, .cal-tag, .early-tag, .market-flag, .kbd) {
+  border-radius: var(--pill);
+}
+html[data-mode="simple"] :is(.btn.primary, .seg-btn[aria-pressed="true"], .tab[aria-current="true"], .jobtabs .jt[aria-current="page"], .chip-link:hover, .chip-link:focus-visible) {
+  box-shadow: var(--glow);
+}
+html[data-mode="simple"] :is(.btn, .seg-btn) {
+  padding-inline: 18px;
+}
+.market-flag {
+  border: 1px solid var(--line-strong);
+  padding: 3px 10px;
+}
+
+/* ---- 5. pictures: round dots with a faint ring of glow when filled (Simple); bars are rounded tracks ---- */
+.dotplot .dot.on {
+  filter: none;
+}
+html[data-mode="simple"] .dotplot .dot.on {
+  stroke: color-mix(in srgb, var(--job-ink) 30%, transparent);
+  stroke-width: 6;
+  paint-order: stroke;
+}
+html[data-mode="simple"] :is(.wp-bar, .wp-bar > i, .meter, .meter > span, .probbar, .mb-track, .mb-fill) {
+  border-radius: var(--pill);
+}
+html[data-mode="analyst"] :is(.wp-bar, .wp-bar > i, .meter, .meter > span, .probbar, .mb-track, .mb-fill) {
+  border-radius: 2px;
+}
+
+/* ---- 6. the ring (Ring.tsx): the chance as an arc; Simple only shows it beside the headline chance ---- */
+.ring {
+  flex: none;
+  display: block;
+}
+.ring-bg {
+  fill: none;
+  stroke: var(--ring-track);
+  stroke-width: var(--ring-w);
+}
+.ring-fg {
+  fill: none;
+  stroke: var(--job-ink);
+  stroke-width: var(--ring-w);
+  stroke-linecap: round;
+}
+.ring-ink .ring-fg {
+  stroke: var(--ink);
+}
+.ring-tx {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 24px;
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+html[data-mode="simple"] .ring {
+  filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--job-ink) 28%, transparent));
+}
+.orbit-gauge {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.orbit-gauge > div {
+  min-width: 0;
+}
+.orbit-freq {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  margin: 0;
+}
+html[data-mode="analyst"] .orbit-gauge .ring {
+  display: none;
+}
+html[data-mode="analyst"] .orbit-freq {
+  font-size: var(--fs-lg);
+}

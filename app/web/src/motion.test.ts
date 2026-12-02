@@ -87,9 +87,9 @@ describe("motion.css", () => {
     expect(m).toContain(`--m-stagger: ${STAGGER_MS.toString()}ms`);
     expect(m).toContain(`min(var(--i, 0), ${STAGGER_CAP.toString()})`);
   });
-  it("Simple is springy with a glow; Analyst is linear with none", () => {
+  it("Simple is springy with a glow; Analyst is quick, settles without a bounce, and has none", () => {
     expect(m).toMatch(/--m-ease: var\(--m-spring\)/);
-    expect(m).toMatch(/:root\[data-mode="analyst"\]\s*\{[^}]*--m-ease: linear[^}]*--m-glow: none/);
+    expect(m).toMatch(/:root\[data-mode="analyst"\]\s*\{[^}]*--m-ease: var\(--m-settle\)[^}]*--m-glow: none/);
   });
   it("one rule turns every animation and transition off when the root says off", () => {
     expect(m).toMatch(/:root\[data-motion="off"\] \*,[\s\S]*?animation: none !important;[\s\S]*?transition: none !important/);
@@ -123,7 +123,9 @@ describe("motion.css", () => {
       for (const d of decls) {
         const p = d.split(":")[0]?.trim() ?? "";
         if (p === "") continue;
-        expect(["transform", "opacity", "clip-path", "visibility", "background"], `${f.name}: ${p}`).toContain(p);
+        // the ring's draw-in is the one named exception: it moves a stroke offset, never layout (soft orbit, 2026-12-02)
+        if (f.name === "m-ring") expect(p, `${f.name}: ${p}`).toBe("stroke-dashoffset");
+        else expect(["transform", "opacity", "clip-path", "visibility", "background"], `${f.name}: ${p}`).toContain(p);
       }
     }
   });

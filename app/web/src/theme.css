@@ -1,53 +1,4 @@
-/* Fonts are self-hosted (SIL OFL 1.1; licences beside the files in ./fonts). No font service is contacted. */
-@font-face {
-  font-family: "Manrope";
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/manrope-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Manrope";
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/manrope-latin-500-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Manrope";
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/manrope-latin-700-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Manrope";
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/manrope-latin-800-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "DM Sans";
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/dm-sans-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "DM Sans";
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/dm-sans-latin-500-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "DM Sans";
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-  src: url("./fonts/dm-sans-latin-700-normal.woff2") format("woff2");
-}
+/* Fonts are self-hosted (SIL OFL 1.1; licences beside the files in ./fonts); their @font-face rules live in orbit.css. No font service is contacted. */
 
 /* Design tokens. Dark first; the full light theme follows the system unless the page sets data-theme.
    Purple is the one accent. Orange appears only as the "tonight" highlight. Green and red always travel with a
@@ -68,9 +19,9 @@
   --edge-strong-soft: #173a2d;
   --edge-none: var(--muted);
   --edge-none-soft: var(--surface-2);
-  --font: "DM Sans", "Helvetica Neue", Arial, sans-serif;
-  --display: "Manrope", "DM Sans", "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font: "Plus Jakarta Sans", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: "Outfit", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: var(--display);
   --radius: 14px;
   --radius-sm: 9px;
   --radius-xs: 6px;
@@ -112,7 +63,7 @@
   --elev-2: 0 12px 40px #00000059;
   --elev-3: 0 20px 70px #00000066;
   /* Gradients: the hero ("feature") card, the quieter header card, the active nav row, the brand tile, the page glow. */
-  /* Type: weights bundled are 400/500/700 (DM Sans) and 700/800 (Manrope). Page titles 28 px, section titles 17 px. */
+  /* Type: weights bundled are 400/500/600/700 of Plus Jakarta Sans (sentences) and Outfit (headlines, numbers); see orbit.css. */
   --fs-3xl: 1.75rem;
   --fw-regular: 400;
   --fw-medium: 500;

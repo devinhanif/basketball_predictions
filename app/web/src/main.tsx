@@ -28,6 +28,7 @@ import "./shapes.css";
 import "./questions.css";
 import "./motion.css";
 import "./run.css";
+import "./orbit.css";
 
 applyTheme(getPrefs().theme);
 applyDensity(getPrefs().density);
