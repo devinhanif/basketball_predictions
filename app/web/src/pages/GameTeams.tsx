@@ -1,4 +1,4 @@
-// "How these teams play" on the game page, in both lenses and both looks: the four factors and pace as paired bars, the league's value
+// "How these teams play" on the game page, in both lenses and both looks: the four factors and pace as dots on one scale (position, not bar length), the league's value
 // marked, the games each number rests on beside it. Facts about games already played, never a forecast.
 import { InfoGlyph, Pop } from "../ui/Pop";
 import { api } from "../api";
@@ -46,7 +46,7 @@ function FactorRow(props: { def: FactorDef; teams: readonly FactorTeam[]; league
                 role="img"
                 aria-label={`${t.team.abbr} ${factorText(v, def.unit)}${lg === null ? "" : `, league ${factorText(lg, def.unit)}`}`}
               >
-                <span class="hf-fill" style={{ width: `${w.toFixed(1)}%` }} />
+                <span class="hf-dot" style={{ left: `${w.toFixed(1)}%` }} />
                 {lg === null ? null : <span class="hf-lg" style={{ left: `${placeOn(axis, lg).toFixed(1)}%` }} />}
               </span>
               <span class="hf-val num">{factorText(v, def.unit)}</span>
@@ -59,7 +59,7 @@ function FactorRow(props: { def: FactorDef; teams: readonly FactorTeam[]; league
         })}
       </div>
       <p class="hf-scale small muted num">
-        bars run from {factorText(axis.lo, def.unit)} to {factorText(axis.hi, def.unit)}
+        scale runs from {factorText(axis.lo, def.unit)} to {factorText(axis.hi, def.unit)}; a dot's place on it is the value, so only the position is read
         {lg === null ? "" : ` · tick: league ${factorText(lg, def.unit)}`}
       </p>
     </li>
@@ -98,7 +98,7 @@ export function FactorsBody(props: { f: FactorsView; showPlayed: boolean }) {
         <p class="small muted">The game's own numbers are not in this copy of the data yet.</p>
       ) : null}
       <p class="small muted">
-        Facts about games already played. They describe how each team has played; they do not say who will win tonight.
+        Facts about games already played. They describe how each team has played; they do not say who wins a game.
       </p>
       <details class="explain">
         <summary>How these are worked out</summary>

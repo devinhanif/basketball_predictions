@@ -16,6 +16,7 @@ for (const t of [{ w: 375, lens: "base", theme: "light", mode: "simple" }, { w: 
   const tag = `${t.w}-${t.lens}-${t.mode}-${t.theme}`;
   await b.open(base, "#/slip", { width: t.w, lens: t.lens, theme: t.theme, mode: t.mode });
   await b.waitFor(`[...document.querySelectorAll('[role=tab]')].some(x=>/Finder/.test(x.textContent))`, 90000);
+  await sleep(3000); // the real export is slow to mount: a tap before the tabs are live is lost
   await b.ev(`[...document.querySelectorAll('[role=tab]')].find(x=>/Finder/.test(x.textContent))?.click(); 0`);
   must(await b.waitFor(`document.querySelector('.cb-finder')`, 15000), `${tag}: the finder opens`);
   await b.waitFor(`document.querySelector('.cb-finder .cb-chips .cb-linechip')`, 20000);

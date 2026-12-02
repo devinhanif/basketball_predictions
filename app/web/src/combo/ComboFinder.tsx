@@ -40,6 +40,12 @@ export function BeliefChips(props: { ctx: Ctx; wins: readonly TeamWinLeg[]; game
   );
 }
 
+/** "then 61% if you are right" beside a leg, only when the belief moves that leg by at least MOVES_BELIEF (half a point); a smaller lift prints nothing. */
+export function IfRight(props: { pIfRight: number | null; lift: number; text: (x: number) => string }) {
+  if (props.pIfRight === null || !(Math.abs(props.lift) >= MOVES_BELIEF)) return null;
+  return <span class="num muted"> then {props.text(props.pIfRight)} if you are right</span>;
+}
+
 export function FinderTab(props: { ctx: Ctx }) {
   const { ctx } = props;
   const analyst = useMode() === "analyst";
@@ -231,9 +237,7 @@ export function FinderTab(props: { ctx: Ctx }) {
                       {legText(l.leg, nameOf(l.leg.player_id))}{" "}
                       <span class="muted">({matchup(ctx, gamesById[l.leg.game_id] as ComboGame)}{l.kind === "alt" ? ", alt line" : ""})</span>{" "}
                       <span class="num">{pp(l.p)}</span>
-                      {pz.p_if_right !== null && Math.abs(l.lift) >= MOVES_BELIEF ? (
-                        <span class="num muted"> then {pp(l.p_if_right)} if you are right</span>
-                      ) : null}
+                      <IfRight pIfRight={pz.p_if_right === null ? null : l.p_if_right} lift={l.lift} text={pp} />
                     </li>
                   ))}
                 </ul>

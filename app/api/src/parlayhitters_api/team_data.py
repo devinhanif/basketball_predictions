@@ -3,9 +3,10 @@
 
 Both tables are optional: an export built before they existed has neither, and then this module answers "not
 available" and the screens leave the section out. Nothing here is a model number. The market chance is the
-market's own (``p_devig``, the bookmaker margin removed); the only checked model chance is the game winner's
-(``win_probs``), which is served elsewhere. Spreads, totals and the half-game markets carry no model chance at
-all, and this module has no way to add one. Contracts: docs/contracts/game_lines_export_v1.md and
+market's own (``p_devig``, the bookmaker margin removed). No game-level chance of ours is checked: the winner
+number the page shows beside the market's is the game model's (``win_probs``, served elsewhere) and is not checked
+against results. Spreads, totals and the half-game markets carry no number of ours at all, and this module has no
+way to add one. Contracts: docs/contracts/game_lines_export_v1.md and
 docs/contracts/team_game_factors_export_v1.md.
 """
 
@@ -19,10 +20,15 @@ from .export_verify import HOLDOUT_SEASON
 Json = dict[str, Any]
 
 PLAIN_MARKET_NOTE = (
-    "These are the market's numbers, not ours. We have a checked chance for the game winner only: "
-    "for the spread, the total and the halves we have none, so none is shown."
+    "These are the market's prices and what they imply, not ours. Beside the winner we show our game model's number, "
+    "which is not checked against results; for the spread, the total and the halves we have no number of ours."
 )
-SECOND_HALF_NOTE = "pre-game price, 2 books"
+
+
+def second_half_note(n_books: int) -> str:
+    """The real count for this market, never a fixed one: how many books posted it before tip."""
+    return f"pre-game price; {n_books} {'book posts' if n_books == 1 else 'books post'} this market"
+
 
 #: (market key, period, kind, title). Order is the order on the page.
 MARKETS: tuple[tuple[str, str, str, str], ...] = (
@@ -141,7 +147,7 @@ class TeamData:
                 {
                     "market": key, "period": period, "kind": kind, "title": title,
                     "few_books": any(bool(r.get("few_books_pregame")) for r in mrows),
-                    "few_books_note": SECOND_HALF_NOTE if period == "h2" else None,
+                    "few_books_note": second_half_note(len(books)) if period == "h2" else None,
                     "consensus": cons, "books": books,
                 }
             )  # fmt: skip

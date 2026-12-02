@@ -1,11 +1,11 @@
 // "What the sportsbooks say" on the game page, Market lens only: the books' consensus and each book's price for the winner, the spread, the
-// total and each half, every chance named as the market's. Our own number sits beside the winner only (the page's win_probability); the
-// spread, the total and the halves have no checked chance of ours, and the section says so once. Exchanges and prediction markets are not here.
+// total and each half, every chance named as the market's. Our own number sits beside the winner only (the page's win_probability, the game model's: not checked against
+// results); the spread, the total and the halves have no number of ours, and the section says so once. Exchanges and prediction markets are not here.
 import { api } from "../api";
 import { Explain } from "../components";
 import { MISSING, percent, priceText } from "../format";
 import { stampShort } from "../time";
-import { booksText, consensusSentence, ofPeriod, PERIODS, sideWithPoint, type Names } from "../teamMarkets";
+import { consensusLead, MARKET_BETTER_SENTENCE, consensusSentence, ofPeriod, PERIODS, sideWithPoint, type Names } from "../teamMarkets";
 import type { MarketBook, MarketSection, MarketsView, Team, WinProbability } from "../types";
 import { useLoad } from "../useLoad";
 
@@ -38,13 +38,13 @@ function MarketBlock(props: { s: MarketSection; names: Names; wp: WinProbability
         <p class="small muted">No consensus for this market: the books do not quote one line together.</p>
       ) : (
         <p class="mk-cons">
-          Sportsbook consensus of {booksText(c.n_books)}
+          {consensusLead(c.n_books, s.books.length)}
           {c.snapshot_utc === null ? "" : `, as of ${stampShort(c.snapshot_utc)}`}: <b class="num">{consensusSentence(s, c, names)}</b>.
         </p>
       )}
       {ours === null ? null : (
         <p class="mk-ours small">
-          Our model, from the bar above: <b class="num">{names.home} {percent(ours)}</b>, <b class="num">{names.away} {percent(1 - ours)}</b>. We do not claim either number beats the other.
+          Our game model, from the bar above (not checked against results): <b class="num">{names.home} {percent(ours)}</b>, <b class="num">{names.away} {percent(1 - ours)}</b>. {MARKET_BETTER_SENTENCE}
         </p>
       )}
       {s.few_books_note === null ? null : (

@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-const dist = new URL("../dist", import.meta.url).pathname;
+// An optional first argument names another build directory (app/scripts/stage_link.sh builds into a temp directory of its own).
+const dist = process.argv[2] ?? new URL("../dist", import.meta.url).pathname;
 const skip = new Set(["sw.js", "precache.json"]);
 
 function walk(dir) {

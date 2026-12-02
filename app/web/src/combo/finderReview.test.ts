@@ -13,6 +13,8 @@ import { COMBINE_FAILED_SENTENCE, BuildTab, noCheckedLine } from "./ComboBuild";
 import { searchRank } from "./buildSearch";
 import { MOVES_BELIEF, slipIsParlay } from "./finder";
 import { addLeg, clearSlip } from "./slipStore";
+import { IfRight } from "./ComboFinder";
+import { isOnSlip } from "./PlusSlip";
 import type { ComboPayload, PlayerLeg } from "./types";
 
 const P = night as unknown as ComboPayload;
@@ -82,6 +84,14 @@ describe("m-D, m-F, m-G", () => {
     expect(Math.abs(0.004) >= MOVES_BELIEF).toBe(false);
     expect(Math.abs(-0.006) >= MOVES_BELIEF).toBe(true);
   });
+  it("m-6 (render): a 0.2-point lift prints no 'if you are right'; a 0.6-point lift, up or down, prints it", () => {
+    const text = (x: number): string => `${Math.round(x * 100).toString()}%`;
+    expect(render(h(IfRight, { pIfRight: 0.502, lift: 0.002, text }))).toBe("");
+    expect(render(h(IfRight, { pIfRight: 0.498, lift: -0.002, text }))).toBe("");
+    expect(render(h(IfRight, { pIfRight: 0.506, lift: 0.006, text }))).toContain("then 51% if you are right");
+    expect(render(h(IfRight, { pIfRight: 0.494, lift: -0.006, text }))).toContain("if you are right");
+    expect(render(h(IfRight, { pIfRight: null, lift: 0.5, text }))).toBe("");
+  });
   it("m-G: the alt-line description does not say 'below the book's line'", async () => {
     const { FinderTab } = await import("./ComboFinder");
     const out = render(h(FinderTab, { ctx }));
@@ -103,5 +113,18 @@ describe("m-H: m5 and m8", () => {
     const said = noCheckedLine(real.split(" ")[0] ?? real, ctx);
     expect(said).toMatch(/^No checked line for .+ tonight, so there is nothing to add\.$/);
     expect(noCheckedLine("zzzzqq", ctx)).toContain('Nobody with a checked line matches "zzzzqq"');
+  });
+});
+
+describe("m-7: '+ slip' knows the side", () => {
+  const leg = (side: "over" | "under"): PlayerLeg => ({ kind: "player", game_id: "g", player_id: 1, stat: "pts", line: 22.5, side });
+  it("an over on the slip is not 'on the slip' when the card offers the under, and the same side is", () => {
+    expect(isOnSlip([leg("over")], leg("under"))).toBe(false);
+    expect(isOnSlip([leg("over")], leg("over"))).toBe(true);
+    expect(isOnSlip([leg("under")], leg("under"))).toBe(true);
+    expect(isOnSlip([], leg("over"))).toBe(false);
+  });
+  it("a different line of the same player-stat is not on the slip either", () => {
+    expect(isOnSlip([{ ...leg("over"), line: 20.5 }], leg("over"))).toBe(false);
   });
 });

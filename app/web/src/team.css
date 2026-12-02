@@ -47,15 +47,29 @@
   border: 1px solid var(--line-strong);
   min-width: 0;
 }
-.hf-fill {
+.hf-track::before {
+  content: "";
   position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--muted);
-  opacity: 0.75;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--line-strong);
 }
-.hf-bar[data-side="home"] .hf-fill {
+.hf-dot {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--muted);
+  border: 2px solid var(--ink);
+  box-sizing: border-box;
+}
+.hf-bar[data-side="home"] .hf-dot {
   background: var(--job-fill);
-  opacity: 1;
 }
 .hf-lg {
   position: absolute;

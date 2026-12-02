@@ -1176,6 +1176,6 @@
   padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--line);
 }
-.ra-row > :nth-child(3) {
+.ra-row > :nth-child(n + 3) {
   grid-column: 1 / -1;
 }

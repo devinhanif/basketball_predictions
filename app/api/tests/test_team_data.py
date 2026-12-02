@@ -7,6 +7,7 @@ exchange, unknown, placeholder and after-tip rows are never a price; the season-
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,12 @@ from conftest import EXPORT_DAY, edit_db
 from fastapi.testclient import TestClient
 
 from parlayhitters_api.main import create_app, reset_store
-from parlayhitters_api.team_data import PLAIN_MARKET_NOTE, TeamData, read_team_tables
+from parlayhitters_api.team_data import (
+    PLAIN_MARKET_NOTE,
+    TeamData,
+    read_team_tables,
+    second_half_note,
+)
 
 T = datetime(2026, 12, 1, 20, 0, 0)
 TIP = datetime(2026, 12, 1, 23, 0, 0)
@@ -89,7 +95,9 @@ def test_consensus_fill_and_no_model_chance_on_spread_or_total() -> None:
     )
     assert "model" not in repr(m).lower().replace(PLAIN_MARKET_NOTE.lower(), "")
     h2 = next(s for s in m["sections"] if s["market"] == "spreads_h2")
-    assert h2["few_books_note"] == "pre-game price, 2 books"
+    assert (
+        h2["few_books_note"] == "pre-game price; 1 book posts this market"
+    )  # the real count (m-1), not a fixed 2
     assert next(s for s in m["sections"] if s["market"] == "h2h")["few_books_note"] is None
 
 
@@ -199,7 +207,9 @@ def test_routes_on_both_stores(which: str, request: pytest.FixtureRequest) -> No
     assert {"h2h", "spreads", "totals", "h2h_h1", "h2h_h2"} <= titles
     h2 = [s for s in m["sections"] if s["period"] == "h2"]
     assert h2 and all(
-        s["few_books_note"] == "pre-game price, 2 books" and len(s["books"]) == 2 for s in h2
+        s["few_books_note"] == f"pre-game price; {len(s['books'])} books post this market"
+        and len(s["books"]) == 2
+        for s in h2
     )
     for s in m["sections"]:
         assert (
@@ -290,3 +300,137 @@ def test_the_winner_section_and_the_bar_say_the_same_market_number_on_the_export
     )
     home = next(x for x in h2h["consensus"]["sides"] if x["side"] == "home")["p"]
     assert abs(home - wp["market_home"]) < (1e-9 if which == "export_client" else 1e-3)
+
+
+# ------------------------------------------------------------------ B-1: no API string says a game-level chance is checked
+
+
+def _strings(x: Any) -> list[str]:
+    if isinstance(x, str):
+        return [x]
+    if isinstance(x, dict):
+        return [t for v in x.values() for t in _strings(v)]
+    if isinstance(x, list):
+        return [t for v in x for t in _strings(v)]
+    return []
+
+
+#: the review's pattern and its near neighbours
+CHECKED_WINNER = re.compile(
+    r"checked (win|game)\b|checked (chance|probability|number) (for|of|that|on) (the )?(game|team|winner|win)"
+    r"|(game )?winner'?s? (chance |number |probability )?(is|are) checked|we have a checked chance",
+    re.I,
+)
+#: the one negation allowed to carry the word, pinned exactly
+THE_NEGATION = "which is not checked against results"
+
+
+@pytest.mark.parametrize("which", ["client", "export_client"])
+def test_no_string_about_a_game_market_says_a_chance_is_checked(
+    which: str, request: pytest.FixtureRequest
+) -> None:
+    c: TestClient = request.getfixturevalue(which)
+    gid = "0022400001" if which == "client" else "0022400023"
+    n = 0
+    for path in (f"/api/games/{gid}/markets", f"/api/games/{gid}", f"/api/games/{gid}/factors"):
+        for text in _strings(c.get(path).json()):
+            n += 1
+            assert not CHECKED_WINNER.search(text), (path, text)
+            if "checked" in text.lower():
+                assert (
+                    text.count(THE_NEGATION) == 1
+                    and "checked" not in text.replace(THE_NEGATION, "").lower()
+                ), (path, text)
+    assert n > 30
+    note = c.get(f"/api/games/{gid}/markets").json()["note"]
+    assert THE_NEGATION in note and note == PLAIN_MARKET_NOTE
+
+
+def test_the_pattern_bites_on_the_first_draft() -> None:
+    assert CHECKED_WINNER.search(
+        "We have a checked chance for the game winner only: for the spread"
+    )
+    assert CHECKED_WINNER.search("the winner's chance is checked")
+    assert not CHECKED_WINNER.search(PLAIN_MARKET_NOTE)
+
+
+# ------------------------------------------------------------------ m-11: the two data filters, each with a plant that only it removes
+
+
+def _served(export_dir: Path, monkeypatch: pytest.MonkeyPatch, *statements: str) -> dict[str, Any]:
+    edit_db(export_dir, *statements)
+    monkeypatch.setenv("APP_EXPORT_DIR", str(export_dir))
+    reset_store()
+    try:
+        with TestClient(create_app()) as c:
+            r = c.get("/api/games/0022400023/markets")
+            assert r.status_code == 200
+            out: dict[str, Any] = r.json()
+            return out
+    finally:
+        reset_store()
+
+
+def _book(m: dict[str, Any], market: str, book: str) -> dict[str, Any] | None:
+    sec = next(s for s in m["sections"] if s["market"] == market)
+    return next((b for b in sec["books"] if b["book"] == book), None)
+
+
+def test_only_the_latest_snapshot_of_a_book_is_its_price(
+    export_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fixture holds an older (21:00, not latest) DraftKings winner price of +131/-166 beside the latest +141/-156. Reading every snapshot
+    (no ``WHERE is_latest``) would list four sides for the book; reading the older one would show 131."""
+    m = _served(export_dir, monkeypatch)
+    dk = _book(m, "h2h", "draftkings")
+    assert dk is not None
+    assert [(x["side"], x["price_american"]) for x in dk["sides"]] == [
+        ("home", 141),
+        ("away", -156),
+    ]
+    h2h = next(s for s in m["sections"] if s["market"] == "h2h")
+    prices = {x["price_american"] for b in h2h["books"] for x in b["sides"]}
+    assert 131 not in prices and -166 not in prices
+    assert dk["snapshot_utc"] == "2024-11-12T23:00:00Z"
+
+
+def test_the_loader_query_itself_leaves_out_a_snapshot_that_is_not_latest() -> None:
+    con = duckdb.connect(":memory:")
+    con.execute(
+        "CREATE TABLE game_lines (game_id VARCHAR, price_american INTEGER, is_latest BOOLEAN)"
+    )
+    con.execute("INSERT INTO game_lines VALUES ('g1', -150, true), ('g1', -999, false)")
+    lines, _ = read_team_tables(con, {"game_lines"})
+    assert [r["price_american"] for r in lines] == [-150]
+
+
+def test_a_flagged_sportsbook_row_is_never_a_price_and_a_flagged_consensus_is_none(
+    export_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two plants, each removed only by the ``_usable`` filter: a sportsbook row flagged unusable (with a reason, and with a reason alone) and a
+    flagged consensus. The ``book_type`` filter does not touch them (they are sportsbooks)."""
+    before = _served(export_dir, monkeypatch)
+    assert (
+        _book(before, "spreads", "fanduel") is not None
+        and _book(before, "totals", "betmgm") is not None
+    )
+    assert (
+        next(s for s in before["sections"] if s["market"] == "spreads_h1")["consensus"] is not None
+    )
+    m = _served(
+        export_dir,
+        monkeypatch,
+        "UPDATE game_lines SET unusable = true, unusable_reason = 'planted_flag' WHERE game_id = '0022400023' AND market = 'spreads' AND book = 'fanduel'",
+        "UPDATE game_lines SET unusable_reason = 'planted_reason_only' WHERE game_id = '0022400023' AND market = 'totals' AND book = 'betmgm'",
+        "UPDATE game_lines SET unusable = true, unusable_reason = 'planted_flag' WHERE game_id = '0022400023' AND market = 'spreads_h1' AND book = 'consensus'",
+    )
+    assert _book(m, "spreads", "fanduel") is None
+    assert _book(m, "totals", "betmgm") is None
+    assert _book(m, "spreads", "draftkings") is not None  # the others stay
+    assert next(s for s in m["sections"] if s["market"] == "spreads_h1")["consensus"] is None
+    assert "planted" not in json.dumps(m)
+
+
+def test_second_half_note_counts_books_and_is_singular_for_one() -> None:
+    assert second_half_note(1) == "pre-game price; 1 book posts this market"
+    assert second_half_note(2) == "pre-game price; 2 books post this market"

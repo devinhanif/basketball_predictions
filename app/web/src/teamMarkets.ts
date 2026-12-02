@@ -1,6 +1,6 @@
 // The sportsbooks' prices on the game page: words and arithmetic for the market's own numbers. Pure; no UI.
-// Every chance here is the MARKET's (the books' price with their margin taken out). There is no model chance for any market but the winner,
-// and the winner's own number is the existing win_probability, shown by the page beside this, never computed here.
+// Every chance here is the MARKET's (the books' price with their margin taken out). We have no number for any market but the winner, and
+// the winner's own number is the game model's win_probability (not checked against results), shown by the page beside this, never computed here.
 import { MINUS } from "./format";
 import type { MarketConsensus, MarketSection, MarketSide } from "./types";
 
@@ -54,3 +54,14 @@ export function booksText(nb: number | null): string {
 export function ofPeriod(sections: readonly MarketSection[], p: MarketSection["period"]): MarketSection[] {
   return sections.filter((s) => s.period === p);
 }
+
+/** The market's own line: "Sportsbook consensus of 12 books (12 of the 25 books quote this exact line)", or, for one book, no consensus at all. */
+export function consensusLead(nb: number | null, listed: number): string {
+  if (nb === 1) return "One book's price, not a consensus";
+  const base = `Sportsbook consensus of ${booksText(nb)}`;
+  return nb !== null && listed > nb ? `${base} (${nb.toString()} of the ${listed.toString()} books quote this exact line)` : base;
+}
+
+/** Said under our game model's number, beside the market's (T235 and T236: the market's price was the better forecast of who wins in both seasons). */
+export const MARKET_BETTER_SENTENCE =
+  "In our tests on past games the market's price was the better forecast of who wins. Our model's number is here for comparison, not as a tip.";

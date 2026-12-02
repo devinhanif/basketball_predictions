@@ -7,6 +7,7 @@ import { MIN_LEGS } from "./stats";
 import { colorsClash, teamColor } from "./teams";
 import type { PSource, PropView, Team, WinProbability } from "./types";
 import { STAT_LABEL } from "./types";
+import { stampShort } from "./time";
 import { failureFromMessage, reasonOf, technicalOf, type ApiFailure } from "./errors";
 import { ProblemPanel } from "./Problem";
 import { Skeleton } from "./ui/Skeleton";
@@ -287,7 +288,13 @@ export function WinBars(props: { wp: WinProbability; home: Team; away: Team; sho
     <div class="wp">
       <WpRow kind="model" label="Our model" homeP={wp.model_home} home={home} away={away} />
       {wp.market_home !== null && props.showBook !== false ? (
-        <WpRow kind="book" label="Sportsbook odds" homeP={wp.market_home} home={home} away={away} />
+        <>
+          <WpRow kind="book" label="Sportsbook odds" homeP={wp.market_home} home={home} away={away} />
+          <p class="wp-src small muted num">
+            {wp.market_name}
+            {wp.market_snapshot_utc === null ? "" : `, as of ${stampShort(wp.market_snapshot_utc)}`}
+          </p>
+        </>
       ) : null}
     </div>
   );

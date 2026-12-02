@@ -3,26 +3,42 @@
 import { useEffect, useState } from "preact/hooks";
 import { getJson } from "../api";
 import { centsText } from "../format";
+import { useLens } from "../prefs";
 import { parseInstant } from "../time";
 import type { PlayerLeg } from "../combo/types";
 import { centsFromAmerican, type ApiBoard } from "./snapshots";
 
 export const FINDER_PRICE_NOTE = "Estimate: priced leg by leg, before Kalshi's fees; a real parlay price will differ.";
 
-/** The Kalshi ask for one leg (0 to 1) from a stored board: the newest usable quote at exactly this line and side; null when there is none. Pure. */
-export function kalshiAsk(board: Pick<ApiBoard, "lines">, line: number, side: "over" | "under"): number | null {
-  let best: { t: number; c: number } | null = null;
+/** One stored Kalshi ask: the price (0 to 1) and when it was quoted (`utc` and `ms` are null when the stored time is unreadable). */
+export interface KalshiQuote {
+  ask: number;
+  utc: string | null;
+  ms: number | null;
+}
+
+/**
+ * The newest usable Kalshi quote at exactly this line and side, with its time; null when there is none. A quote whose time cannot be read is
+ * kept (so it can be shown as "time not stored") unless `timed` is set, and ranks behind any quote with a readable time. Pure.
+ */
+export function kalshiQuote(board: Pick<ApiBoard, "lines">, line: number, side: "over" | "under", timed = false): KalshiQuote | null {
+  let best: KalshiQuote | null = null;
   for (const l of board.lines) {
     if (l.line !== line) continue;
     for (const q of l.quotes) {
       if (q.provider !== "kalshi" || q.side !== side || !q.usable || q.price_american === null) continue;
       const c = centsFromAmerican(q);
-      const t = parseInstant(q.snapshot_utc)?.getTime();
-      if (c === null || t === undefined) continue;
-      if (best === null || t > best.t) best = { t, c };
+      const ms = parseInstant(q.snapshot_utc)?.getTime() ?? null;
+      if (c === null || (timed && ms === null)) continue;
+      if (best === null || (ms !== null && (best.ms === null || ms > best.ms))) best = { ask: c / 100, utc: ms === null ? null : q.snapshot_utc, ms };
     }
   }
-  return best === null ? null : best.c / 100;
+  return best;
+}
+
+/** The Kalshi ask for one leg (0 to 1) from a stored board: the newest usable quote at exactly this line and side; null when there is none. Pure. */
+export function kalshiAsk(board: Pick<ApiBoard, "lines">, line: number, side: "over" | "under"): number | null {
+  return kalshiQuote(board, line, side, true)?.ask ?? null;
 }
 
 /** The odds a combined price pays: at 25 cents per $1 of payout you win 75 for every 25 staked, 3 to 1. */
@@ -37,6 +53,7 @@ export function combinedAsk(asks: readonly (number | null)[]): number | null {
 }
 
 export function FinderPrices(props: { legs: readonly PlayerLeg[] }) {
+  const lens = useLens();
   const [asks, setAsks] = useState<(number | null)[] | "loading" | "none">("loading");
   const key = props.legs.map((l) => `${l.game_id}|${l.player_id.toString()}|${l.stat}|${l.line.toString()}|${l.side}`).join(";");
   useEffect(() => {
@@ -56,6 +73,7 @@ export function FinderPrices(props: { legs: readonly PlayerLeg[] }) {
       live = false;
     };
   }, [key]);
+  if (lens !== "market") return null; // the same rule as AddToSlip: with the Market side hidden, no venue price is drawn
   if (asks === "loading") return <p class="small muted" role="status">Looking up Kalshi asks...</p>;
   if (asks === "none") return null;
   const all = combinedAsk(asks);

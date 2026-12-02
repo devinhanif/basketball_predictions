@@ -39,21 +39,61 @@ def _no_pairing(body: Any, where: str) -> None:
         assert not (PCT.search(s) and COUNT.search(s)), (where, s)
 
 
+@pytest.fixture
+def disagreeing(client: TestClient) -> Iterator[tuple[str, int]]:
+    """m-10 (adversary 2026-12-01): plant, in the store the walk crawls, a points prop whose checked (line_cal) chance is 25+ points
+    away from its last-10 rate: the shape the old heads-up wrote "N of his last M, but our model gives X%" for. Without this the walk
+    had no prop that could trip the old function and passed with it restored."""
+    prop = next(p for p in get_store().games[GAME]["players"] if p["player_id"] == PLAYER)["props"][
+        "pts"
+    ]
+    saved = copy.deepcopy(prop["line_cal"])
+    prop["line_cal"] = {**saved, "p_over_raw": 0.25, "p_over_cal": 0.25}
+    try:
+        yield GAME, PLAYER
+    finally:
+        prop["line_cal"] = saved
+
+
+def _walk(c: TestClient) -> tuple[int, int]:
+    n, disagree = 0, 0
+    slate = c.get("/api/slates").json()[0]["date"]
+    for gm in c.get(f"/api/slates/{slate}").json()["games"][:2]:
+        for pl in c.get(f"/api/games/{gm['game_id']}").json()["players"][:6]:
+            for stat in pl["props"]:
+                r = c.get(f"/api/breakdown/{gm['game_id']}/{pl['player_id']}/{stat}")
+                assert r.status_code == 200
+                body = r.json()
+                _no_pairing(body, f"{gm['game_id']}/{pl['player_id']}/{stat}")
+                assert body["heads_up"] is None
+                p, rate = body["model"]["p_hit"], body["last10"]["rate"]
+                if p is not None and rate is not None and abs(rate - p) > 0.25:
+                    disagree += 1  # a prop that CAN trip the old heads-up
+                n += 1
+    return n, disagree
+
+
 def test_no_string_field_of_a_breakdown_pairs_a_percent_with_a_last_n_count(
-    client: TestClient, export_client: TestClient
+    client: TestClient, disagreeing: tuple[str, int]
 ) -> None:
-    n = 0
-    for c in (client, export_client):
-        slate = c.get("/api/slates").json()[0]["date"]
-        for gm in c.get(f"/api/slates/{slate}").json()["games"][:2]:
-            for pl in c.get(f"/api/games/{gm['game_id']}").json()["players"][:6]:
-                for stat in pl["props"]:
-                    r = c.get(f"/api/breakdown/{gm['game_id']}/{pl['player_id']}/{stat}")
-                    assert r.status_code == 200
-                    _no_pairing(r.json(), f"{gm['game_id']}/{pl['player_id']}/{stat}")
-                    assert r.json()["heads_up"] is None
-                    n += 1
-    assert n > 20
+    """The store here is the fixture replay (the export is not configured), so the planted prop is in the store this walk crawls."""
+    n, disagree = _walk(client)
+    assert n > 10
+    assert disagree >= 1, (
+        "the walk must contain a prop whose checked chance and last-10 rate disagree"
+    )
+    gid, pid = disagreeing
+    b = client.get(f"/api/breakdown/{gid}/{pid}/pts").json()
+    assert (
+        b["model"]["p_source"] == "line_cal"
+        and b["last10"]["hits"] is not None
+        and b["heads_up"] is None
+    )
+
+
+def test_the_small_export_has_no_pairing_either(export_client: TestClient) -> None:
+    n, _ = _walk(export_client)
+    assert n > 10
 
 
 def test_the_real_exporter_fixture_has_no_pairing_either(monkeypatch: pytest.MonkeyPatch) -> None:

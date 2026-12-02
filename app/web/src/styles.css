@@ -1418,3 +1418,6 @@ main:focus {
   color: var(--accent-ink, inherit);
   border-color: var(--accent, currentColor);
 }
+.wp-src {
+  margin: 2px 0 0;
+}

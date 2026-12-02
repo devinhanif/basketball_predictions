@@ -78,6 +78,13 @@ describe("the section", () => {
     expect((out.match(/class="hf-lg"/g) ?? []).length).toBe(10);
     expect((out.match(/class="hf-row"/g) ?? []).length).toBe(5);
   });
+  it("m-3: values are dots on one scale, never bars: no filled length is drawn, and the scale says position is the value", () => {
+    const out = html(VIEW);
+    expect(out).not.toContain("hf-fill");
+    expect(out).not.toMatch(/class="hf-dot" style="width/);
+    expect((out.match(/class="hf-dot"/g) ?? []).length).toBe(10);
+    expect(out).toContain("a dot's place on it is the value");
+  });
   it("a team with few games keeps its count and the page says it is early", () => {
     const out = html(VIEW);
     expect(out).toContain("AWY has played 3 games");
@@ -88,12 +95,12 @@ describe("the section", () => {
     const out = html(VIEW);
     expect(out).toContain('aria-label="What shooting means"');
     expect((out.match(/role="img"/g) ?? []).length).toBe(10);
-    expect(out).toMatch(/bars run from/);
+    expect(out).toMatch(/scale runs from/);
   });
   it("is facts: no chance, edge, pick or tonight-claim words", () => {
     const out = html(VIEW).toLowerCase().replace(/<[^>]*>/g, " ");
     expect(out).not.toMatch(/\bedge\b|\bpick\b|\bchance\b|\bexpected\b|\bpredict|\bbet\b/);
-    expect(out).toContain("they do not say who will win tonight");
+    expect(out).toContain("they do not say who wins a game");
   });
   it("the game's own rows appear only when asked for, beside the season rows", () => {
     const played = [team("home", "HOM", 1, { efg_pct: 0.6 }), team("away", "AWY", 1, { efg_pct: 0.4 })];

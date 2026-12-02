@@ -1,14 +1,16 @@
-// Unit 2: the sportsbooks' prices on the game page. Every chance is the market's; ours sits beside the winner only; the second half says
-// "2 books"; nothing is drawn or fetched with the Market side hidden; the section knows nothing of exchanges or venues.
+// Unit 2: the sportsbooks' prices on the game page. Every chance is the market's; ours sits beside the winner only and is the game model's,
+// not checked against results; the second half says the real count of books; nothing is drawn or fetched with the Market side hidden; the section knows nothing of exchanges or venues.
 import { h } from "preact";
 import { render } from "preact-render-to-string";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api";
+import { WinBars } from "./components";
 import { GameMarkets, MarketsBody, loadMarkets } from "./pages/GameMarkets";
+import { MISSING } from "./format";
 import { resetPrefsCache, setPref } from "./prefs";
-import { consensusSentence, ofPeriod, signedPoint, sideWithPoint } from "./teamMarkets";
+import { consensusLead, consensusSentence, MARKET_BETTER_SENTENCE, ofPeriod, signedPoint, sideWithPoint } from "./teamMarkets";
 import type { MarketBook, MarketSection, MarketsView, Team, WinProbability } from "./types";
 
 const HOME: Team = { id: 1, abbr: "HOM", city: "Home", name: "Hosts" };
@@ -31,15 +33,17 @@ const sec = (market: string, period: MarketSection["period"], kind: MarketSectio
   kind,
   title,
   few_books: period === "h2",
-  few_books_note: period === "h2" ? "pre-game price, 2 books" : null,
+  few_books_note: period === "h2" ? "pre-game price; 2 books post this market" : null,
   consensus: { n_books: 33, snapshot_utc: T, sides: [{ side: kind === "total" ? "over" : "home", point: kind === "spread" ? -3.5 : kind === "total" ? 225.5 : null, p: 0.61 }, { side: kind === "total" ? "under" : "away", point: kind === "spread" ? 3.5 : kind === "total" ? 225.5 : null, p: 0.39 }] },
   books: [book("DraftKings", kind, kind === "spread" ? [-3.5, 3.5] : [null, null], [-150, 130], [0.58, 0.42]), book("FanDuel", kind, kind === "spread" ? [-4, 4] : [null, null], [-160, 135], [0.6, 0.4])],
   ...over,
 });
+const NOTE =
+  "These are the market's prices and what they imply, not ours. Beside the winner we show our game model's number, which is not checked against results; for the spread, the total and the halves we have no number of ours.";
 const VIEW: MarketsView = {
   game_id: "g",
   available: true,
-  note: "These are the market's numbers, not ours. We have a checked chance for the game winner only: for the spread, the total and the halves we have none, so none is shown.",
+  note: NOTE,
   sections: [sec("h2h", "game", "moneyline", "Winner"), sec("spreads", "game", "spread", "Spread"), sec("totals", "game", "total", "Total"), sec("h2h_h1", "h1", "moneyline", "First half: winner"), sec("h2h_h2", "h2", "moneyline", "Second half: winner")],
 };
 const html = (m: MarketsView = VIEW): string => render(h(MarketsBody, { m, home: HOME, away: AWAY, wp: WP }));
@@ -69,31 +73,60 @@ describe("words", () => {
 });
 
 describe("the section", () => {
-  it("says once that only the winner has a number of ours; every consensus names the market; each book has a price, a chance and a time", () => {
-    const out = html();
-    expect(out.split("We have a checked chance for the game winner only").length - 1).toBe(1);
+  it("B-1: says once that our winner number is the game model's and not checked, and that the other markets have none of ours; no checked-chance claim; every consensus names the market; each book has a price, a chance and a time", () => {
+    const out = html().replace(/&#39;/g, "'");
+    expect(out.split(NOTE).length - 1).toBe(1);
+    expect(out).not.toMatch(/checked (win )?chance for the (game )?winner|winner'?s? (chance )?is checked|checked win/i);
+    // the only "checked" in the section is the one negation the note pins, plus the model line's own negation
+    expect(out.replace(NOTE, "").replace("(not checked against results)", "")).not.toMatch(/checked/i);
     expect((out.match(/Sportsbook consensus of 33 books[^<]*: <b class="num">the market's price implies/g) ?? []).length).toBe(5);
     expect(out).toContain("Sportsbook consensus of 33 books");
     expect(out).toContain("DraftKings");
     expect(out).toContain("−150");
     expect(out).toContain("→ 58%");
     expect(out).toContain("PM ET");
+    // m-5: every book's time and the consensus time are drawn: 5 sections x (1 consensus + 2 books)
+    expect((out.match(/PM ET/g) ?? []).length).toBe(15);
+    expect(out.replace(/<[^>]*>/g, " ")).not.toContain(MISSING);
     expect(out).toContain("the market's price implies (its margin taken out)");
   });
   it("our model appears beside the winner only, under its existing label", () => {
     const out = html();
-    expect((out.match(/Our model, from the bar above/g) ?? []).length).toBe(1);
+    expect((out.match(/Our game model, from the bar above/g) ?? []).length).toBe(1);
     expect(out).toContain("HOM 67%");
+    expect(out).toContain("Our game model, from the bar above (not checked against results)");
     const spread = out.slice(out.indexOf("Spread"), out.indexOf("Total"));
     expect(spread).not.toContain("Our model");
     expect(spread).not.toContain("67%");
     expect(out).not.toMatch(/checked chance of ours|our checked/i);
   });
-  it("the second half says it is a pre-game price from 2 books, and not the halftime market", () => {
+  it("M-1: beside the model's number, the market's price is said to be the better forecast of who wins in past games; nothing says neither is better", () => {
+    const out = html().replace(/&#39;/g, "'");
+    expect(out).toContain(MARKET_BETTER_SENTENCE);
+    expect(MARKET_BETTER_SENTENCE).toBe("In our tests on past games the market's price was the better forecast of who wins. Our model's number is here for comparison, not as a tip.");
+    expect(out).not.toMatch(/do not claim either/i);
+    // only beside the winner
+    const spread = out.slice(out.indexOf("Spread"), out.indexOf("Total"));
+    expect(spread).not.toContain("better forecast");
+  });
+  it("the second half says it is a pre-game price and how many books post it, and not the halftime market", () => {
     const out = html();
-    expect(out).toContain("Pre-game price, 2 books");
+    expect(out).toContain("Pre-game price; 2 books post this market");
     expect(out).toContain("not the price at halftime");
     expect(html({ ...VIEW, sections: [VIEW.sections[0] as MarketSection] })).not.toContain("Pre-game price");
+  });
+  it("m-1: a consensus of one book is said to be one book's price; m-2: the books that quote another point are counted", () => {
+    expect(consensusLead(1, 2)).toBe("One book's price, not a consensus");
+    expect(consensusLead(12, 25)).toBe("Sportsbook consensus of 12 books (12 of the 25 books quote this exact line)");
+    expect(consensusLead(2, 2)).toBe("Sportsbook consensus of 2 books");
+    expect(consensusLead(null, 3)).toBe("Sportsbook consensus of the books that quote this line");
+    const one = sec("spreads_h2", "h2", "spread", "Second half: spread", { consensus: { n_books: 1, snapshot_utc: T, sides: [{ side: "home", point: -1.5, p: 0.5 }, { side: "away", point: 1.5, p: 0.5 }] }, few_books_note: "pre-game price; 1 book posts this market", books: [book("DraftKings", "spread", [-1.5, 1.5], [-110, -110], [0.5, 0.5])] });
+    const out = html({ ...VIEW, sections: [one] });
+    expect(out).toContain("One book's price, not a consensus");
+    expect(out).not.toContain("consensus of 1 book");
+    expect(out).toContain("Pre-game price; 1 book posts this market");
+    const wide = html({ ...VIEW, sections: [sec("totals", "game", "total", "Total", { consensus: { n_books: 1 + 1, snapshot_utc: T, sides: [{ side: "over", point: 225.5, p: 0.5 }, { side: "under", point: 225.5, p: 0.5 }] }, books: [book("A", "total", [225.5, 225.5], [-110, -110], [0.5, 0.5]), book("B", "total", [225.5, 225.5], [-110, -110], [0.5, 0.5]), book("C", "total", [226.5, 226.5], [-110, -110], [0.5, 0.5])] })] });
+    expect(wide).toContain("2 of the 3 books quote this exact line");
   });
   it("a book on its own line shows its own point (a half-point off the consensus)", () => {
     const out = html();
@@ -103,6 +136,19 @@ describe("the section", () => {
   it("nothing about exchanges, venues, fees or orders", () => {
     const out = html().toLowerCase();
     expect(out).not.toMatch(/kalshi|polymarket|exchange|venue|\bfee|stake|\border\b|wager|\bbet\b/);
+  });
+});
+
+describe("m-12: the market's number on the slate cards names its source and time", () => {
+  it("with the Market side shown, the sportsbook row has a source line; with it hidden, no market number and no source line", () => {
+    const on = render(h(WinBars, { wp: WP, home: HOME, away: AWAY, showBook: true }));
+    expect(on).toContain("Sportsbooks (consensus of 33, de-vigged), as of");
+    expect(on).toContain("PM ET");
+    const off = render(h(WinBars, { wp: WP, home: HOME, away: AWAY, showBook: false }));
+    expect(off).not.toContain("Sportsbook");
+    expect(off).not.toContain("61%");
+    const noTime = render(h(WinBars, { wp: { ...WP, market_snapshot_utc: null }, home: HOME, away: AWAY, showBook: true }));
+    expect(noTime).toContain("de-vigged)</p>");
   });
 });
 

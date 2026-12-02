@@ -82,8 +82,9 @@ export function factorText(v: number | null, unit: FactorDef["unit"]): string {
 }
 
 /**
- * The axis one factor's bars share: the values (both teams and the league) with room either side, so a difference is visible and
- * nothing sits on the edge. It does NOT start at zero, so the page prints its two ends. Null when there is nothing to draw.
+ * The scale one factor's dots share: the values (both teams and the league) with room either side, so a difference is visible and
+ * nothing sits on the edge. It does NOT start at zero, which is why a value is drawn as a DOT (read by position on a common scale) and never as a
+ * bar (read by length; a bar on a cut-off axis would draw a 1.03x gap as 1.45x). The page prints the scale's two ends. Null when there is nothing to draw.
  */
 export function axisOf(values: readonly (number | null)[]): { lo: number; hi: number } | null {
   const v = values.filter((x): x is number => x !== null);
