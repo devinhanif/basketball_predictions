@@ -8,7 +8,7 @@ descriptive replication on later rows. One limit on what it means: a plain daily
 logged next to R) gets nearly all of it. So the evidence says "a learned chance to play beats production's hurdle", not "R's own
 columns add much".
 
-Reviewer: adversary, Wed 2026-12-02 15:52-16:10 CST. Worktree `agent/adversary-pplay-fg3m` at 6f716f54. Scratch scripts:
+Reviewer: adversary, Wed 2026-12-02 15:52:52-16:01:46 CST (from `date`). Worktree `agent/adversary-pplay-fg3m` at 6f716f54. Scratch scripts:
 `/private/tmp/claude-501/-Users-devin-Downloads-nba-prediction/c4bb930f-664e-4f29-8180-df82d6549509/scratchpad/pplay_attack/attack.py`
 and `planted.py` (outside the repo).
 
@@ -31,7 +31,7 @@ A copy of `nba.duckdb` was made Wed 2026-12-02 15:53:44-15:53:49 CST, with no `d
 open handle (`lsof` empty) and no WAL. The source mtime was 15:51. Every connection was `read_only=True`; the planted-future mutant
 lived in an in-memory DuckDB only. Only the fg3m grid, fg3m and minutes were read from the box. No pts, reb or ast outcome and
 no ast forecast-versus-outcome number was computed, and no season-2025 row or file was opened. The calibrator read only the
-`pplay_minutes_valid_cache/arms` blocks 2023-10 to 2024-06, filtered to `season == 2023`. The copy was deleted after the run.
+`pplay_minutes_valid_cache/arms` blocks 2023-10 to 2024-06, filtered to `season == 2023`. The copy was deleted at 16:01 CST.
 
 ## Per-check table
 
