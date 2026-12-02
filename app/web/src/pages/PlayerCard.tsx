@@ -3,6 +3,8 @@
 // same engine function the scripts view calls). Display locks kept: no prices, no season counts beside a model chance (SEPARATE_HISTORY),
 // nothing after tip. Season counts are never drawn on the card (the combo History tab keeps them). A line the combo file does not carry shows its chance from the game page's forecast, with no script bars.
 import type { ComponentChildren } from "preact";
+import { ForecastInputs } from "./ForecastInputs";
+import { IS_ARTIFACT } from "../env";
 import { Q } from "../questions";
 import { useMemo, useState } from "preact/hooks";
 import { ALT_LABEL, ALT_WHY, IF_HE_PLAYS, altReading, hasChecked, NO_CHECKED, NO_SCRIPT_AT_ALT, rungMap } from "../altLines";
@@ -245,6 +247,7 @@ function PropSlot(props: { gameId: string; playerId: number; name: string; gp: P
         <AltBlock stat={gp.stat} gp={gp} line={picked} side={side} analyst={analyst} picker={picker} />
         <PlusSlip gameId={props.gameId} playerId={props.playerId} p={gp} line={picked} name={name} />
         <RungAsksSlot gameId={props.gameId} playerId={props.playerId} stat={gp.stat} p={gp} />
+        {open && !IS_ARTIFACT ? <ForecastInputs gameId={props.gameId} playerId={props.playerId} stat={gp.stat} level={3} collapsible /> : null}
       </>
     );
   }
@@ -253,6 +256,7 @@ function PropSlot(props: { gameId: string; playerId: number; name: string; gp: P
       {props.base(picker)}
       {gp !== undefined && open ? <PlusSlip gameId={props.gameId} playerId={props.playerId} p={gp} name={name} side={side} /> : null}
       {gp !== undefined && picker !== undefined ? <RungAsksSlot gameId={props.gameId} playerId={props.playerId} stat={gp.stat} p={gp} /> : null}
+      {gp !== undefined && open && !IS_ARTIFACT ? <ForecastInputs gameId={props.gameId} playerId={props.playerId} stat={gp.stat} level={3} collapsible /> : null}
     </>
   );
 }

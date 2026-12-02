@@ -3,6 +3,7 @@ import type {
   CardView,
   GameDetail,
   FactorsView,
+  Reasons,
   GameKnows,
   MarketsView,
   GuessDeck,
@@ -126,7 +127,10 @@ async function getOptional<T extends { available: boolean }>(path: string, none:
 const NO_FACTORS = (id: string): FactorsView => ({ game_id: id, available: false, before_date: "", season: [], league: null, final: false, played: [], notes: [] });
 const NO_MARKETS = (id: string): MarketsView => ({ game_id: id, available: false, note: "", sections: [] });
 
+const NO_REASONS = (g: string, p: number, s: string): Reasons => ({ game_id: g, player_id: p, stat: s, available: false, heading: "", note: "", made_at: null, items: [] });
+
 export const api = {
+  reasons: (g: string, p: number, s: string) => getOptional<Reasons>(`/api/reasons/${encodeURIComponent(g)}/${p.toString()}/${encodeURIComponent(s)}`, NO_REASONS(g, p, s)),
   gameFactors: (id: string) => getOptional<FactorsView>(`/api/games/${encodeURIComponent(id)}/factors`, NO_FACTORS(id)),
   gameMarkets: (id: string) => getOptional<MarketsView>(`/api/games/${encodeURIComponent(id)}/markets`, NO_MARKETS(id)),
   combo: getCombo,

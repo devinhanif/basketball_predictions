@@ -6,3 +6,25 @@
 .today-q {
   margin: 0;
 }
+
+/* What the forecast is looking at: a short list with each fact's time. */
+.fi-h {
+  margin: 0;
+  font-size: var(--fs-base);
+}
+.fi summary {
+  cursor: pointer;
+}
+.fi summary .fi-h {
+  display: inline;
+}
+.fi-list {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.fi-item {
+  overflow-wrap: anywhere;
+}

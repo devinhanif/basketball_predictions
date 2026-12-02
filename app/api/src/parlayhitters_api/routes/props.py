@@ -36,6 +36,7 @@ from ..models import (
     SeasonLog,
 )
 from ..params import GameId, Stat
+from ..reasons import Reasons, build_reasons
 from ..views import (
     STATS,
     _need_game,
@@ -202,6 +203,17 @@ def register(app: FastAPI) -> None:
         if pl is None or stat not in pl["props"]:
             raise _no_forecast(g, player_id)
         return player_knows(store, g, pl, stat)
+
+    @app.get("/api/reasons/{game_id}/{player_id}/{stat}", response_model=Reasons)
+    def reasons(game_id: GameId, player_id: int, stat: Stat, store: StoreDep) -> Reasons:
+        """What the forecast is looking at: up to three stored facts, fixed templates only."""
+        g = _need_game(store, game_id)
+        if stat not in STATS:
+            raise ApiError("unknown_stat", "unknown stat", field="stat")
+        pl = next((p for p in g["players"] if p["player_id"] == player_id), None)
+        if pl is None or stat not in pl["props"]:
+            raise _no_forecast(g, player_id)
+        return build_reasons(store, g, pl, stat)
 
     @app.get("/api/breakdown/{game_id}/{player_id}/{stat}", response_model=Breakdown)
     def breakdown(

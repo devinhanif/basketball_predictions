@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { ForecastInputs } from "./ForecastInputs";
 import { Q } from "../questions";
 import { OnThisPage, SoWhat } from "../ui";
 import { api } from "../api";
@@ -211,6 +212,7 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
           <Headline data={data} row={row} side={side} line={shown} fresh={fresh} market={market} />
           {market ? <EdgePanel data={data} line={shown} /> : null}
           {market ? <LensExplore data={data} modelStat={modelStat} lens={lens} /> : null}
+          {modelStat && !IS_ARTIFACT ? <ForecastInputs gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
           <InWords data={data} />
           <HeadsUp data={data} />
           <Games data={data} side={side} line={shown} row={row} />

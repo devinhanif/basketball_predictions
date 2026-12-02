@@ -589,6 +589,25 @@ export interface FactorsView {
   notes: string[];
 }
 
+/** One fact from GET /api/reasons/{game}/{player}/{stat}: a fixed template filled from stored data (api/reasons.py). */
+export interface ReasonItem {
+  kind: "minutes" | "role" | "teammate_out" | "pace";
+  text: string;
+  /** an instant (with a "T") or the date of the last game counted */
+  known_at: string;
+  source: string;
+}
+export interface Reasons {
+  game_id: string;
+  player_id: number;
+  stat: string;
+  available: boolean;
+  heading: string;
+  note: string;
+  made_at: string | null;
+  items: ReasonItem[];
+}
+
 /** The sportsbooks' prices for a game (GET /api/games/{id}/markets): the market's own numbers, never ours. */
 export interface MarketSide {
   side: "home" | "away" | "draw" | "over" | "under";

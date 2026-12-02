@@ -23,6 +23,14 @@ for (const p of pages) {
     if (info.over > 0) { bad++; console.log("FAIL sideways scroll", tag, info.over); }
     const shot = await b.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
     writeFileSync(join(outDir, `${tag}.png`), Buffer.from(shot.result.data, "base64"));
+    const sel = process.env.LOOK_FOCUS;
+    if (sel) {
+      const box = await b.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; e.scrollIntoView(); const r=e.getBoundingClientRect(); return {x:0,y:r.top+scrollY-12,width:innerWidth,height:Math.min(r.height+24,1400)}})()`);
+      if (box) {
+        const sh = await b.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { ...box, scale: 1 } });
+        writeFileSync(join(outDir, `${tag}-focus.png`), Buffer.from(sh.result.data, "base64"));
+      } else console.log("no element for focus", tag);
+    }
   }
 }
 for (const x of b.problems) { bad++; console.log("PAGE PROBLEM", x); }
