@@ -577,3 +577,30 @@ def test_prices_with_backfill_takes_a_path_with_a_quote(tmp_path: Path) -> None:
     assert bf.sql_path_literal("/a/it's") == "'/a/it''s'"
     with pytest.raises(ValueError):
         bf.sql_path_literal("/a/\x00b")
+
+
+def test_reload_with_fewer_rows_drops_the_stale_ones(tmp_path: Path) -> None:
+    """Review m6 (kills mutant L2, the DELETE in ``_flush`` replaced by ``pass``): a request
+    loaded with two candles, then re-parsed with one, must leave one row, not two."""
+    import gzip
+
+    resp = _fixture("backfill_single_candles.json")
+    raw = tmp_path / "raw" / "kalshi_backfill_2026-11-29" / "r.json.gz"
+    raw.parent.mkdir(parents=True)
+
+    def write(candles: list[Any]) -> None:
+        blob = {
+            "request": {"period_interval": 1, "tickers": ["T"], "tier": "live", "request_id": "r"},
+            "fetched_at": FETCHED.isoformat(),
+            "response": {**resp, "candlesticks": candles},
+        }
+        with gzip.open(raw, "wt") as fh:
+            json.dump(blob, fh)
+
+    write(resp["candlesticks"])
+    con = bf.open_backfill_store(":memory:")
+    bf.load_files([raw], con)
+    assert con.execute(f"SELECT count(*) FROM {bf.TABLE}").fetchone() == (2,)
+    write(resp["candlesticks"][:1])
+    bf.load_files([raw], con)
+    assert con.execute(f"SELECT count(*) FROM {bf.TABLE}").fetchone() == (1,)

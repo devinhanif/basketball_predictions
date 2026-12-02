@@ -1272,8 +1272,10 @@ Fills holes in the live market capture after the fact, into the backfill stores 
 * **Sportsbooks** (OFF by default; money is Devin's): tipped season-2026 games with no live Pinnacle T-60 props or pre-tip close are
   planned with `nba.odds.backfill` (stores read-only) and priced. With `odds.enabled: false` the plan and its cost go to the status
   and the log, no client is built, no key is read, nothing is spent, and the script does not pass `--env-file`. With `true`: whole
-  games in tip order while they fit `odds.max_credits_per_day` (2,000; own daily tally), the shared client's cap set to exactly that,
-  the server floor of `configs/odds_backfill.yaml` (100,000) kept; rows into `data/odds/odds_backfill.duckdb`.
+  games in tip order while they fit `odds.max_credits_per_day` (2,000 per Central day, counted from the shared credit ledger's
+  per-call lines, so a run cut by the alarm or an error still counts), the shared client's cap set to exactly that, the server floor
+  of `configs/odds_backfill.yaml` (100,000) kept, no odds stage with under 3 minutes left and no new request after the run deadline;
+  rows into `data/odds/odds_backfill.duckdb`.
 * **Limits**: own lock `data/ops/capture_heal_lock` (pid + start time; never stolen from a live owner, never kills anything); skips
   while `data/ops/lock` or `heavy.lock` is held; no new request after 8 minutes (`max_wall_s`), a SIGALRM at 9 minutes; Nice 20,
   `ProcessType Background`, `LowPriorityIO`. Every finished request is on disk, so a stop leaves resumable state.
@@ -1284,7 +1286,10 @@ Fills holes in the live market capture after the fact, into the backfill stores 
   when a hole older than 24 h is still open (sportsbook holes only while odds healing is on). Two more capture alerts from the same
   change: `evaluate_power` (on battery, or under 30%, within 6 h before a tip or while a game may be live; reads `pmset -g batt` and
   the battery `sleep` of `pmset -g custom`) and `evaluate_odds_auth` (the first `DEACTIVATED_KEY` / `AuthError: HTTP 401` line in the
-  day's `lineups_`, `pulls_` or `capture_heal_` log). Each is one ALERTS.md line per ET day per condition.
+  day's `lineups_`, `pulls_` or `capture_heal_` log). One ALERTS.md line per day per condition: the ET day, except the odds-key alert,
+  which uses the Mac's local day, like its log file names. The script's own failure line is written at most once per local day.
+* **Known limit**: the quiet window sees regular-season (`002`) games only, as the schedule reader does; on Cup final, play-in and
+  playoff nights the job would run through live games until the live path learns those games (review m7).
 * **Replay oracle**: the branch touches `ops/`, launchd, `nba/ops/watchdog.py` and `nba/kalshi/__main__.py` (imported by
   `nba/daily/replay_season.py`), so the merge waits for an unchanged oracle and Devin's go.
 * **Install** (Devin, after the merge): `cp ops/launchd/local.nba.capture-heal.plist ~/Library/LaunchAgents/ && launchctl bootstrap

@@ -16,7 +16,12 @@ kalshi:
   use_batch: true            # batch route, 100 tickers per call
   settle_min: 30             # look only at the series up to now - 30 min
 odds:
-  enabled: false             # Devin's switch: with false the job plans, prices and logs, and spends NOTHING
-  max_credits_per_day: 2000  # with enabled: true, a hard daily cap (events calls included); the server floor of
-                             # configs/odds_backfill.yaml (min_server_remaining) still applies
+  enabled: false             # Devin's switch: with false the job plans, prices and logs, and spends NOTHING.
+                             # Write exactly `true` to switch on: the script's key-file check matches only that
+                             # word, so `True` or `yes` gives a run with odds on and no key (it aborts, spends 0)
+  max_credits_per_day: 2000  # with enabled: true, a hard cap per CENTRAL day (cap_day_tz), events calls included,
+                             # counted from the shared credit ledger (what was actually paid, by every run that day,
+                             # the one-off included); the server floor of configs/odds_backfill.yaml still applies
+  cap_day_tz: America/Chicago
+  min_remaining_s: 180       # the odds stage starts only with 3 minutes of the run's time left; no new request after
   config: configs/odds_backfill.yaml   # stores, raw dir, state, ledger, snapshot specs (shared with the one-off)

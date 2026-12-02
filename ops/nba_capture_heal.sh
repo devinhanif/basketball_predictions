@@ -14,7 +14,8 @@
 # switched on in configs/capture_heal.yaml; this script never reads or echoes it. Runs under nice 20.
 # Heartbeat data/ops/heartbeat/capture-heal.json (start, end, rc, detail); full status (healed, open, unhealable)
 # data/ops/heartbeat/capture-heal.status.json (written by python). Log data/ops/capture_heal_<YYYYMMDD>.log.
-# Writes also: data/ops/ALERTS.md (append), data/ops/capture_heal_state.json, the skip record, its lock.
+# Writes also: data/ops/ALERTS.md (append; a failure at most once a local day, marker heartbeat/capture-heal.alerted),
+# data/ops/capture_heal_state.json, the skip record, its lock.
 # Launched by launchd through uv (TCC): never run /bin/sh on this file directly.
 set -u
 ROOT=${NBA_ROOT:-/Users/devin/Downloads/nba-prediction}
@@ -95,7 +96,15 @@ rc=$?
 [ -n "$OUT" ] && log "$OUT"
 SUMMARY=$(printf '%s\n' "$OUT" | tail -n 1 | sed -n 's/.*"summary": "\([^"]*\)".*/\1/p')
 if [ "$rc" -ne 0 ]; then
-  alert "heal run exited rc=$rc, see $LOG; the next hourly run retries"
+  # at most one failure line a local day in ALERTS.md (review m5); every failure is in the log and the heartbeat's rc,
+  # which the watchdog judges with its own dedupe
+  TODAY=$(date +%Y%m%d)
+  if [ "$(cat "$HB_DIR/$HB_JOB.alerted" 2>/dev/null)" != "$TODAY" ]; then
+    alert "heal run exited rc=$rc, see $LOG; the next hourly run retries (further failures today: log only)"
+    echo "$TODAY" > "$HB_DIR/$HB_JOB.alerted"
+  else
+    log "heal run exited rc=$rc (already alerted today)"
+  fi
   hb_write "$(date +%Y-%m-%dT%H:%M:%S%z)" "$rc" "heal failed"
   exit 0
 fi

@@ -109,13 +109,42 @@ Holdout log row (append BEFORE the oracle runs; the oracle replays 20 dates of s
 
 | Date | What | Kind | Rows | Result |
 |---|---|---|---|---|
-| 2026-12-0X | replay oracle for agent/steward-heal at `<commit>` (heal job, backfill minors, three watchdog alerts; touches ops/, launchd, nba/ops/watchdog.py and nba/kalshi/backfill.py behind nba/kalshi/__main__.py, which nba/daily/replay_season.py imports) from worktree ~/Downloads/nba-wt-heal with data/ symlinked to the main checkout data/ (read, verified with ls -la first): nba.daily.replay_season --season 2025 --max-dates 20, --source a fresh copy of the main nba.duckdb, --db and --out-dir under a scratch dir, then canonical_dump (expected 89889f6d). Authority: the standing rule that a live-path branch needs the oracle; Devin's "automatic heal job replay check" (DECISIONS 2026-12-02 15:31); the merge waits for his go. NOT between 16:30 CST and the end of tonight's games. Logged <time>, BEFORE the run | systems replay (row 52 class) | 20 dates of season 2025 | pending; result row follows |
+| 2026-12-0X | replay oracle for agent/steward-heal at `<the fix-round commit after 9431bd9a>` (heal job, backfill minors, three watchdog alerts; touches ops/, launchd, nba/ops/watchdog.py and nba/kalshi/backfill.py behind nba/kalshi/__main__.py, which nba/daily/replay_season.py imports) from worktree ~/Downloads/nba-wt-heal with data/ symlinked to the main checkout data/ (read, verified with ls -la first): nba.daily.replay_season --season 2025 --max-dates 20, --source a fresh copy of the main nba.duckdb, --db and --out-dir under a scratch dir, then canonical_dump (expected 89889f6d). Authority: the standing rule that a live-path branch needs the oracle; Devin's "automatic heal job replay check" (DECISIONS 2026-12-02 15:31); the merge waits for his go. NOT between 16:30 CST and the end of tonight's games. Logged <time>, BEFORE the run | systems replay (row 52 class) | 20 dates of season 2025 | pending; result row follows |
 
 DECISIONS row (append when the oracle result is in):
 
-| 2026-12-0X hh:mm | Heal job branch agent/steward-heal `<commit>`: replay oracle <IDENTICAL 89889f6d / DIFFERENT>; adversary <verdict>. If identical and Devin says go: merge; Devin installs `local.nba.capture-heal` by hand (hourly at :10, quiet 2 h before any tip and while games may be live, Kalshi heal on and free, sportsbook heal OFF with a 2,000-credit daily cap when switched on) and runs `sudo pmset -b sleep 0`. | The 11-14 key and 11-25..11-30 battery holes had no alert and no automatic repair (survey 2026-12-02). | The oracle differs; the job is seen delaying a live job or holding a live store's lock; a backfilled row is found in a live table. |
+| 2026-12-0X hh:mm | Heal job branch agent/steward-heal `<the fix-round commit after 9431bd9a>`: replay oracle <IDENTICAL 89889f6d / DIFFERENT>; adversary <verdict>. If identical and Devin says go: merge; Devin installs `local.nba.capture-heal` by hand (hourly at :10, quiet 2 h before any tip and while games may be live, Kalshi heal on and free, sportsbook heal OFF with a 2,000-credit daily cap when switched on) and runs `sudo pmset -b sleep 0`. | The 11-14 key and 11-25..11-30 battery holes had no alert and no automatic repair (survey 2026-12-02). | The oracle differs; the job is seen delaying a live job or holding a live store's lock; a backfilled row is found in a live table. |
 
-## 7. Not done or not verified
+## 7. Fix round (adversary `docs/reviews/capture_heal_adversary_2026-12-02.md`, SURVIVES, 1 major and 9 minors)
+
+Each fix has a test, and each test was checked against a hand-made mutant that undoes the fix (source restored after each;
+all killed).
+
+| Item | Fix | Test | Mutant killed |
+|---|---|---|---|
+| M1 (blocked odds-on) | Today's spend = the sum of `cost` over the shared `CreditLedger` per-call JSONL (`<ledger>.jsonl`, written by the client right after each paid call) whose `ts` falls on today's Central day (`ledger_spent_on`); the heal state no longer keeps a tally. The odds stage starts only with at least `odds.min_remaining_s` (180 s) left, and `run_backfill(deadline=...)` starts no new item after the run deadline, so the 9-minute alarm is not the normal stop for it | `test_interrupted_odds_run_still_counts_its_spend[alarm]` and `[error]` (the 3rd vendor call raises `HardTimeLimit` or `RuntimeError` after 71 credits were paid; the next run sees 71, buys only game 1's close for 31, and the day ends at 102 of the 150 cap; the old tally would have allowed 202); `test_odds_daily_credit_cap` (two runs one day, paid <= cap); `test_odds_stage_gets_its_own_deadline` | `spent_today = 0` (3 failed); `run_backfill` deadline check removed (1 failed) |
+| m1 | `HardTimeLimit(BaseException)`; the `except HardTimeLimit: raise` lines removed | `test_hard_time_limit_is_not_swallowed_by_the_kalshi_fetch` | `HardTimeLimit(Exception)` (2 failed) |
+| m2 | Give-ups are rebuilt from the WHOLE Kalshi fetch record before and after each fetch | `test_give_ups_survive_a_run_cut_short` (heal state lost after three 404s: the next run makes 1 call, not 4) | rescan before fetch removed (1 failed) |
+| m4 | The odds-key alert is keyed `localday:<Mac local date>:odds-auth`, the date its log file is named by; `dedupe` keeps `localday:` keys for the local day (`watchdog.LOCAL_TZ`, None = system) | `test_odds_auth_once_per_local_day_across_midnight` (checks at 22:50, 23:10, 23:50, 00:10, 00:50 CST: one line; a refusal in the next day's log at 00:55: a second line) | ET-date key restored (2 failed) |
+| m5 | `ops/nba_capture_heal.sh` writes its failure line at most once per local day (marker `data/ops/heartbeat/capture-heal.alerted` holding the date); later failures go to the log, and the heartbeat still carries each rc | `test_script_failure_alerts_once_per_local_day` (runs the real script three times with a fake `uv` exiting 3: one ALERTS line, heartbeat rc 3, lock released); `sh -n` exit 0 | marker check replaced by `true` (1 failed) |
+| m6 | test only | `test_reload_with_fewer_rows_drops_the_stale_ones` (2 candles loaded, the same request re-parsed with 1: one row left) | L2, the `DELETE` in `_flush` replaced by `pass` (1 failed) |
+| m8 | The cap's day is the Central day (`odds.cap_day_tz: America/Chicago`) | `test_cap_day_is_the_central_day` (17:30 and 18:30 CST, either side of 00:00Z, are one day) | UTC day restored (1 failed) |
+
+**Known limits (left as they are, per the coordinator)**
+- m3: a gap counts as healed once every request has a raw file, even when the vendor's answer parsed to 0 rows. Raw files
+  are write-once, so an empty answer is final; the status does not yet separate `fetched_empty` from `healed`.
+- m7: the quiet window sees only regular-season (`002`) games (the watchdog's schedule reader). On NBA Cup final, play-in and
+  playoff nights the job would run through live games, until the live path learns non-002 games (noted in DAILY_PIPELINE).
+- m9: `enabled: True` or `yes` is true to PyYAML but not to the script's key-file check, so the run has odds on and no key:
+  it aborts with `KeyMissingError` and spends nothing (fails safe; noted in the config comment).
+- New with M1: the daily cap counts every paid call in the shared backfill ledger that day, the one-off backfill's included
+  (conservative: it can only spend less).
+
+Nothing in the fix round changed the job's schedule (hourly at :10), its locking (own lock, skips on `data/ops/lock` and
+`heavy.lock`), the quiet window, or what it reads from the live stores. The odds stage now also reads the backfill ledger's
+JSONL, a file of the backfill tool, not a live store.
+
+## 8. Not done or not verified
 
 - No live vendor call: whether Kalshi's batch candle route answers without a key is still unverified (on 401 the job stops and
   says to set `kalshi.use_batch: false`). Not run against the real stores (the maintainer's step after install).

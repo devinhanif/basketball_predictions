@@ -31,7 +31,7 @@ import logging
 import sys
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -663,9 +663,12 @@ def run_backfill(
     client: HistoricalClient | None = None,
     resolver: NameResolver | None = None,
     base_history: HistoryConfig | None = None,
+    deadline: float | None = None,
+    monotonic: Callable[[], float] = time.monotonic,
 ) -> RunReport:
     """Fetch every planned request not yet done. Refuses before any call when the plan (minus what
-    the own ledger already spent) exceeds the cap."""
+    the own ledger already spent) exceeds the cap. With ``deadline`` (a ``monotonic`` value) no
+    new item starts after it (the run reports ``aborted``; done items are in the state)."""
     store = BackfillStore(cfg.out_db)  # refuses a foreign store before anything else
     state = PullState(cfg.state_path)
     reqs, _ = plan_requests(cfg, targets)
@@ -690,6 +693,9 @@ def run_backfill(
         for r in reqs:
             if state.done(r.key):
                 continue
+            if deadline is not None and monotonic() >= deadline:
+                rep.aborted = "time limit: no new request after the run deadline"
+                break
             ok = _one(r, cfg, hcfg, cli, res, store, state, rep, event_ids)
             consecutive = 0 if ok else consecutive + 1
             if consecutive >= cfg.max_consecutive_failures:

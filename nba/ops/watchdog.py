@@ -33,7 +33,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -57,6 +57,10 @@ ET = ZoneInfo("America/New_York")
 GAMEDAY_PROBE_FROM = time(9, 0)
 #: alert keys with this prefix fire once per ET game day (the date is in the key), never every 6 h
 GAMEDAY_PREFIX = "gameday:"
+#: alert keys with this prefix fire once per day of the Mac's local clock (logs are named by it)
+LOCALDAY_PREFIX = "localday:"
+#: the Mac's local zone (None = the system's); tests set it
+LOCAL_TZ: tzinfo | None = None
 #: regular-season game ids ("002...")
 REGULAR_SEASON_PREFIX = "002"
 #: bounded wait for a writer on nba.duckdb: the probe never holds up the 10-minute check
@@ -961,15 +965,18 @@ def first_odds_auth_failure(ops_dir: Path, day: date) -> tuple[str, str] | None:
 
 
 def evaluate_odds_auth(now: datetime, ops_dir: Path) -> list[Alert]:
-    """The first vendor key refusal of the day (dead key 11-14..11-16, and nothing said so)."""
-    local_day = now.astimezone().date()
+    """The first vendor key refusal of the day (dead key 11-14..11-16, and nothing said so).
+    Keyed by the Mac's local day, the same day the log file is named by (review m4): from 23:00
+    CST the ET date is already tomorrow's, so an ET key would repeat the line and mask the next
+    day's first refusal."""
+    local_day = now.astimezone(LOCAL_TZ).date()
     hit = first_odds_auth_failure(ops_dir, local_day)
     if hit is None:
         return []
     name, ts = hit
     return [
         Alert(
-            f"{GAMEDAY_PREFIX}{now.astimezone(ET):%Y-%m-%d}:odds-auth",
+            f"{LOCALDAY_PREFIX}{local_day:%Y-%m-%d}:odds-auth",
             f"ACTION NEEDED: the-odds-api.com refused the key (DEACTIVATED_KEY or HTTP 401) in "
             f"data/ops/{name}{' at ' + ts if ts else ''}; the sportsbook capture is dark until the "
             "account is fixed (card or plan: Devin's call).",
@@ -1109,14 +1116,18 @@ def dedupe(
     fresh: list[Alert] = []
     # game-day keys stay in the state for the rest of their day even when the condition clears, so a
     # flapping condition does not alert twice; other days' keys are forgotten
+    et_day = f"{now.astimezone(ET):%Y-%m-%d}"
+    local_day = f"{now.astimezone(LOCAL_TZ):%Y-%m-%d}"
     new_state: dict[str, str] = {
         k: v
         for k, v in state.items()
-        if k.startswith(GAMEDAY_PREFIX) and k.split(":")[1] == f"{now.astimezone(ET):%Y-%m-%d}"
+        if (k.startswith(GAMEDAY_PREFIX) and k.split(":")[1] == et_day)
+        or (k.startswith(LOCALDAY_PREFIX) and k.split(":")[1] == local_day)
     }
     for a in alerts:
         prev = _parse_ts(state.get(a.key))
-        once_a_day = a.key.startswith(GAMEDAY_PREFIX)  # the ET date is in the key
+        # the ET date (gameday:) or the local date (localday:) is in the key
+        once_a_day = a.key.startswith((GAMEDAY_PREFIX, LOCALDAY_PREFIX))
         if prev is None or (not once_a_day and now - prev >= REALERT_AFTER):
             fresh.append(a)
             new_state[a.key] = now.isoformat()

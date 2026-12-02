@@ -40,9 +40,10 @@ import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import yaml
 
@@ -73,6 +74,11 @@ class OddsHeal:
     enabled: bool = False
     max_credits_per_day: int = 2000
     config: Path = ROOT / "configs" / "odds_backfill.yaml"
+    #: the cap's day: midnight to midnight on this clock (the Mac's, Central), not UTC (review m8)
+    cap_day_tz: str = "America/Chicago"
+    #: the odds stage starts only with at least this much of ``max_wall_s`` left, and stops
+    #: starting new requests at the run deadline (review M1)
+    min_remaining_s: float = 180.0
 
 
 @dataclass(frozen=True)
@@ -236,7 +242,16 @@ def heal_kalshi(
         max_requests=10**9,  # the per-run cap is on calls, below; the plan itself is complete
     )
     state_path = raw_root / kbf.STATE_FILE_NAME
-    offset = state_path.stat().st_size if state_path.exists() else 0
+
+    def rescan() -> None:
+        """The WHOLE fetch record, before and after the fetch: a give-up written by a run the
+        alarm cut short (its heal state never saved) is still found (review m2)."""
+        for rec in _outcomes_since(state_path, 0):
+            st = rec.get("status")
+            if rec.get("outcome") == "failed" and isinstance(st, int) and st in GIVE_UP_STATUSES:
+                gave_up.setdefault(str(rec["request_id"]), {"status": st, "at": str(rec.get("at"))})
+
+    rescan()
     frep = kbf.fetch(
         p,
         getter=getter,
@@ -249,10 +264,7 @@ def heal_kalshi(
         skip=lambda r: r.request_id in gave_up,
     )
     res.calls = frep.calls
-    for rec in _outcomes_since(state_path, offset):
-        st = rec.get("status")
-        if rec.get("outcome") == "failed" and isinstance(st, int) and st in GIVE_UP_STATUSES:
-            gave_up[str(rec["request_id"])] = {"status": st, "at": now_u.isoformat()}
+    rescan()
     # load every fetched raw file of this plan that the store does not hold yet (resumable)
     have = {r.request_id: kbf.raw_path_for(r, raw_root) for r in p.requests}
     on_disk = {rid: f for rid, f in have.items() if f.exists()}
@@ -325,6 +337,29 @@ def heal_kalshi(
 # 3. sportsbooks
 
 
+def ledger_spent_on(calls_path: Path, day: date, tz: ZoneInfo) -> int:
+    """Credits actually paid on ``day`` (in ``tz``): the sum of ``cost`` over the shared ledger's
+    per-call JSONL lines whose ``ts`` falls on that day. A torn last line is skipped."""
+    total = 0
+    try:
+        fh = calls_path.open()
+    except OSError:
+        return 0
+    with fh:
+        for line in fh:
+            try:
+                rec = json.loads(line)
+                ts = datetime.fromisoformat(str(rec["ts"]))
+                cost = int(rec["cost"])
+            except (ValueError, KeyError, TypeError):
+                continue
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=UTC)
+            if ts.astimezone(tz).date() == day:
+                total += cost
+    return total
+
+
 def heal_odds(
     cfg: HealConfig,
     state: dict[str, Any],
@@ -333,9 +368,14 @@ def heal_odds(
     data_root: Path,
     targets_fn: Callable[[Any, datetime], list[Any]] | None = None,
     client_factory: Callable[[Any], Any] | None = None,
+    deadline: float | None = None,
+    monotonic: Callable[[], float] = time.monotonic,
 ) -> StreamResult:
     """One sportsbook pass. Plans always; fetches only with ``odds.enabled`` and within the daily
-    cap. Mutates ``state`` (``odds_spent_by_day``)."""
+    cap. Today's spend is read from the shared credit ledger's per-call lines (what was actually
+    paid, written by the client after each paid call), so a run cut short by the alarm or by an
+    error still counts (review M1). ``deadline`` (a ``monotonic`` value): no new request after
+    it."""
     from nba.odds import backfill as obf
     from nba.odds.history_pull import PullState
     from nba.odds.the_odds_api import CreditLedger, HistoryError
@@ -366,11 +406,10 @@ def heal_odds(
         rec = pstate.items[k]
         res.unhealable.append({"key": k, "why": str(rec.get("detail", "vendor error"))[:200]})
     summary = obf.price_plan(bcfg, pending)
-    day = now_u.date().isoformat()
-    by_day: dict[str, int] = {
-        d: int(v) for d, v in dict(state.get("odds_spent_by_day") or {}).items() if d >= day
-    }  # only today's tally is kept
-    spent_today = by_day.get(day, 0)
+    tz = ZoneInfo(oc.cap_day_tz)
+    day = now.astimezone(tz).date() if now.tzinfo else now.replace(tzinfo=UTC).astimezone(tz).date()
+    ledger = CreditLedger(bcfg.ledger_path, bcfg.max_credits, bcfg.min_server_remaining)
+    spent_today = ledger_spent_on(ledger.calls_path, day, tz)
     res.extra = {
         "enabled": oc.enabled,
         "pending_requests": len(pending),
@@ -417,20 +456,19 @@ def heal_odds(
         for item in res.open:
             item["why"] = "daily credit cap"
         return res
-    ledger = CreditLedger(bcfg.ledger_path, bcfg.max_credits, bcfg.min_server_remaining)
     # the shared client's own cap is set to exactly what today's budget allows: a vendor bill
     # above the plan stops the run at the cap (CreditBudgetExceeded), never past it
     run_cfg = replace(bcfg, max_credits=ledger.spent() + chosen_cost)
     try:
         client = client_factory(run_cfg) if client_factory is not None else None
-        rep = obf.run_backfill(run_cfg, chosen, client=client)
+        rep = obf.run_backfill(
+            run_cfg, chosen, client=client, deadline=deadline, monotonic=monotonic
+        )
     except HistoryError as exc:
         res.note = f"odds run refused: {type(exc).__name__}: {exc}"
         return res
     res.calls = rep.requests
-    by_day[day] = spent_today + rep.credits
-    state["odds_spent_by_day"] = by_day
-    res.extra["spent_today"] = by_day[day]
+    res.extra["spent_today"] = ledger_spent_on(ledger.calls_path, day, tz)
     res.extra["credits_this_run"] = rep.credits
     after = PullState(bcfg.state_path)
     still: list[dict[str, Any]] = []
@@ -450,8 +488,10 @@ def heal_odds(
 # run
 
 
-class HardTimeLimit(Exception):
-    """The alarm past ``max_wall_s``: the run stops where it is; every finished step is on disk."""
+class HardTimeLimit(BaseException):
+    """The alarm past ``max_wall_s``: the run stops where it is; every finished step is on disk.
+    A ``BaseException`` so no ``except Exception`` on the way (the Kalshi fetch's classifier, a
+    stream guard) can swallow it (review m1)."""
 
 
 def run(
@@ -514,12 +554,10 @@ def run(
                 monotonic=monotonic,
             )
             streams.append(r.as_dict())
-        except HardTimeLimit:
-            raise
         except Exception as exc:
             streams.append({"stream": "kalshi", "error": f"{type(exc).__name__}: {exc}"[:300]})
         write_json(state_path, state)
-    if monotonic() < deadline:
+    if deadline - monotonic() >= cfg.odds.min_remaining_s:
         try:
             o = heal_odds(
                 cfg,
@@ -528,15 +566,21 @@ def run(
                 data_root=data_root,
                 targets_fn=odds_targets,
                 client_factory=odds_client,
+                deadline=deadline,
+                monotonic=monotonic,
             )
             streams.append(o.as_dict())
-        except HardTimeLimit:
-            raise
         except Exception as exc:
             streams.append({"stream": "odds", "error": f"{type(exc).__name__}: {exc}"[:300]})
         write_json(state_path, state)
     else:
-        streams.append({"stream": "odds", "note": "skipped: run time limit reached"})
+        streams.append(
+            {
+                "stream": "odds",
+                "note": f"skipped: run time limit reached (under {cfg.odds.min_remaining_s:.0f} s "
+                "left for the odds stage)",
+            }
+        )
     status["decision"] = "ran"
     status["streams"] = streams
     status["streams_at"] = now.isoformat()

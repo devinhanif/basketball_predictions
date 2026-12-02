@@ -6,6 +6,9 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
 
 import nba.ops.watchdog as wd
 
@@ -79,7 +82,7 @@ def test_odds_auth_finds_the_first_refusal_without_echoing_it(tmp_path: Path) ->
         "  note: AuthError: HTTP 401: again",
     ])  # fmt: skip
     a = wd.evaluate_odds_auth(NOW, ops)
-    assert [x.key for x in a] == ["gameday:2026-12-02:odds-auth"]
+    assert [x.key for x in a] == [f"localday:{day:%Y-%m-%d}:odds-auth"]
     assert "lineups_" in a[0].message and "10:05:00" in a[0].message
     assert "API key is deactivated" not in a[0].message  # the log line itself is never copied
     # a quiet day, another day's log, or a Kalshi-style 401 without AuthError: silent
@@ -129,3 +132,28 @@ def test_one_alerts_line_per_day_per_condition(tmp_path: Path) -> None:
     lines = (ops / "ALERTS.md").read_text().splitlines()
     assert sum("refused the key" in x for x in lines) == 1
     assert sum("capture heal:" in x for x in lines) == 1
+
+
+def test_odds_auth_once_per_local_day_across_midnight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review m4: the key is the Mac's local day, the day the log file is named by. From 23:00
+    CST the ET date is already tomorrow; the same refusal must not alert twice, and the next local
+    day's first refusal must alert."""
+    ct = ZoneInfo("America/Chicago")
+    monkeypatch.setattr(wd, "LOCAL_TZ", ct)
+    ops = tmp_path / "ops"
+    _log(ops, "lineups_20261202.log", ["[2026-12-02 21:00:00] DEACTIVATED_KEY"])
+    for hh, mm, d in ((22, 50, 2), (23, 10, 2), (23, 50, 2), (0, 10, 3), (0, 50, 3)):
+        wd.check(ops, now=datetime(2026, 12, d, hh, mm, tzinfo=ct), launchctl_text="",
+                 notifier=None)  # fmt: skip
+    lines = [x for x in (ops / "ALERTS.md").read_text().splitlines() if "refused the key" in x]
+    assert len(lines) == 1  # 12-03 has no refusal in its own log yet
+    _log(ops, "lineups_20261203.log", ["[2026-12-03 00:55:00] AuthError: HTTP 401: x"])
+    for hh, mm in ((1, 0), (1, 10), (23, 50)):
+        wd.check(ops, now=datetime(2026, 12, 3, hh, mm, tzinfo=ct), launchctl_text="",
+                 notifier=None)  # fmt: skip
+    lines = [x for x in (ops / "ALERTS.md").read_text().splitlines() if "refused the key" in x]
+    assert len(lines) == 2 and "lineups_20261203.log" in lines[1]
+    a = wd.evaluate_odds_auth(datetime(2026, 12, 2, 23, 30, tzinfo=ct), ops)
+    assert [x.key for x in a] == ["localday:2026-12-02:odds-auth"]
