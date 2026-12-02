@@ -1,6 +1,7 @@
 // TEAMS: who wins tonight. The night's games with the win chances the Discover list already shows, and a way into each
 // game's props and into Explore. No new data: the same slate the home page reads.
 import { useEffect, useRef } from "preact/hooks";
+import { Q } from "../questions";
 import { api } from "../api";
 import { View, WinLegend } from "../components";
 import { longDate } from "../format";
@@ -44,7 +45,7 @@ function TeamsNight(props: { date: string; nights: string[]; onStale: (s: boolea
     <>
       <PageHead
         kicker={`${longDate(date)} · NBA`}
-        title="Team picks"
+        title={Q("teams")}
         description="Every game tonight: who is favoured, and the top scorers. Tap a player for their card."
       />
       <JobNights dates={props.nights} date={date} base="#/teams" />
@@ -83,7 +84,7 @@ export function Teams(props: { date: string | null; onStale: (s: boolean) => voi
             <TeamsNight date={date} nights={slates.map((s) => s.date)} onStale={props.onStale} />
           ) : (
             <>
-              <PageHead title="Team picks" description="Who wins, and by how much." />
+              <PageHead title={Q("teams")} description="Who is favored, and by how much." />
               <StateBlock kind="empty" title="No nights are loaded">
                 This copy of the data holds no slates, so there is nothing to show yet. Nothing is broken; check back after the nightly run.
               </StateBlock>

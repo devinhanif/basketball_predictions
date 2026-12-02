@@ -12,6 +12,7 @@ import { MARKET_ONLY, useIsAdmin, useNotices, useSearchIndex } from "./shellData
 import { useLens } from "./prefs";
 import { topHref, type Route, type TopName } from "./router";
 import { JOBS, JOBS_ORDER, jobOfRoute, type Job } from "./jobs";
+import { questionForRoute } from "./questions";
 import type { MetaLine } from "./metaWatch";
 import { Banner, Dialog } from "./ui";
 import { ShortcutsDialog, isTypingTarget } from "./Shortcuts";
@@ -418,7 +419,8 @@ export function Shell(props: { route: Route; meta: MetaLine; offline: boolean; c
   const crumbKey = crumb.join("/");
   // The tab's title names the page ("Scorecard · parlayhitters"); a game or a player adds its own name once it loads.
   useEffect(() => {
-    const label = crumb[crumb.length - 1] ?? "Discover";
+    // The title follows the page heading: the question the screen answers, where it has one, else the screen's name.
+    const label = props.route.name === "slip" || props.route.name === "combo" || props.route.name === "today" || props.route.name === "teams" || props.route.name === "props" || props.route.name === "shapes" ? (questionForRoute(props.route.name) ?? "Discover") : (crumb[crumb.length - 1] ?? "Discover");
     const named = props.route.name === "game" || props.route.name === "leg" || props.route.name === "player";
     const set = (): void => {
       let t = "";

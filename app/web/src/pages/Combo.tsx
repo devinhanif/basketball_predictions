@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { Q } from "../questions";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, type Loaded } from "../api";
 import { View } from "../components";
@@ -230,12 +231,12 @@ export function ComboPage(props: { date: string | null; view?: ComboView }) {
       {view === "slip" ? (
         <PageHead
           kicker="Slip check"
-          title="Do these legs hold together?"
+          title={Q("slip")}
           description="Lines from the same game move together, and the chance of all of them is not the product of the single chances."
           class="cb-head"
         />
       ) : (
-        <PageHead kicker="Explore" title="Combo mode" description="Lines that move if the game goes a certain way." class="cb-head" />
+        <PageHead kicker="Explore" title={Q("explore")} description="Lines that move if the game goes a certain way." class="cb-head" />
       )}
       <DoorGroup label="Go to another screen">
         {view === "slip" ? (

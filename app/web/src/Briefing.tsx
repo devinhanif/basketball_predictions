@@ -30,12 +30,12 @@ export function Briefing({ text }: { text: string }) {
     };
   }, [text]);
   return (
-    <h1 class="answer keep briefing">
+    <p class="answer keep briefing">
       <span class="sr-only">{text}</span>
       <span aria-hidden="true">
         {text.slice(0, n)}
         <i class={`caret${n >= text.length ? " idle" : ""}`} />
       </span>
-    </h1>
+    </p>
   );
 }

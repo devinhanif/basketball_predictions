@@ -3,6 +3,7 @@
 // same engine function the scripts view calls). Display locks kept: no prices, no season counts beside a model chance (SEPARATE_HISTORY),
 // nothing after tip. Season counts are never drawn on the card (the combo History tab keeps them). A line the combo file does not carry shows its chance from the game page's forecast, with no script bars.
 import type { ComponentChildren } from "preact";
+import { Q } from "../questions";
 import { useMemo, useState } from "preact/hooks";
 import { ALT_LABEL, ALT_WHY, IF_HE_PLAYS, altReading, hasChecked, NO_CHECKED, NO_SCRIPT_AT_ALT, rungMap } from "../altLines";
 import { AltPicker } from "../AltPicker";
@@ -310,6 +311,7 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
   const anyFallback = pv ? STATS.some((s) => !covered.has(s) && pv.props[s] !== undefined) : false;
   return (
     <div class="stack pc">
+      <h2 class="pc-q">{Q("card")}</h2>
       <p class="pc-desc">Every prop {name} has tonight, and how each chance changes if the game goes a certain way. Tap a chance for its range.</p>
       <header class="pc-head panel">
         <Avatar name={name} team={team?.abbr ?? null} playerId={playerId} size="lg" remote />

@@ -340,7 +340,7 @@ function check(route, lens, page, scen) {
   // On a snapshot whose every night is inside the lock window, the replay must carry the lock wording and a finished
   // game page must hide its per-prop results.
   if (allLocked && expect === "lock" && !LOCK_WORDS.some((w) => page.mainText.includes(w))) v.push("LINE_CAL lock: locked replay without the lock wording");
-  if (allLocked && /How it ended/.test(page.mainText) && /went (over|under)|\bhit\b.*\d+%/i.test(page.mainText) && !LOCK_WORDS.some((w) => page.mainText.includes(w))) {
+  if (allLocked && /How did it end\?/.test(page.mainText) && /went (over|under)|\bhit\b.*\d+%/i.test(page.mainText) && !LOCK_WORDS.some((w) => page.mainText.includes(w))) {
     v.push("LINE_CAL lock: a finished game on a locked night shows results without the lock wording");
   }
   if (allLocked) lockChecks.n += 1;

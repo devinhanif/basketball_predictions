@@ -2,6 +2,7 @@
 // calibrated-or-model tag the Discover list shows), and a door back to the game and on to the slip check. A row opens the
 // player's page. No new data and no price: a price never appears in the Learn or Explore lens, as everywhere.
 import { api } from "../api";
+import { Q } from "../questions";
 import { View } from "../components";
 import { byInterest, PropLineRow } from "../PropLine";
 import { Door, DoorGroup } from "../Doors";
@@ -48,7 +49,7 @@ function PropsNight(props: { date: string; nights: string[]; game: string | null
     <>
       <PageHead
         kicker={`${longDate(date)} · NBA`}
-        title="Player props"
+        title={Q("props")}
         description="One player, one line, one chance. The ones furthest from 50% come first."
       />
       <JobNights dates={props.nights} date={date} base="#/props" />
@@ -102,7 +103,7 @@ export function Props(props: { date: string | null; game: string | null; onStale
             <PropsNight date={date} nights={slates.map((s) => s.date)} game={props.game} onStale={props.onStale} />
           ) : (
             <>
-              <PageHead title="Player props" description="One player, one line, one chance." />
+              <PageHead title={Q("props")} description="One player, one line, one chance." />
               <StateBlock kind="empty" title="No nights are loaded">
                 This copy of the data holds no slates, so there is nothing to show yet. Nothing is broken; check back after the nightly run.
               </StateBlock>

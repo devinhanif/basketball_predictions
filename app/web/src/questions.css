@@ -1,0 +1,8 @@
+/* Headings that are questions: the player card's and Tonight's. Tokens only. */
+.pc-q {
+  margin: 0;
+  font-size: var(--fs-lg, 1.125rem);
+}
+.today-q {
+  margin: 0;
+}

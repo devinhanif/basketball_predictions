@@ -117,14 +117,14 @@
   background: var(--tonight);
   flex: none;
 }
-h1.answer {
+p.answer {
   font-size: clamp(1.5rem, 1.1rem + 2.1vw, 2.45rem);
   line-height: 1.12;
   letter-spacing: -0.025em;
   max-width: 26ch;
   text-wrap: balance;
 }
-h1.answer.pending {
+p.answer.pending {
   color: var(--muted);
 }
 .answer-src {

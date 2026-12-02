@@ -1,3 +1,4 @@
+import { Q } from "../questions";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, warmGames, type ComboResultState } from "../api";
 import { Avatar } from "../Avatar";
@@ -196,7 +197,8 @@ function Night(props: { date: string; nights: string[]; onStale: (s: boolean) =>
             <span class="tonight-dot" aria-hidden="true" />
             {longDate(date)} · NBA
           </div>
-          {head ? <Briefing text={head.replace(/ · /g, "\u00a0· ")} /> : <h1 class="answer pending">Reading the night&hellip;</h1>}
+          <h1 class="page-heading-title today-q">{Q("tonight")}</h1>
+          {head ? <Briefing text={head.replace(/ · /g, "\u00a0· ")} /> : <p class="answer pending">Reading the night&hellip;</p>}
         </div>
       </header>
       <div class="disc-toolbar">

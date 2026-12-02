@@ -229,7 +229,7 @@ describe("the screens", () => {
     const { FinderTab } = await import("./ComboFinder");
     const { BEST_OF_MANY_SENTENCE, FINDER_RULE_SENTENCE } = await import("./finder");
     const out = render(h(FinderTab, { ctx: { payload: P, clock: "2024-11-12T12:00:00Z", teams: new Map() } }));
-    expect(out).toContain("Find a parlay");
+    expect(out).toContain("What fits what I believe?");
     expect(out).toContain("Use alt lines");
     expect(out).toContain("Safer");
     expect(out).toContain("Longer shot");

@@ -1222,7 +1222,7 @@ textarea:focus-visible {
 .today-head .kicker {
   letter-spacing: var(--track-kicker);
 }
-h1.answer {
+p.answer {
   font-size: clamp(1.55rem, 1.1rem + 1.7vw, 2.25rem);
   letter-spacing: var(--track-title);
   line-height: 1.15;

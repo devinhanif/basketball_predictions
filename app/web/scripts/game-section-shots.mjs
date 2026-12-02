@@ -15,7 +15,7 @@ const shot = async (file, clip) => {
   const r = await b.send("Page.captureScreenshot", { format: "png", ...(clip ? { clip: { ...clip, scale: 1 } } : {}), captureBeyondViewport: true });
   writeFileSync(join(outDir, file), Buffer.from(r.result.data, "base64"));
 };
-const SECTIONS = ["How these teams play", "What the sportsbooks say"];
+const SECTIONS = ["How do these teams play?", "What do the sportsbooks say?"];
 for (const id of ids) {
   for (const t of [
     { w: 375, lens: "base", theme: "light", mode: "simple" },
@@ -50,7 +50,7 @@ for (const id of ids) {
       await b.ev(`document.querySelectorAll('.mk details').forEach((d,i)=>{ if(i<3) d.open=true }); 0`);
       await sleep(300);
       must((await b.ev(`document.documentElement.scrollWidth - innerWidth`)) <= 0, `${tag}: open book lists make the page scroll sideways`);
-      const c3 = await b.ev(`(()=>{const h=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==='What the sportsbooks say'); const s=h?.closest('section'); if(!s) return null; const r=s.getBoundingClientRect(); return {x:0,y:r.top+scrollY,width:innerWidth,height:Math.min(r.height,2600)}})()`);
+      const c3 = await b.ev(`(()=>{const h=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==='What do the sportsbooks say?'); const s=h?.closest('section'); if(!s) return null; const r=s.getBoundingClientRect(); return {x:0,y:r.top+scrollY,width:innerWidth,height:Math.min(r.height,2600)}})()`);
       if (c3) await shot(`${tag}-books-open.png`, c3);
     }
   }

@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { Q } from "./questions";
 import { api } from "./api";
 import { Avatar } from "./Avatar";
 import { Explain, View } from "./components";
@@ -360,7 +361,7 @@ export function ExplorePanel(props: { gameId: string; playerId: number; stat: st
   const [state, reload] = useLoad(() => api.card(props.gameId, props.playerId, props.stat), [props.gameId, props.playerId, props.stat]);
   return (
     <section class="panel explore" aria-label="What if">
-      <h2>{props.lens === "market" ? "Price and what-ifs" : "What if?"}</h2>
+      <h2>{props.lens === "market" ? "Price and what-ifs" : Q("whatif")}</h2>
       <p class="small muted">Everything below is worked out in your browser from the stored forecast. Nothing is saved or scored.</p>
       <View state={state} reload={reload} errorLevel={2}>
         {(card) => (

@@ -1,6 +1,7 @@
 // The parlay finder (Devin, 2026-12-01): say what you think (a team wins, or nothing), how many legs, and get up to five parlays across tonight's
 // games, alt lines included. A betting assistant's analysis: chances only (prices appear only with the betting switch on, in a separate slot).
 import { useMemo, useState } from "preact/hooks";
+import { Q } from "../questions";
 import { nPlus } from "../altLines";
 import { FinderPricesSlot } from "../BetSlots";
 import { useMode } from "../prefs";
@@ -129,7 +130,7 @@ export function FinderTab(props: { ctx: Ctx }) {
   return (
     <div class="stack cb-finder">
       <section class="panel" aria-labelledby="cf-h">
-        <h2 id="cf-h">Find a parlay</h2>
+        <h2 id="cf-h">{Q("finder")}</h2>
         <p class="small muted">Say what you think, or nothing, and how many legs. You get up to five parlays across tonight's games, using lines with a checked chance.</p>
 
         <div class="field">

@@ -1,6 +1,7 @@
 // "How these teams play" on the game page, in both lenses and both looks: the four factors and pace as dots on one scale (position, not bar length), the league's value
 // marked, the games each number rests on beside it. Facts about games already played, never a forecast.
 import { InfoGlyph, Pop } from "../ui/Pop";
+import { Q } from "../questions";
 import { api } from "../api";
 import { longDate } from "../format";
 import { useMode } from "../prefs";
@@ -123,7 +124,7 @@ export function HowTheyPlay(props: { gameId: string; showPlayed: boolean }) {
   if (state.status === "error") {
     return (
       <section class="panel hf" aria-labelledby="hf-title">
-        <h2 id="hf-title">How these teams play</h2>
+        <h2 id="hf-title">{Q("game-teams")}</h2>
         <p class="muted small" role="status">
           Could not load this section. <button type="button" class="btn" onClick={reload}>Try again</button>
         </p>
@@ -133,7 +134,7 @@ export function HowTheyPlay(props: { gameId: string; showPlayed: boolean }) {
   if (!state.data.available) return null;
   return (
     <section class="panel hf" aria-labelledby="hf-title">
-      <h2 id="hf-title">How these teams play</h2>
+      <h2 id="hf-title">{Q("game-teams")}</h2>
       <FactorsBody f={state.data} showPlayed={props.showPlayed} />
     </section>
   );

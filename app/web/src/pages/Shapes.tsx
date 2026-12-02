@@ -1,5 +1,6 @@
 // "Eight ways a game goes": a static Learn page. Hindsight, not a forecast; its content is shapes.ts (nothing is fetched, nothing is about tonight).
 import { count } from "../format";
+import { Q } from "../questions";
 import { longDate } from "../time";
 import { topHref } from "../router";
 import { exampleText, SHAPES, SHAPES_FRAME, SHAPES_SOURCE, signedPts, type Shape } from "../shapes";
@@ -37,8 +38,8 @@ export function Shapes() {
   return (
     <div class="stack shapes-page pb-page">
       <PageHead
-        kicker="Learn"
-        title="Eight ways a game goes"
+        kicker="Learn: eight ways a game goes"
+        title={Q("shapes")}
         description="Games grouped by what happened in them, with a real example of each. For understanding, not for picking."
       />
       <section class="panel shapes-frame" aria-labelledby="shapes-frame-h">

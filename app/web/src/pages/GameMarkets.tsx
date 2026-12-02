@@ -2,6 +2,7 @@
 // total and each half, every chance named as the market's. Our own number sits beside the winner only (the page's win_probability, the game model's, which is
 // not checked against results); the spread, the total and the halves have no number of ours, and the section says so once. Exchanges and prediction markets are not here.
 import { api } from "../api";
+import { Q } from "../questions";
 import { InfoGlyph, Pop } from "../ui/Pop";
 import { useMode } from "../prefs";
 import { Explain } from "../components";
@@ -137,7 +138,7 @@ export function GameMarkets(props: { gameId: string; home: Team; away: Team; wp:
   if (!props.market || state.status !== "ready" || state.data === null || !state.data.available) return null;
   return (
     <section class="panel mk" aria-labelledby="mk-title">
-      <h2 id="mk-title">What the sportsbooks say</h2>
+      <h2 id="mk-title">{Q("game-markets")}</h2>
       <MarketsBody m={state.data} home={props.home} away={props.away} wp={props.wp} />
     </section>
   );

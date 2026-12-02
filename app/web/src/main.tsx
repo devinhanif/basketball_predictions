@@ -24,6 +24,7 @@ import "./terminal.css";
 import "./uipass.css";
 import "./team.css";
 import "./shapes.css";
+import "./questions.css";
 
 applyTheme(getPrefs().theme);
 applyDensity(getPrefs().density);

@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { Q } from "../questions";
 import { AddToSlipSlot } from "../BetSlots";
 import { byInterest, keyPropOf, PropLineRow } from "../PropLine";
 import { api } from "../api";
@@ -109,7 +110,7 @@ function Body({ g }: { g: GameDetail }) {
       <section class="panel">
         <div class="row between wrap">
           <div>
-            <h2>How it ended</h2>
+            <h2>{Q("game-result")}</h2>
             <p class="small muted" style={{ margin: 0 }}>
               Spoilers are hidden so you can read the forecast first.
             </p>
@@ -144,7 +145,7 @@ function Body({ g }: { g: GameDetail }) {
 
       <section class="panel">
         <div class="row between wrap">
-          <h2>Player lines</h2>
+          <h2>{Q("game-lines")}</h2>
           <Tabs
             label="Team"
             idBase="game-team"

@@ -147,7 +147,7 @@ html[data-mode="analyst"] .early-tag {
 }
 
 /* ---- 4. the briefing, typed like a terminal ---- */
-h1.briefing {
+p.briefing {
   font-family: var(--mono);
   font-size: var(--fs-lg);
   font-weight: 600;
@@ -864,7 +864,7 @@ html[data-mode="simple"] .mb-end b {
 .quiet-note {
   max-width: 960px;
 }
-h1.answer.briefing {
+p.answer.briefing {
   max-width: none;
 }
 
