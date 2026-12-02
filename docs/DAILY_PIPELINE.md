@@ -760,7 +760,10 @@ can never change a morning or pretip exit code, and a slow Drive upload in the m
   **What it buys (adversary F3, 2026-11-09)**: the build pairs a line with a forecast row only when `received_at <= made_at` of that row, and the store does not re-insert an unchanged row, so a row unchanged
   since the morning keeps its morning `made_at` and its morning lines. Newer lines reach the app only for forecast rows re-inserted after the line arrived (measured 11-09: at best about 165 of 409 keys with
   posted lines; 28 at the 10:38 build). The pairing fix is a separate `nba.export` change. Known-at rules are unchanged (they live in `nba.export`; post-tip lines and forecasts are excluded and counted in the manifest).
-  **Guards**: a build whose manifest has `lines.status` other than `ok` is not swapped over a same-day export whose lines were `ok` (rc 2: retried, then an alert, last export kept, no state written); a run has a
+  **Guards**: a build whose manifest has `lines.status` other than `ok` is not swapped over a same-day export whose lines were `ok` (rc 2: retried, then an alert, last export kept, no state written); the same holds for
+  `game_lines.status` `locked` (transient) over a same-day export whose `game_lines` was `ok` (2026-12-01). Any other failed `game_lines` status (`error:<Type>`, `no_table`, ...) is likely persistent, so it IS swapped in (prop
+  lines stay fresh; the team-markets panel is empty), named in the END heartbeat `reason`, and alerted in `data/ops/ALERTS.md` once per export date per status (`game_lines_alerted` in `app-export.state.json`);
+  `ok`, `disabled` or no `game_lines` block never alert; `team_game_factors` is not guarded; a run has a
   600 s deadline (each attempt `min(900, remaining)`, none starts with under 240 s left); one instance at a time (`data/ops/app_export_lock`, a dead owner's lock is cleared); `.latest.stage.<pid>` / `.latest.old.<pid>`
   of dead pids are removed at start; the state-file write cannot fail the run; any crash still writes the END heartbeat and an alert; two failed builds for the same pretip run record a skip (`app-export.fail.json`,
   watchdog alerts after two skips) instead of rebuilding until a newer pretip run ends. Last slot 23:05 (23:35 is a no-op).

@@ -25,7 +25,9 @@ Once the morning job has finished cleanly it runs ``python -m nba.export build -
   reach the app only for forecast rows re-inserted after the line arrived (measured 2026-11-09: at best about 165 of 409 keys with posted lines,
   28 at the 10:38 build). The pairing itself is nba.export's and is not changed here.
   Guards: a build whose manifest says lines ``locked``/``absent`` is NOT swapped over a same-day export whose lines were ``ok`` (treated as rc 2:
-  retried, then an alert, the last export kept, no state written); one run has a 600 s deadline (an attempt gets min(900, remaining) and none
+  retried, then an alert, the last export kept, no state written), and the same for a ``game_lines`` block that is ``locked`` over a
+  same-day ``game_lines`` ``ok`` (2026-12-01); any other failed ``game_lines`` status (``error:<Type>``, ``no_table``, ...) is swapped in so
+  prop lines stay fresh, put in the heartbeat ``reason`` and alerted once per export date per status (state file ``game_lines_alerted``); one run has a 600 s deadline (an attempt gets min(900, remaining) and none
   starts with under 240 s left, so the job lets go of nba.duckdb before the next pretip run); one instance at a time (``data/ops/app_export_lock``);
   staging directories of dead pids are removed at start; two failed builds for the same pretip run back off (a recorded skip) until a newer
   pretip run ends. A failed re-export keeps the last good export, exits non-zero for the watchdog and appends a line to ``data/ops/ALERTS.md``.
@@ -263,26 +265,53 @@ def remove_orphan_stages(export_dir: Path, final_name: str = "latest") -> list[s
     return gone
 
 
+#: ``game_lines`` statuses that are a choice, not a failure (``disabled`` = ``--no-team-markets``): never alerted
+GAME_LINES_CHOSEN = ("ok", "disabled")
+#: the one transient ``game_lines`` failure (the capture store's lock outlasted the retry): refused over a same-day ``ok``, retried
+GAME_LINES_TRANSIENT = "locked"
+
+
+def _block_status(manifest: dict[str, object], key: str) -> tuple[bool, object]:
+    """``(block present, its status)``: a block with no status is present with status None (malformed, not a choice)."""
+    block = manifest.get(key)
+    return (True, block.get("status")) if isinstance(block, dict) else (key in manifest, None)
+
+
+def game_lines_failure(export: Path) -> str | None:
+    """The ``game_lines`` status of an export when that block is present and failed (anything but ``ok``/``disabled``), else None.
+    Such an export IS swapped in (prop lines stay fresh) and alerted once per export date per status (2026-12-01)."""
+    try:
+        has_gl, st = _block_status(json.loads((export / "manifest.json").read_text()), "game_lines")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return None if not has_gl or st in GAME_LINES_CHOSEN else str(st)
+
+
 def lines_regression(stage: Path, out: Path, today: date) -> str | None:
     """Why the staged export must not replace the current one, or None. A stage manifest that cannot be read is refused; a stage whose
-    lines status is not ``ok`` is refused when the current export is today's and has lines ``ok`` (a locked market store is not an export)."""
+    lines status is not ``ok`` is refused when the current export is today's and has lines ``ok`` (a locked market store is not an export).
+    ``game_lines`` (2026-12-01, adversary M1 follow-up): only the transient ``locked`` is refused over a same-day ``game_lines`` ``ok``; any
+    other failure (``error:<Type>``, ``no_table``, ...) is likely persistent and swaps, so prop lines stay fresh, and is alerted once a day
+    (``game_lines_failure``). ``team_game_factors`` is not guarded (see docs/reviews/game_lines_guard_2026-12-01.md)."""
     try:
         new = json.loads((stage / "manifest.json").read_text())
         new_status = (new.get("lines") or {}).get("status")
+        has_gl, new_gl = _block_status(new, "game_lines")
     except (OSError, ValueError, AttributeError):
         return "staged manifest unreadable"
     try:
         cur = json.loads((out / "manifest.json").read_text())
-        cur_ok = (
-            str(cur.get("export_date")) == today.isoformat()
-            and (cur.get("lines") or {}).get("status") == "ok"
-        )
+        same_day = str(cur.get("export_date")) == today.isoformat()
+        cur_ok = same_day and (cur.get("lines") or {}).get("status") == "ok"
+        cur_gl_ok = same_day and _block_status(cur, "game_lines")[1] == "ok"
     except (OSError, ValueError, AttributeError):
         return None
     if cur_ok and new_status != "ok":
         return (
             f"staged export has lines status {new_status!r} over a same-day export with lines 'ok'"
         )
+    if cur_gl_ok and has_gl and new_gl == GAME_LINES_TRANSIENT:
+        return f"staged export has game_lines status {new_gl!r} over a same-day export with game_lines 'ok'"
     return None
 
 
@@ -532,6 +561,7 @@ def _run_locked(
         if rc != RC_LOCKED or attempt == retries:
             break
         sleep(wait_s)
+    note = ""
     if rc == 0:
         try:
             swap_dir(stage, out)
@@ -539,22 +569,37 @@ def _run_locked(
             say(f"swap failed: {exc}")
             rc = 1
         else:  # only a swapped-in export moves the reference: a failed build must not hide a pretip run
+            gl_bad = game_lines_failure(out)
+            alerted: list[
+                str
+            ] = []  # game_lines statuses already alerted for today's export (the state file)
+            with contextlib.suppress(OSError, ValueError, AttributeError, TypeError):
+                st = json.loads((hb_dir / STATE_FILE).read_text())
+                if st.get("export_date") == today.isoformat():
+                    alerted = [str(s) for s in st.get("game_lines_alerted", [])]
+            first = gl_bad is not None and gl_bad not in alerted
+            if gl_bad is not None:
+                note = f"game_lines status {gl_bad!r}: team markets are empty in today's export; prop lines published"
+                say(note)
             try:
                 _write_json(
                     hb_dir / STATE_FILE,
                     {
                         "export_date": today.isoformat(),
                         "build_start_ts": now.astimezone().isoformat(),
+                        "game_lines_alerted": sorted({*alerted, *([gl_bad] if gl_bad else [])}),
                     },
                 )
             except OSError as exc:
                 say(f"state file not written ({exc}); the manifest's made_at stands in")
+            if first:
+                _alert(ops, note)  # once per export date per status
     shutil.rmtree(stage, ignore_errors=True)
     if rc == 0:
         (hb_dir / f"{JOB}.skip.json").unlink(missing_ok=True)
         (hb_dir / FAIL_FILE).unlink(missing_ok=True)
         say(f"exported to {out}")
-        beat(True, 0, "ok", "")
+        beat(True, 0, "ok", note)
     else:
         say(f"FAILED rc={rc}; the previous export stays in place")
         _note_failure(hb_dir, today, now)
