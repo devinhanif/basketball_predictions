@@ -82,4 +82,4 @@ export function evidenceLine(e: (typeof MARKET_EVIDENCE)[number]): string {
 }
 
 export const MARKET_EVIDENCE_METHOD =
-  "Log loss difference is our game model's minus the market's, so above 0 means the market was better. Intervals are game-clustered 95% intervals, against Pinnacle's de-vigged price 60 minutes before tip.";
+  "Log loss difference is our game model's minus the market's, so above 0 means the market was better. Intervals are game-clustered 95% intervals, against Pinnacle's de-vigged price 60 minutes before tip (a consensus of other books for the 51 and 36 games Pinnacle did not price).";
