@@ -1,3 +1,38 @@
+# HANDOFF 2026-12-01 23:15 CST (session 12-01 16:00 -> 23:15; on autopilot from 17:12, wrapped up before the 01:15 end of the window because the queue was done; START A FRESH SESSION; read this block first)
+
+**Phone summary for Devin:**
+1. **Nothing was merged, frozen, or run against the holdout.** Main got docs only. Everything below is on pushed branches waiting for you.
+2. **App v2 is reviewed and APPROVED, waiting for your phone look:** agent/app-play-nights at 88e5c96a. Link while the Mac stays awake: https://tip-mailing-alerts-motor.trycloudflare.com (same Wi-Fi: http://10.0.0.147:4291). If it is dead, run `bash app/scripts/stage_link.sh` in ~/Downloads/nba-wt-play-nights for a new one. New on it: four factors and pace, team markets (Market side only), Kalshi's ask per rung (betting on only), the finder with team win as a what-if only.
+3. **Round 2b is built on its own branch, not on that link:** agent/app-round2b 5dd0f1b3: "How can a game go?" (the eight game types), every screen titled by its question, and "What the forecast is looking at" (up to three stored facts beside a checked chance: projected minutes against his last ten, starts, teammates out). Its review found three things to fix and no wrong number on real data (0 of 6,097 facts dated after the forecast); the fixes are in, read by me, and NOT yet re-read by the reviewer, so it is not called ready.
+4. **Two ops fixes are ready, each needs your go and a replay oracle run outside game hours:** the Drive backup (agent/steward-backup-checkpoints 27c8764a; failing every morning since 11-20, which is why daily-morning shows rc=6) and the export guard for team lines (agent/steward-game-lines-guard 33e6467c).
+5. **GAME_SCRIPTS_FORWARD rev 4 is ready to freeze on your five answers** (agent/modeler-game-scripts-forward-3 b5ad8354): regular game added as a fifth scored script. Target freeze 12-10, hard deadline 12-28.
+6. **LINE_CAL_LIVE:** 185 of 200 games at 16:55 CST on 12-01. Expect 200 on the 12-02 or 12-03 slate; the look is the morning after, on your go, holdout row first.
+7. **Your Rockets bets, if you placed them, both lost** (Houston won 119-114): Sengun made 0 of 2 threes; Thompson had 2 rebounds (Barnes had 9 assists, so that leg hit). Both were labelled no edge. Tell me the fills and I will log them as your picks.
+
+**Your decisions, in the order I would take them:**
+1. Phone look at v2 (the reviewer's list is in docs/reviews/app_round2_fixes_adversary_2026-12-01.md on agent/adversary-app-round2-fixes), then go or no-go to merge the app stack (app/ only, no oracle needed).
+2. Team win in the finder: stays a what-if only (now), or comes back as a leg with the de-vigged moneyline labelled as the market's. Separately, the win bar on Today, Teams and each game page shows our game model's win chance, which is not checked against results; on v2 that label is only in the Market-side section (round 2b puts it under every bar). Say if you want the bar itself gone or kept.
+3. Backup fix: go to merge after an oracle run. Export guard: same.
+4. GAME_SCRIPTS_FORWARD C1 to C5 (defaults: shifts descriptive, regular out of family D, product rule, 750 games with a 2027-03-28 backstop, freeze by 12-10). The app does not yet serve the regular game's chance or the fan labels.
+5. What "daily ingest green for the 3 days before the look" means for LINE_CAL_LIVE (proposal in DECISIONS, 12-01), and the look's go when 200 lands.
+6. Roster source: ROSTER_OFFICIAL_THROUGH lapsed on 11-30, so 12-01 ran on the "recent" source and coverage says roster_files 0/16. Extend it, or let it lapse and fix the coverage check.
+7. Agent commits: CLAUDE.md says agents work on pushed branches; the agent files say "Never: Commit". Tonight agents committed by path on their own branches (logged as a deviation). Which text wins.
+8. Round 2b after you have seen v2: keep, change or drop each of the three units. Three provisional choices of mine to confirm or overturn: the Teams heading is now "Who does our model favor tonight?"; every win bar now carries "Our game model's number is not checked against results." in the open (on v2 as you see it tonight, that label is only in the Market-side section); opponent pace was cut from the facts block because the prop model does not use it. And the line "Started k of his last n games" beside a chance: the reviewer says keep (it counts starts, not the stat, and the model uses it); it is close to the no-hit-count rule, so it is yours.
+9. Tap targets: with the real data folder present, the visual gate fails 8 of 36 captures on Discover and History at phone width with Market side shown (two links and the October chart bars are under 44 px). It is on the approved tip too and no review saw it. On your phone look, try tapping "See all signals" and "Open Model History"; say whether to fix before the merge or after.
+10. Keep the Mac on AC (19:09 battery alert tonight; the Kalshi gaps of 11-25 to 11-30 were the Mac asleep).
+
+**Next session, in order (after your answers):**
+1. Merge the app stack on your go; restart JARVIS only if you ask (app/ is off the live path).
+2. Oracle runs for the two steward branches (holdout row first; drafts are in docs/reviews/backup_checkpoints_fix_2026-12-01.md and game_lines_guard_2026-12-01.md on those branches), outside a game window.
+3. LINE_CAL_LIVE counts check each morning (`status`, counts only) until 200.
+4. Round 2b: one adversary diff re-read of 811dfa13..5dd0f1b3 (review: docs/reviews/app_round2b_adversary_2026-12-01.md on agent/adversary-app-round2b fec19189; the fix list is the 22:53 DECISIONS row), batched with whatever Devin changes; then his phone look of it. Run the visual gate once in a worktree whose data folder points at main's data (that is what exposed the tap targets).
+5. Freeze GAME_SCRIPTS_FORWARD after C1 to C5 (min-data gate is in the rev 4 text; pre-freeze read done on rev 3, the three MUSTs applied in rev 4 and read by the main session, not re-read by the adversary).
+6. Roadmap phase 2 (facts layer) after the app merge; phase 3 needs Ollama installed.
+
+**Not done, recorded only:** watchdog does not surface the app-export heartbeat reason; no alert when team_game_factors is empty; percents in the Simple look (U1); a pre-registered test of the finder's own picks; /api/desk and /api/top-parlays 404 on the stage because those files are not in the export (expected).
+
+**Records:** DECISIONS rows of 12-01 17:13 onward (scope, corrections, each branch's state); PREDICTIONS_LEDGER (16 review priors scored tonight, Brier 0.197; the game-script priors score at the look); retro docs/reviews/retro_2026-12-02.md. Reviews on their branches: app_finder_adversary, GAME_SCRIPTS_FORWARD_prefreeze_rev3, app_round2_adversary, app_round2_fixes_adversary, app_round2b_adversary (all dated 2026-12-01). Worktrees made tonight, safe to remove after the merges: nba-wt-{adv-app-finder,backup-fix,game-scripts-3,adv-game-scripts-3,game-lines-guard,adv-app-round2,app-fixes,adv-app-round2-fixes,adv-app-round2b}. Scratch for Devin to delete: ~/Downloads/nba-scratch-1201 (the stage script now lives in app/scripts on the app branch).
+
 # HANDOFF 2026-12-01 15:5x CST (session 11-30 17:08 -> 12-01 16:00; START A FRESH SESSION; read this block first)
 
 **Phone summary for Devin:**
