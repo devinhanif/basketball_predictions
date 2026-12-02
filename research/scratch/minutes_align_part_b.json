@@ -1,0 +1,591 @@
+{
+ "n_games": 1318,
+ "n_games_proxy_tip": 0,
+ "n_roster_rows_out_removed": 4776,
+ "roster_rows_without_state": 0,
+ "equivalence_rows": 32904,
+ "equivalence_max_abs_diff_p": 0.0,
+ "equivalence_max_abs_diff_mu": 0.0,
+ "n_roster_rows": 37114,
+ "n_team_games": 2636,
+ "off_roster_played_rows": 652,
+ "off_roster_minutes_per_team_game": 2.87,
+ "off_roster_share_of_played_minutes": 0.0119,
+ "played_rows": 27545,
+ "overall": {
+  "bias_mu_minus_y": [
+   0.4311,
+   0.2933,
+   0.5823
+  ],
+  "mae": [
+   6.1283,
+   6.0549,
+   6.2023
+  ],
+  "rmse_sq": [
+   60.391,
+   58.9646,
+   62.0077
+  ],
+  "brier_play": [
+   0.1618,
+   0.1584,
+   0.1657
+  ],
+  "play_rate": 0.7422,
+  "mean_p": 0.8198
+ },
+ "game_length_hindsight": {
+  "sse_reduction_share": [
+   0.0238,
+   0.0177,
+   0.0302
+  ],
+  "rows_in_ot_games": 1188,
+  "sse_total": 1663470.0,
+  "sse_after": 1623804.0
+ },
+ "by_class": {
+  "k1_starters_out": [
+   {
+    "value": "0",
+    "n_rows": 28529,
+    "n_played": 20810,
+    "n_games": 1217,
+    "play_rate": 0.729,
+    "mean_p": 0.823,
+    "brier": [
+     0.1648,
+     0.1607,
+     0.1694
+    ],
+    "bias": [
+     0.9737,
+     0.8239,
+     1.1128
+    ],
+    "mae": [
+     5.995,
+     5.9108,
+     6.0748
+    ],
+    "share_sse": [
+     0.7252,
+     0.7051,
+     0.7465
+    ],
+    "share_rows_played": 0.7555
+   },
+   {
+    "value": "1",
+    "n_rows": 7305,
+    "n_played": 5683,
+    "n_games": 485,
+    "play_rate": 0.778,
+    "mean_p": 0.811,
+    "brier": [
+     0.1523,
+     0.1459,
+     0.159
+    ],
+    "bias": [
+     -0.8211,
+     -1.1044,
+     -0.5638
+    ],
+    "mae": [
+     6.3383,
+     6.1961,
+     6.4832
+    ],
+    "share_sse": [
+     0.2183,
+     0.1994,
+     0.2363
+    ],
+    "share_rows_played": 0.2063
+   },
+   {
+    "value": "2+",
+    "n_rows": 1280,
+    "n_played": 1052,
+    "n_games": 106,
+    "play_rate": 0.822,
+    "mean_p": 0.793,
+    "brier": [
+     0.1495,
+     0.1325,
+     0.1682
+    ],
+    "bias": [
+     -3.538,
+     -4.1703,
+     -2.8826
+    ],
+    "mae": [
+     7.629,
+     7.1879,
+     8.0946
+    ],
+    "share_sse": [
+     0.0565,
+     0.0448,
+     0.0691
+    ],
+    "share_rows_played": 0.0382
+   }
+  ],
+  "k2_returning": [
+   {
+    "value": "False",
+    "n_rows": 32368,
+    "n_played": 26494,
+    "n_games": 1318,
+    "play_rate": 0.819,
+    "mean_p": 0.841,
+    "brier": [
+     0.125,
+     0.1219,
+     0.1284
+    ],
+    "bias": [
+     0.2062,
+     0.0693,
+     0.3509
+    ],
+    "mae": [
+     6.0524,
+     5.9772,
+     6.1314
+    ],
+    "share_sse": [
+     0.9434,
+     0.9374,
+     0.9493
+    ],
+    "share_rows_played": 0.9618
+   },
+   {
+    "value": "True",
+    "n_rows": 4746,
+    "n_played": 1051,
+    "n_games": 1207,
+    "play_rate": 0.221,
+    "mean_p": 0.677,
+    "brier": [
+     0.4127,
+     0.4009,
+     0.4247
+    ],
+    "bias": [
+     6.101,
+     5.6318,
+     6.6113
+    ],
+    "mae": [
+     8.0401,
+     7.7085,
+     8.3755
+    ],
+    "share_sse": [
+     0.0566,
+     0.0507,
+     0.0626
+    ],
+    "share_rows_played": 0.0382
+   }
+  ],
+  "k3_b2b": [
+   {
+    "value": "False",
+    "n_rows": 31276,
+    "n_played": 23110,
+    "n_games": 1261,
+    "play_rate": 0.739,
+    "mean_p": 0.82,
+    "brier": [
+     0.1617,
+     0.1578,
+     0.1655
+    ],
+    "bias": [
+     0.5015,
+     0.3571,
+     0.6491
+    ],
+    "mae": [
+     6.0964,
+     6.026,
+     6.1768
+    ],
+    "share_sse": [
+     0.8273,
+     0.8075,
+     0.8452
+    ],
+    "share_rows_played": 0.839
+   },
+   {
+    "value": "True",
+    "n_rows": 5838,
+    "n_played": 4435,
+    "n_games": 365,
+    "play_rate": 0.76,
+    "mean_p": 0.817,
+    "brier": [
+     0.1624,
+     0.1547,
+     0.1709
+    ],
+    "bias": [
+     0.0641,
+     -0.278,
+     0.4102
+    ],
+    "mae": [
+     6.2942,
+     6.1171,
+     6.4823
+    ],
+    "share_sse": [
+     0.1727,
+     0.1548,
+     0.1925
+    ],
+    "share_rows_played": 0.161
+   }
+  ],
+  "k4_new_team": [
+   {
+    "value": "False",
+    "n_rows": 35667,
+    "n_played": 26752,
+    "n_games": 1318,
+    "play_rate": 0.75,
+    "mean_p": 0.824,
+    "brier": [
+     0.1584,
+     0.1548,
+     0.1623
+    ],
+    "bias": [
+     0.3586,
+     0.2175,
+     0.5051
+    ],
+    "mae": [
+     6.0961,
+     6.022,
+     6.1738
+    ],
+    "share_sse": [
+     0.9623,
+     0.9569,
+     0.9672
+    ],
+    "share_rows_played": 0.9712
+   },
+   {
+    "value": "True",
+    "n_rows": 1447,
+    "n_played": 793,
+    "n_games": 688,
+    "play_rate": 0.548,
+    "mean_p": 0.713,
+    "brier": [
+     0.2471,
+     0.2341,
+     0.2611
+    ],
+    "bias": [
+     2.8768,
+     2.236,
+     3.5364
+    ],
+    "mae": [
+     7.213,
+     6.8143,
+     7.5931
+    ],
+    "share_sse": [
+     0.0377,
+     0.0328,
+     0.0431
+    ],
+    "share_rows_played": 0.0288
+   }
+  ],
+  "k5_status": [
+   {
+    "value": "available",
+    "n_rows": 711,
+    "n_played": 568,
+    "n_games": 425,
+    "play_rate": 0.799,
+    "mean_p": 0.825,
+    "brier": [
+     0.1291,
+     0.1133,
+     0.1449
+    ],
+    "bias": [
+     0.6486,
+     -0.0546,
+     1.3411
+    ],
+    "mae": [
+     6.084,
+     5.6919,
+     6.5312
+    ],
+    "share_sse": [
+     0.0202,
+     0.0168,
+     0.0239
+    ],
+    "share_rows_played": 0.0206
+   },
+   {
+    "value": "doubtful",
+    "n_rows": 205,
+    "n_played": 3,
+    "n_games": 171,
+    "play_rate": 0.015,
+    "mean_p": 0.857,
+    "brier": [
+     0.7464,
+     0.7181,
+     0.7783
+    ],
+    "bias": [
+     6.1151,
+     -4.9675,
+     18.2364
+    ],
+    "mae": [
+     9.4267,
+     4.9675,
+     18.2364
+    ],
+    "share_sse": [
+     0.0002,
+     0.0,
+     0.0007
+    ],
+    "share_rows_played": 0.0001
+   },
+   {
+    "value": "not listed",
+    "n_rows": 33796,
+    "n_played": 25436,
+    "n_games": 1318,
+    "play_rate": 0.753,
+    "mean_p": 0.815,
+    "brier": [
+     0.1512,
+     0.1473,
+     0.1554
+    ],
+    "bias": [
+     0.427,
+     0.2881,
+     0.5749
+    ],
+    "mae": [
+     6.1684,
+     6.0937,
+     6.2472
+    ],
+    "share_sse": [
+     0.9328,
+     0.927,
+     0.9386
+    ],
+    "share_rows_played": 0.9234
+   },
+   {
+    "value": "probable",
+    "n_rows": 633,
+    "n_played": 588,
+    "n_games": 403,
+    "play_rate": 0.929,
+    "mean_p": 0.908,
+    "brier": [
+     0.0611,
+     0.0469,
+     0.0749
+    ],
+    "bias": [
+     -0.031,
+     -0.6542,
+     0.5772
+    ],
+    "mae": [
+     5.5496,
+     5.1252,
+     5.9522
+    ],
+    "share_sse": [
+     0.0184,
+     0.0151,
+     0.0216
+    ],
+    "share_rows_played": 0.0213
+   },
+   {
+    "value": "questionable",
+    "n_rows": 1769,
+    "n_played": 950,
+    "n_games": 848,
+    "play_rate": 0.537,
+    "mean_p": 0.881,
+    "brier": [
+     0.347,
+     0.3257,
+     0.3664
+    ],
+    "bias": [
+     0.6775,
+     0.151,
+     1.1293
+    ],
+    "mae": [
+     5.4265,
+     5.16,
+     5.7422
+    ],
+    "share_sse": [
+     0.0283,
+     0.0249,
+     0.0319
+    ],
+    "share_rows_played": 0.0345
+   }
+  ],
+  "k6_role": [
+   {
+    "value": "fringe",
+    "n_rows": 15904,
+    "n_played": 8028,
+    "n_games": 1318,
+    "play_rate": 0.505,
+    "mean_p": 0.69,
+    "brier": [
+     0.276,
+     0.2709,
+     0.2815
+    ],
+    "bias": [
+     3.8833,
+     3.637,
+     4.1373
+    ],
+    "mae": [
+     7.3535,
+     7.2341,
+     7.4816
+    ],
+    "share_sse": [
+     0.3795,
+     0.3671,
+     0.3926
+    ],
+    "share_rows_played": 0.2915
+   },
+   {
+    "value": "rotation",
+    "n_rows": 10560,
+    "n_played": 9397,
+    "n_games": 1318,
+    "play_rate": 0.89,
+    "mean_p": 0.88,
+    "brier": [
+     0.1032,
+     0.0973,
+     0.109
+    ],
+    "bias": [
+     -0.2092,
+     -0.4145,
+     -0.0109
+    ],
+    "mae": [
+     6.1747,
+     6.0628,
+     6.2912
+    ],
+    "share_sse": [
+     0.3529,
+     0.3412,
+     0.3634
+    ],
+    "share_rows_played": 0.3412
+   },
+   {
+    "value": "starter",
+    "n_rows": 10650,
+    "n_played": 10120,
+    "n_games": 1318,
+    "play_rate": 0.95,
+    "mean_p": 0.954,
+    "brier": [
+     0.0495,
+     0.0454,
+     0.0536
+    ],
+    "bias": [
+     -1.7129,
+     -1.907,
+     -1.5024
+    ],
+    "mae": [
+     5.1132,
+     5.0053,
+     5.222
+    ],
+    "share_sse": [
+     0.2676,
+     0.2582,
+     0.2766
+    ],
+    "share_rows_played": 0.3674
+   }
+  ]
+ },
+ "who_vs_how_much": {
+  "e_hind": {
+   "sse_ratio_after_over_before": [
+    0.9346,
+    0.9275,
+    0.9417
+   ]
+  },
+  "e_240": {
+   "sse_ratio_after_over_before": [
+    0.9392,
+    0.9322,
+    0.946
+   ]
+  },
+  "e_2415": {
+   "sse_ratio_after_over_before": [
+    0.9385,
+    0.9315,
+    0.9454
+   ]
+  }
+ },
+ "team_sum_e_minus_T": {
+  "mean": 22.6,
+  "p10": -33.65,
+  "p90": 76.74,
+  "mean_S_minus_240": 23.93,
+  "n": 2636
+ },
+ "expected_minutes_sse_parts": {
+  "roster_dnp": 0.5038,
+  "roster_played": 0.4571,
+  "off_roster": 0.0391
+ }
+}

@@ -1,0 +1,358 @@
+{
+ "n_games_with_forecast": 322,
+ "n_games_season_2026_schedule": 322,
+ "partial_team_runs_skipped": 31,
+ "missing_team_id_rows": 0,
+ "lead_minutes": {
+  "n": 644,
+  "mean": 531.18,
+  "median": 599.62,
+  "p10": 99.89,
+  "p90": 809.58,
+  "share_within_5": 0.0
+ },
+ "n_team_games": 644,
+ "minutes_sum_minus_240_conditional": {
+  "n": 644,
+  "mean": 70.85,
+  "median": 65.42,
+  "p10": 7.98,
+  "p90": 146.83,
+  "share_within_5": 0.017
+ },
+ "minutes_sum_minus_240_expected": {
+  "n": 644,
+  "mean": 29.64,
+  "median": 26.36,
+  "p10": -24.89,
+  "p90": 91.28,
+  "share_within_5": 0.067
+ },
+ "minutes_ci_expected_mean": [
+  25.84,
+  33.96
+ ],
+ "minutes_ci_conditional_mean": [
+  66.27,
+  75.99
+ ],
+ "minutes_by_n_players": [
+  {
+   "n_players": "<=9",
+   "expected": {
+    "n": 3,
+    "mean": -88.02,
+    "median": -85.74,
+    "p10": -112.54,
+    "p90": -64.41,
+    "share_within_5": 0.0
+   },
+   "conditional": {
+    "n": 3,
+    "mean": -65.31,
+    "median": -63.74,
+    "p10": -83.86,
+    "p90": -47.39,
+    "share_within_5": 0.0
+   }
+  },
+  {
+   "n_players": "10",
+   "expected": {
+    "n": 11,
+    "mean": -44.05,
+    "median": -48.5,
+    "p10": -63.55,
+    "p90": -19.17,
+    "share_within_5": 0.0
+   },
+   "conditional": {
+    "n": 11,
+    "mean": -23.04,
+    "median": -24.49,
+    "p10": -48.03,
+    "p90": 7.31,
+    "share_within_5": 0.0
+   }
+  },
+  {
+   "n_players": "11",
+   "expected": {
+    "n": 36,
+    "mean": -35.37,
+    "median": -36.52,
+    "p10": -58.76,
+    "p90": -4.51,
+    "share_within_5": 0.083
+   },
+   "conditional": {
+    "n": 36,
+    "mean": -5.47,
+    "median": -7.31,
+    "p10": -32.58,
+    "p90": 30.72,
+    "share_within_5": 0.167
+   }
+  },
+  {
+   "n_players": "12",
+   "expected": {
+    "n": 84,
+    "mean": -11.65,
+    "median": -13.57,
+    "p10": -33.4,
+    "p90": 16.34,
+    "share_within_5": 0.107
+   },
+   "conditional": {
+    "n": 84,
+    "mean": 22.02,
+    "median": 21.92,
+    "p10": -4.39,
+    "p90": 50.9,
+    "share_within_5": 0.048
+   }
+  },
+  {
+   "n_players": ">=13",
+   "expected": {
+    "n": 510,
+    "mean": 43.31,
+    "median": 36.37,
+    "p10": -5.99,
+    "p90": 105.1,
+    "share_within_5": 0.061
+   },
+   "conditional": {
+    "n": 510,
+    "mean": 87.11,
+    "median": 76.2,
+    "p10": 34.54,
+    "p90": 160.14,
+    "share_within_5": 0.002
+   }
+  }
+ ],
+ "roster_source_split": {
+  "before_2026_12_01": {
+   "expected": {
+    "n": 606,
+    "mean": 31.15,
+    "median": 28.7,
+    "p10": -24.88,
+    "p90": 97.33,
+    "share_within_5": 0.063
+   },
+   "n_players_mean": 14.69
+  },
+  "since_2026_12_01": {
+   "expected": {
+    "n": 38,
+    "mean": 5.56,
+    "median": 10.84,
+    "p10": -22.76,
+    "p90": 31.96,
+    "share_within_5": 0.132
+   },
+   "n_players_mean": 12.47
+  }
+ },
+ "dropped_candidates_in_used_runs": {
+  "n_rows": 619,
+  "reasons": [
+   {
+    "prod_drop_reason": "roster_cap",
+    "len": 44
+   },
+   {
+    "prod_drop_reason": "p_play_raw<min_p_play",
+    "len": 575
+   }
+  ],
+  "expected_minutes_added_per_team_game": 5.27
+ },
+ "n_team_games_with_market": 506,
+ "n_games_with_market": 253,
+ "pts_sum_minus_market_tt": {
+  "n": 506,
+  "mean": 2.3,
+  "median": 1.27,
+  "p10": -14.22,
+  "p90": 21.93,
+  "share_within_5": 0.287
+ },
+ "pts_sum_minus_market_tt_ci": [
+  0.86,
+  3.7
+ ],
+ "pts_sum_scaled_240_minus_market_tt": {
+  "n": 506,
+  "mean": -9.36,
+  "median": -11.72,
+  "p10": -23.65,
+  "p90": 8.29,
+  "share_within_5": 0.186
+ },
+ "pts_sum_scaled_240_ci": [
+  -10.42,
+  -8.2
+ ],
+ "pts_sum_conditional_minus_market_tt": {
+  "n": 506,
+  "mean": 17.0,
+  "median": 15.1,
+  "p10": -2.2,
+  "p90": 39.35,
+  "share_within_5": 0.132
+ },
+ "derived_minus_direct_team_total": {
+  "n": 506,
+  "mean": -0.04,
+  "median": 0.0,
+  "p10": -0.5,
+  "p90": 0.5,
+  "share_within_5": 1.0
+ },
+ "corr_ours_vs_market_tt": 0.347,
+ "corr_scaled_vs_market_tt": 0.139,
+ "anchor_factor_k": {
+  "n": 506,
+  "sd_unclipped": 0.1396,
+  "sd_clipped": 0.0951,
+  "p10": 0.838,
+  "p90": 1.142,
+  "share_clipped": 0.202
+ },
+ "ot_history": {
+  "by_season": [
+   {
+    "season": 2019,
+    "n_ot": 0,
+    "len": 1068
+   },
+   {
+    "season": 2019,
+    "n_ot": 1,
+    "len": 68
+   },
+   {
+    "season": 2019,
+    "n_ot": 2,
+    "len": 7
+   },
+   {
+    "season": 2020,
+    "n_ot": 0,
+    "len": 1111
+   },
+   {
+    "season": 2020,
+    "n_ot": 1,
+    "len": 53
+   },
+   {
+    "season": 2020,
+    "n_ot": 2,
+    "len": 7
+   },
+   {
+    "season": 2021,
+    "n_ot": 0,
+    "len": 1264
+   },
+   {
+    "season": 2021,
+    "n_ot": 1,
+    "len": 52
+   },
+   {
+    "season": 2021,
+    "n_ot": 2,
+    "len": 5
+   },
+   {
+    "season": 2021,
+    "n_ot": 3,
+    "len": 2
+   },
+   {
+    "season": 2022,
+    "n_ot": 0,
+    "len": 1236
+   },
+   {
+    "season": 2022,
+    "n_ot": 1,
+    "len": 74
+   },
+   {
+    "season": 2022,
+    "n_ot": 2,
+    "len": 10
+   },
+   {
+    "season": 2023,
+    "n_ot": 0,
+    "len": 1256
+   },
+   {
+    "season": 2023,
+    "n_ot": 1,
+    "len": 54
+   },
+   {
+    "season": 2023,
+    "n_ot": 2,
+    "len": 8
+   },
+   {
+    "season": 2024,
+    "n_ot": 0,
+    "len": 1254
+   },
+   {
+    "season": 2024,
+    "n_ot": 1,
+    "len": 62
+   },
+   {
+    "season": 2024,
+    "n_ot": 2,
+    "len": 4
+   }
+  ],
+  "pooled": {
+   "0": 7189,
+   "1": 363,
+   "2": 41,
+   "3": 2
+  },
+  "n_games": 7595,
+  "expected_team_minutes": 241.48,
+  "share_ot": 0.0535,
+  "team_minutes_off_grid_games": 0,
+  "ot_by_abs_spread_2022_2024": [
+   {
+    "bucket": "0-3",
+    "n": 1001,
+    "p_ot": 0.0569
+   },
+   {
+    "bucket": "3.5-6",
+    "n": 1163,
+    "p_ot": 0.061
+   },
+   {
+    "bucket": "6.5-10",
+    "n": 1105,
+    "p_ot": 0.0579
+   },
+   {
+    "bucket": ">10",
+    "n": 684,
+    "p_ot": 0.0292
+   }
+  ],
+  "n_games_with_spread": 3953
+ }
+}
