@@ -3,7 +3,8 @@ import { Avatar } from "../Avatar";
 import { deskOf, useDesk } from "../deskStore";
 import { IS_ARTIFACT } from "../env";
 import { cleanName, setLocalName, useIdentity } from "../identity";
-import { screenAllowed, setPref, usePrefs, useLens, type Density, type Mode, type Odds, type Screen, type Theme } from "../prefs";
+import { screenAllowed, setPref, usePrefs, useLens, type Density, type Mode, type MotionPref, type Odds, type Screen, type Theme } from "../prefs";
+import { systemReduced } from "../motion";
 import { useIsAdmin } from "../shellData";
 import { useUserState, setNotify } from "../userState";
 import { stamp } from "../format";
@@ -71,6 +72,11 @@ const DENSITIES: readonly { value: Density; label: string }[] = [
   { value: "comfortable", label: "Comfortable" },
   { value: "compact", label: "Compact" },
 ];
+const MOTIONS: readonly { value: MotionPref; label: string }[] = [
+  { value: "system", label: "Match my device" },
+  { value: "full", label: "Full" },
+  { value: "off", label: "Off" },
+];
 const ODDS: readonly { value: Odds; label: string }[] = [
   { value: "american", label: "American (-110)" },
   { value: "decimal", label: "Decimal (1.91)" },
@@ -116,6 +122,13 @@ export function Settings() {
           <Choice legend="Detail level" help={lens === "market" ? "Simple shows plain cards, one line per player. Analyst adds the line ladder, splits, calibration and the edge arithmetic." : "Simple shows plain cards, one line per player. Analyst opens every section: the line ladder, splits, calibration and the model behind each number."} value={p.mode} options={MODES} onPick={(v) => { setPref("mode", v); }} />
           <Choice legend="Opens on" help="The screen you land on when you open the app without a link." value={p.screen} options={SCREENS.filter((o) => screenAllowed(o.value, lens))} onPick={(v) => { setPref("screen", v); }} />
           <Choice legend="Density" help="Compact tightens the space inside panels and between rows, to fit more on a screen." value={p.density} options={DENSITIES} onPick={(v) => { setPref("density", v); }} />
+          <Choice
+            legend="Motion"
+            help={systemReduced() ? "Your device asks for less motion, so nothing moves here whatever you pick. Every screen is complete without it." : "Match my device (the default) follows your phone's reduced-motion setting. Off stops every animation; the screens read the same."}
+            value={p.motion}
+            options={MOTIONS}
+            onPick={(v) => { setPref("motion", v); }}
+          />
           {lens === "market" ? (
             <Choice legend="Odds format" help="How a posted sportsbook price is written. Same price either way; decimal is the total return per 1 staked." value={p.odds} options={ODDS} onPick={(v) => { setPref("odds", v); }} />
           ) : null}

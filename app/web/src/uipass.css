@@ -161,12 +161,6 @@ p.briefing {
   margin-left: 2px;
   vertical-align: -0.18em;
   background: var(--job-ink);
-  animation: ph-blink 1s steps(2, start) infinite;
-}
-@keyframes ph-blink {
-  to {
-    visibility: hidden;
-  }
 }
 
 /* ---- 5. worth a look, compact games ---- */
@@ -529,9 +523,6 @@ ul.mb-list li {
   position: absolute;
   top: 0;
   bottom: 0;
-  transition:
-    width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
-    left 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .mb-fill {
   left: 0;
@@ -777,21 +768,8 @@ html[data-mode="simple"] .mb-end b {
 .player-card-link {
   margin: 8px 0;
 }
-/* the combo screen's script bars slide when the script changes (off under prefers-reduced-motion) */
-.cb-bar-script,
-.cb-bar-band,
-.cb-bar-now {
-  transition:
-    left 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
-    width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .cb-bar-script,
-  .cb-bar-band,
-  .cb-bar-now {
-    transition: none;
-  }
-}
+/* the combo screen's script bars change by a hard switch (they used to slide; a bar sliding between two chances shows chances that are not
+   the answer, so it was removed with the motion system: motion.css, U6) */
 
 /* ---- 15. the combo screens: sentences and names in Manrope (numbers stay mono), Simple rounded, rows that fit a phone ---- */
 .cb-term,

@@ -2,6 +2,7 @@
 // try/catch (private windows and sandboxed frames can block it), and an in-memory fallback so a choice still holds for the
 // visit.
 import { useEffect, useState } from "preact/hooks";
+import { effectiveMotion, systemReduced, type MotionPref } from "./motion";
 
 export type Theme = "system" | "light" | "dark";
 export type Mode = "simple" | "analyst";
@@ -19,6 +20,12 @@ export type Odds = "american" | "decimal";
 /** Comfortable (the default) or compact panel padding; a token switch only. */
 export type Density = "comfortable" | "compact";
 
+/**
+ * Motion: "system" (the default) follows the phone's reduced-motion setting; "full" and "off" are the reader's own choice. A phone that
+ * asks for less motion always wins (motion.ts `effectiveMotion`): the page is complete and correct with no motion at all.
+ */
+export type { MotionPref };
+
 export interface Prefs {
   theme: Theme;
   mode: Mode;
@@ -26,10 +33,11 @@ export interface Prefs {
   lens: Lens;
   odds: Odds;
   density: Density;
+  motion: MotionPref;
 }
 
-export const KEYS = { theme: "ph.theme", mode: "ph.mode", screen: "ph.screen", lens: "ph.lens", odds: "ph.odds", density: "ph.density" } as const;
-export const DEFAULTS: Prefs = { theme: "system", mode: "simple", screen: "today", lens: "base", odds: "american", density: "comfortable" };
+export const KEYS = { theme: "ph.theme", mode: "ph.mode", screen: "ph.screen", lens: "ph.lens", odds: "ph.odds", density: "ph.density", motion: "ph.motion" } as const;
+export const DEFAULTS: Prefs = { theme: "system", mode: "simple", screen: "today", lens: "base", odds: "american", density: "comfortable", motion: "system" };
 
 const memory = new Map<string, string>();
 
@@ -68,6 +76,10 @@ export function parseOdds(v: string | null): Odds {
   return v === "decimal" ? "decimal" : "american";
 }
 
+export function parseMotion(v: string | null): MotionPref {
+  return v === "full" || v === "off" ? v : "system";
+}
+
 export function parseDensity(v: string | null): Density {
   return v === "compact" ? "compact" : "comfortable";
 }
@@ -83,6 +95,7 @@ export function getPrefs(): Prefs {
     lens: parseLens(readKey(KEYS.lens)),
     odds: parseOdds(readKey(KEYS.odds)),
     density: parseDensity(readKey(KEYS.density)),
+    motion: parseMotion(readKey(KEYS.motion)),
   };
   return current;
 }
@@ -119,12 +132,29 @@ export function applyMode(mode: Mode): void {
   document.documentElement.dataset["mode"] = mode;
 }
 
+/** Puts the effective motion on the root element: "full" or "off" (motion.css keys on it). Called at start, on a Settings change and when the phone's setting changes. */
+export function applyMotion(): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset["motion"] = effectiveMotion(getPrefs().motion, systemReduced());
+}
+
+/** Keeps data-motion following the phone's reduced-motion setting while the page is open. */
+export function watchMotion(): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
+  const q = window.matchMedia("(prefers-reduced-motion: reduce)");
+  q.addEventListener("change", applyMotion);
+  return () => {
+    q.removeEventListener("change", applyMotion);
+  };
+}
+
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
   current = { ...getPrefs(), [key]: value };
   writeKey(KEYS[key], value);
   if (key === "theme") applyTheme(value as Theme);
   if (key === "density") applyDensity(value as Density);
   if (key === "mode") applyMode(value as Mode);
+  if (key === "motion") applyMotion();
   for (const l of listeners) l();
 }
 

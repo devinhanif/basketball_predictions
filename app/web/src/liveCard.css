@@ -189,21 +189,7 @@
 
 /* a count that just moved: a tint that fades out over the mark's life (no flashing) */
 .lcd-changed {
-  animation: lcd-fade 8s ease-out forwards;
-}
-@keyframes lcd-fade {
-  from {
-    background: var(--accent-soft);
-  }
-  to {
-    background: var(--surface);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lcd-changed {
-    animation: none;
-    background: var(--accent-soft);
-  }
+  background: var(--accent-soft); /* the fade-out of this tint (8 s) is motion.css's m-tint; with no motion the tint stays */
 }
 
 /* Simple: larger type and photos, fewer rows. Analyst: dense. */

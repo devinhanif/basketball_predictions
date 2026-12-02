@@ -740,21 +740,8 @@ th.r {
 .skeleton {
   height: 120px;
   background: var(--surface-2);
-  animation: pulse 1.4s infinite ease-in-out;
 }
-@keyframes pulse {
-  50% {
-    opacity: 0.45;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
-  }
-  .swipe-card {
-    transition: none;
-  }
-}
+/* the skeleton's pulse lives in motion.css (one place for motion) */
 details summary {
   cursor: pointer;
   min-height: 44px;
@@ -1270,8 +1257,7 @@ th {
   gap: 2px;
 }
 .probbar i {
-  display: block;
-  transition: width 0.18s ease-out;
+  display: block; /* no width transition: a chance bar changes by a hard switch, never by sliding through in-between chances (motion.css, U6) */
 }
 .pb-over {
   background: var(--accent);

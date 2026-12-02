@@ -54,15 +54,9 @@ details > summary {
   margin-right: 8px;
   border-radius: 50%;
   background: var(--accent);
-  animation: pulse 1.4s infinite ease-in-out;
 }
 .live-strip.quiet .live-dot {
   display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .live-strip .live-dot {
-    animation: none;
-  }
 }
 .game-state {
   font-size: var(--fs-xs);

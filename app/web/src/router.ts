@@ -1,3 +1,4 @@
+import { canViewTransition } from "./motion";
 import { useEffect, useState } from "preact/hooks";
 import { ScrollNav, restoreScroll } from "./scrollNav";
 import { isLegStat, type LegStat, type Side } from "./legTypes";
@@ -422,10 +423,29 @@ function useHashRoute(): Route {
     const on = (): void => {
       cancel?.();
       cancel = null;
-      setRoute(parse(window.location.hash));
-      const action = nav.onHashChange(window.location.hash);
-      if (action.kind === "top") window.scrollTo(0, 0);
-      else cancel = restoreScroll(action.y, () => { nav.restoreDone(); });
+      const apply = (): void => {
+        setRoute(parse(window.location.hash));
+        const action = nav.onHashChange(window.location.hash);
+        if (action.kind === "top") window.scrollTo(0, 0);
+        else cancel = restoreScroll(action.y, () => { nav.restoreDone(); });
+      };
+      // The screen-enter motion (motion.css): the View Transitions API where the browser has it and motion is on, else the plain
+      // rise-and-fade the App plays. A failure of the transition never stops the page from changing.
+      if (canViewTransition()) {
+        try {
+          void (document as unknown as { startViewTransition: (f: () => Promise<void>) => unknown }).startViewTransition(
+            () =>
+              new Promise<void>((done) => {
+                apply();
+                window.requestAnimationFrame(() => { done(); });
+              }),
+          );
+          return;
+        } catch {
+          /* fall through to the plain change */
+        }
+      }
+      apply();
     };
     window.addEventListener("hashchange", on);
     window.addEventListener("scroll", onScroll, { passive: true });

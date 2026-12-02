@@ -8,7 +8,7 @@
 // starts both on spare ports, runs this, and stops them; use that. --betting says the servers run with the betting switch
 // ON (the script checks this against the page and refuses a mismatch) and adds the betting screens.
 //
-// Deterministic input: the fixture replay (static), fixed viewports, prefers-reduced-motion, animations, transitions and
+// Deterministic input: the fixture replay (static), fixed viewports, prefers-reduced-motion (the app maps it to data-motion="off", asserted on every capture), animations, transitions and
 // the caret disabled, fonts loaded before capture, seeded Math.random and crypto randomness, a pinned clock (Date starts at PINNED_AT and runs at real speed, so
 // "x h ago" and ET/CT labels cannot drift but timers still work), a fixed time zone and locale, the first-run intro
 // dismissed through the app's own localStorage keys, and the headshot host blocked (avatars are always initials).
@@ -462,6 +462,10 @@ for (const j of jobs) {
     await ev(`(() => { window.scrollTo(0, 0); return 0; })()`);
     const audit = await ev(`(${auditSrc})()`);
     const s = await ev(STRUCTURE);
+    // The capture runs with the phone's reduced-motion setting emulated (above), which the app turns into data-motion="off" on the root: no
+    // animation or transition runs, so no capture depends on timing. A page that still says "full" would make the pixels flake: refuse it.
+    const motion = await ev(`document.documentElement.dataset.motion ?? 'unset'`);
+    if (motion !== "off") findings.push(`motion is "${motion}", not "off": the capture would depend on animation timing`);
     if (s.scroll > 1) findings.push(`horizontal scroll: page is ${s.scroll}px wider than the viewport`);
     if (s.h1.length !== 1) findings.push(`h1 count ${s.h1.length}${s.h1.length ? ` (${s.h1.map((t) => `"${t}"`).join(", ")})` : ""}`);
     if (j.w === 375) for (const x of s.small) findings.push(`target under 44px: ${x.el} ${x.w}x${x.h}`);

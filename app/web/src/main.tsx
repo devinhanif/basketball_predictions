@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { App } from "./App";
-import { applyDensity, applyMode, applyTheme, getPrefs } from "./prefs";
+import { applyDensity, applyMode, applyMotion, watchMotion, applyTheme, getPrefs } from "./prefs";
 import { startUserStateSync } from "./userState";
 import { startWatchSync } from "./watch";
 import { startPhotoSync } from "./photos";
@@ -25,10 +25,13 @@ import "./uipass.css";
 import "./team.css";
 import "./shapes.css";
 import "./questions.css";
+import "./motion.css";
 
 applyTheme(getPrefs().theme);
 applyDensity(getPrefs().density);
 applyMode(getPrefs().mode);
+applyMotion();
+watchMotion();
 void startUserStateSync();
 void startWatchSync();
 void startPhotoSync();

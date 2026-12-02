@@ -1,7 +1,7 @@
 // The four mini square bars of the player card: for one prop, the chance if the game goes each way. A tick marks tonight's chance, the
 // bar is the chance in the script (on the same fixed 30% to 70% scale as the combo screen's bar), green where it rises and red where it
-// falls, and the percent sits at the end. On first show, and whenever the side changes, each bar slides from the tick to its value
-// (CSS transition; off under prefers-reduced-motion). Numbers are the card's own (combo/playerCard.ts); nothing here computes a chance.
+// falls, and the percent sits at the end. A bar changes by a hard switch (it used to slide from the tick to its value; a bar
+// sliding between two chances shows chances that are not the answer, UX playbook U6). Numbers are the card's own (combo/playerCard.ts); nothing here computes a chance.
 import { useEffect, useState } from "preact/hooks";
 import { changeInHundred, changePct, pct } from "../format";
 import { BAR_MAX, BAR_MIN } from "./Bar";

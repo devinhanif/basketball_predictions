@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Shell } from "./Shell";
 import { useRoute } from "./router";
 import { Game } from "./pages/Game";
@@ -35,6 +35,7 @@ import { Boundary } from "./Boundary";
 import { useMetaLine } from "./metaWatch";
 import { BETTING } from "./features";
 import { renderBet } from "./betting";
+import { canViewTransition, playScreenEnter } from "./motion";
 
 export function App() {
   const route = useRoute();
@@ -45,6 +46,17 @@ export function App() {
   useEffect(() => {
     if (meta.fromCache) setStale(true);
   }, [meta.fromCache]);
+
+  // Screen enter: a rise and fade of the content on a change of screen (not on a change of the same screen's date or filter). With the View
+  // Transitions API (router.ts) the browser does it; otherwise the plain class does.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!canViewTransition()) playScreenEnter(document.querySelector(".content"));
+  }, [route.name]);
 
   let page;
   switch (route.name) {

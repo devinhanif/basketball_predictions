@@ -1,0 +1,208 @@
+/* THE MOTION SYSTEM, the look half (the code half is motion.ts). Every animation in the app lives here or is switched off here.
+ *
+ * The rule: nothing moves unless the root says `data-motion="full"`. motion.ts sets it: off when the phone asks for less motion, or the reader
+ * chose Off in Settings; full otherwise. Every primitive below sits under :root[data-motion="full"], so with no motion the page is complete and
+ * correct (content never depends on an animation: no primitive starts a thing hidden and leaves it hidden). Transform and opacity only, never
+ * a property that moves layout. Content is readable within 150 ms: the longest entrance delay is the cap in motion.ts (5 x 30 ms).
+ *
+ * Tokens: three durations, two easings. Simple is a little springy with a soft glow; Analyst is quick and linear, like a terminal, no glow.
+ * Primitives: screen enter, staggered list entrance, sheet rise, one scan line, section labels that type once, press feedback, a pulse on
+ * live things, and the rain (used by the one-prop run and the slip run). Pictures of outcomes are never morphed (UX playbook U6): they are
+ * re-run (the rain falls again) or cut; nothing here slides one answer into another.
+ */
+:root {
+  --m-fast: 140ms;
+  --m-med: 240ms;
+  --m-slow: 420ms;
+  --m-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-spring: cubic-bezier(0.34, 1.35, 0.5, 1);
+  --m-ease: var(--m-spring);
+  --m-stagger: 30ms;
+  --m-glow: 0 0 10px color-mix(in srgb, var(--job-ink, var(--accent)) 55%, transparent);
+}
+:root[data-mode="analyst"] {
+  --m-fast: 90ms;
+  --m-med: 150ms;
+  --m-slow: 260ms;
+  --m-ease: linear;
+  --m-stagger: 20ms;
+  --m-glow: none;
+}
+
+/* ---- no motion: everything that animates elsewhere in the app stops here, one rule ---- */
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+:root[data-motion="off"] .caret {
+  display: none;
+}
+:root[data-motion="off"] .lcd-changed {
+  background: var(--accent-soft);
+}
+
+/* ---- keyframes: the only ones in the app (the old ones were moved here and given the tokens) ---- */
+@keyframes m-rise {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+@keyframes m-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes m-sheet {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+}
+@keyframes m-drawer {
+  from {
+    transform: translateX(-24px);
+    opacity: 0.6;
+  }
+}
+@keyframes m-scan {
+  from {
+    transform: translateY(-100%);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+@keyframes m-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes m-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes m-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes m-fall {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+@keyframes m-blink {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes m-tint {
+  from {
+    background: var(--accent-soft);
+  }
+  to {
+    background: var(--surface);
+  }
+}
+
+/* screen enter: the plain fallback (motion.ts playScreenEnter); the View Transitions API runs instead where the browser has it */
+:root[data-motion="full"] .m-screen {
+  animation: m-rise var(--m-med) var(--m-ease) backwards;
+}
+:root[data-motion="full"]::view-transition-old(root) {
+  animation: m-fade var(--m-fast) reverse both;
+}
+:root[data-motion="full"]::view-transition-new(root) {
+  animation: m-rise var(--m-med) var(--m-ease) both;
+}
+
+/* staggered entrance: the children of a stack or a list rise in order; the delay stops growing after STAGGER_CAP */
+:root[data-motion="full"] .stack > *,
+:root[data-motion="full"] .pl-list > li,
+:root[data-motion="full"] .cgames > li,
+:root[data-motion="full"] .worth-list > li,
+:root[data-motion="full"] .games > *,
+:root[data-motion="full"] .terms-list > * {
+  animation: m-rise var(--m-med) var(--m-ease) backwards;
+  animation-delay: calc(min(var(--i, 0), 5) * var(--m-stagger));
+}
+:root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(2) { --i: 1; }
+:root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(3) { --i: 2; }
+:root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(4) { --i: 3; }
+:root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(5) { --i: 4; }
+:root[data-motion="full"] :is(.stack, .pl-list, .cgames, .worth-list, .games, .terms-list) > :nth-child(n + 6) { --i: 5; }
+
+/* sheets and the drawer */
+:root[data-motion="full"] .sidepanel.sheet {
+  animation: m-sheet var(--m-med) var(--m-ease);
+}
+:root[data-motion="full"] .nav-sheet.drawer {
+  animation: m-drawer var(--m-med) var(--m-ease);
+}
+
+/* the scan line: ONE thin pass over a card as its data arrives, never looping */
+:root[data-motion="full"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict) {
+  position: relative;
+}
+:root[data-motion="full"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent calc(100% - 2px), var(--job-ink, var(--accent)) calc(100% - 2px));
+  animation: m-scan var(--m-slow) var(--m-settle) 1 both;
+  animation-delay: 60ms;
+}
+:root[data-motion="full"][data-mode="simple"] :is(.m-scan-card, .leg-head, .pc-head, .pc-prop, .xp-lab, .disc-feature, .panel.verdict)::after {
+  filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--job-ink, var(--accent)) 60%, transparent));
+}
+
+/* section labels type once, left to right, when they first appear; the text is in the page from the start (clip only) */
+:root[data-motion="full"] .kicker,
+:root[data-motion="full"] .m-type {
+  animation: m-type var(--m-slow) steps(18, end) backwards;
+}
+
+/* press feedback: a small push on anything tappable */
+:root[data-motion="full"] :is(.btn, .seg-btn, .leg-side, .tab, .leg-tab, .icon-btn, .chip-link, .linklike, a.pl-name, .job-tab, .nav-link, .pop-chip):active {
+  transform: scale(0.97);
+}
+:root[data-motion="full"] :is(.btn, .seg-btn, .leg-side, .tab, .leg-tab, .icon-btn, .chip-link, .job-tab, .nav-link) {
+  transition: transform var(--m-fast) var(--m-ease);
+}
+
+/* a pulse on live things */
+:root[data-motion="full"] .live-dot,
+:root[data-motion="full"] .skeleton {
+  animation: m-pulse 1.4s infinite ease-in-out;
+}
+:root[data-motion="full"] .state-reconnecting .state-mark svg,
+:root[data-motion="full"] .state-loading .state-mark svg {
+  animation: m-spin 1.6s linear infinite;
+}
+:root[data-motion="full"] .caret {
+  animation: m-blink 1s steps(2, start) infinite;
+}
+:root[data-motion="full"] .lcd-changed {
+  animation: m-tint 8s ease-out forwards;
+}
+
+/* the rain: an item that falls into place (the slip's field of nights; the one-prop canvas does the same in script) */
+:root[data-motion="full"] .m-fall {
+  animation: m-fall var(--m-med) var(--m-settle) backwards;
+}
+

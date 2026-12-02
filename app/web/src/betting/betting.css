@@ -392,10 +392,8 @@
     width: 100%;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .ph-bet .ph-bet-toast {
-    animation: ph-bet-rise 0.18s ease-out;
-  }
+:root[data-motion="full"] .ph-bet .ph-bet-toast {
+  animation: ph-bet-rise var(--m-fast) var(--m-settle);
 }
 
 /* ------------------------------------------------------------ add to slip (on game and player pages) */
