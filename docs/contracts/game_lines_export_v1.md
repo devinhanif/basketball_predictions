@@ -11,8 +11,10 @@ This table holds the prices bookmakers and exchanges posted before tip for each 
 who wins, the spread and the total, for the full game, the first half and the second half. Every row is a stored quote
 from our live odds capture (the-odds-api.com, `data/markets/market_asof.duckdb`, table `live_book_odds`). Each quote
 also carries the market's own chance after removing the bookmaker's margin. **These are market numbers, not ours.**
-Only the game winner has a checked model chance in this project (`win_probs`, `rung0_injury_elo`). Spread, total and
-every half market have **no checked model chance**. A screen shows the price and the de-vigged market chance, labelled
+**No game-level market has a checked model chance in this project** (corrected 2026-12-01; this file first said the
+game winner had one). The game winner has a model chance (`win_probs`, `rung0_injury_elo`), but it is the raw game model:
+no calibrator was kept (T178) and the market's price has been the better forecast (T235, T236). Spread, total and
+every half market have no model chance at all. A screen shows the price and the de-vigged market chance, labelled
 as the market's ("the books say 58%"), and nothing else.
 
 ## Markets
@@ -149,7 +151,7 @@ opened **once** for both `prop_lines` and `game_lines`, so a lock affects both t
 
 | screen | may show | must not show |
 |---|---|---|
-| Game page and slate card: "Market" row for who wins | consensus `h2h` `p_devig` (home/away), labelled "sportsbooks, de-vigged, n books, as of <snapshot_ts>"; next to it, our checked win chance from `win_probs` | any claim that one beats the other |
+| Game page and slate card: "Market" row for who wins | consensus `h2h` `p_devig` (home/away), labelled "sportsbooks, de-vigged, n books, as of <snapshot_ts>"; next to it, our game model's win chance from `win_probs`, labelled as the model's and as not checked against results | the word "checked" on our win number; any claim or hint that our number beats the market's (our tests say the market's was better: T235, T236, and a screen may say so) |
 | Game page: spread, total, 1st half, 2nd half | price (`price_american`), point, and `p_devig`, labelled as the market's; per-book list from `is_latest` rows; exchanges in their own list | any model chance for these markets (there is none checked; the raw margin/total in `combo_<day>.json` stays hidden, DECISIONS 2026-11-30 and 2026-12-01) |
 | 2nd-half anything | as above, plus "pre-game price, 2 books" (`few_books_pregame`) | an implication that this is the halftime market |
 | Line history | `snapshot_ts` / `price_american` over book rows of one (game, market, book) | rows after tip (none exist) |
