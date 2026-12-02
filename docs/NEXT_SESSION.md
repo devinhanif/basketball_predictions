@@ -1,3 +1,18 @@
+# PAUSED 2026-12-02 16:40 CST by Devin ("pause everything finna go home"). Read this block first; the CHECKPOINT block below is older.
+
+**Stopped:** the app look builder (mid unit 2), the stage link, the 00:30 timer. Nothing merged, frozen or installed today; main got docs only.
+
+**Where things are:**
+- App: agent/app-wave2-look fc2ac3c6 = wave 1 (reviewed, fixed) + 4d556cbb (the re-read's last blocker fixed: a bound is the one number everywhere; NOT yet read by anyone) + fc2ac3c6 (soft orbit unit 1, design layer). 7 uncommitted files of unit 2 in /Users/devin/Downloads/nba-wt-app-wave1 (not checked). Resume: the builder's own report section and the 15:3x brief; then one adversary read; then a stage link.
+- Ops: agent/steward-heal 28199129 = 5 ops fixes + 2 backfill tools + heal job, all reviewed. Next: holdout-log row (draft in docs/reviews/capture_heal_build_2026-12-02.md section 6), replay oracle (expect 89889f6d) outside game hours, Devin's go, he installs the plist and runs `sudo pmset -b sleep 0`.
+- AVG December weights installed 12:31 and serving. OWED: after the 12-02 games are final, `uv run --no-sync python -m nba.daily.avg_shadow.meta bundle data/avg_shadow/bundles/2026-12` from the main checkout, then a DECISIONS line.
+- Backfills done: sportsbook 5,595 credits (49/49 closes, 56/58 Pinnacle T-60 props), Kalshi free (2,629,093 rows); separate stores, never in live tables.
+- PPLAY_INTO_PROPS_LIVE: fg3m PASS (T527) survived its attack (T527-a); ast final due night of Sun 12-06.
+
+**Devin's decisions:** threes chance-to-play now or one switch for all stats after Sunday (recommended); the roster source (extend recommended); bound policy (provisional: the bound is the one number); dot pictures (provisional: keep); app scorecard marks (https://claude.ai/artifact/6ZzGJwpfZSjsQvTACh8RSK); T-15 display in the app (queued after the look); LINE_CAL_LIVE look (200 games expected after 12-02); GAME_SCRIPTS_FORWARD C1-C5; schedule_tz; rclone client id.
+
+**Session note:** this session ran from 12-01 16:00 with one compaction; start fresh.
+
 # CHECKPOINT 2026-12-02 12:46 CST (same session as the block below, continued on 12-02 at Devin's direction; work is still running; read this block first)
 
 **Phone summary:**
