@@ -105,7 +105,7 @@ function Tiles({ desk }: { desk: Desk }) {
   );
 }
 
-function DayChart(props: { bars: DayBar[]; selected: string | null; onSelect: (d: string) => void }) {
+export function DayChart(props: { bars: DayBar[]; selected: string | null; onSelect: (d: string) => void }) {
   const { bars } = props;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -150,6 +150,8 @@ function DayChart(props: { bars: DayBar[]; selected: string | null; onSelect: (d
                 }
               }}
             >
+              {/* a transparent 44 px-wide hit area (the slot between two bars is at least 44), so the bar is a phone-sized target without changing how the chart looks */}
+              <rect class="hit" x={cx - step / 2} y={0} width={step} height={H} fill="transparent" />
               {sel ? <rect class="sel-bg" x={cx - step / 2 + 2} y={8} width={step - 4} height={H - 40} rx="6" /> : null}
               <rect class={up ? "up" : "down"} x={cx - 14} y={up ? mid - h : mid} width="28" height={Math.max(h, b.value === null ? 0 : 2)} rx="3" />
               <text class="val" x={cx} y={up ? mid - h - 5 : mid + h + 14} text-anchor="middle">{label}</text>

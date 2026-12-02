@@ -33,7 +33,7 @@ export function JobNights(props: { dates: string[]; date: string; base: string }
   );
 }
 
-function TeamsNight(props: { date: string; nights: string[]; onStale: (s: boolean) => void }) {
+export function TeamsNight(props: { date: string; nights: string[]; onStale: (s: boolean) => void }) {
   const { date } = props;
   const lens = useLens();
   const market = lens === "market";

@@ -60,7 +60,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-(cd "$APP_DIR/api" && exec env -u APP_EXPORT_DIR -u PH_PRIVATE -u PH_BETTING "APP_LIVE_DIR=$APP_DIR/fixtures/live" ${sw_api[@]+"${sw_api[@]}"} \
+(cd "$APP_DIR/api" && exec env -u APP_EXPORT_DIR -u PH_PRIVATE -u PH_BETTING "APP_LIVE_DIR=$APP_DIR/fixtures/live" "APP_DESK_SHARED_FILE=${APP_DESK_SHARED_FILE:-$APP_DIR/fixtures/desk_fixture_shared.json}" ${sw_api[@]+"${sw_api[@]}"} \
   uv run uvicorn parlayhitters_api.main:app --app-dir src --host 127.0.0.1 --port "$API_PORT") >"$LOG_DIR/api.log" 2>&1 &
 API_PID=$!
 (cd "$APP_DIR/web" && exec env -u VITE_PH_BETTING "API_ORIGIN=http://127.0.0.1:$API_PORT" ${sw_web[@]+"${sw_web[@]}"} \

@@ -11,5 +11,5 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, proxy: api },
   preview: { port: 4173, strictPort: true, proxy: api },
   build: { sourcemap: false, target: "es2022" },
-  test: { environment: "node", include: ["src/**/*.test.ts"] },
+  test: { environment: "node", include: ["src/**/*.test.ts"], setupFiles: ["src/clockAudit.setup.ts"] },
 });

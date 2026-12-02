@@ -319,15 +319,15 @@ export function WinLegend(props: { showBook?: boolean; marketName?: string }) {
   }
   return (
     <>
-    <p class="small muted win-caveat">{WIN_CAVEAT}</p>
-    <Explain>
-      <p>
-        Each bar splits 100% between the two teams. <strong>Our model</strong> is our own forecast, made before the game
-        using only what was known then. <strong>Sportsbook odds</strong> are the moneyline price as stored before tip ({props.marketName ?? "the sportsbooks' moneyline"}), with the
-        books' built-in margin taken out so the two sides add up to 100%.
-      </p>
-      <p>If the two bars match, the market and our model see the game the same way. If they differ, we disagree.</p>
-    </Explain>
+      <p class="small muted win-caveat">{WIN_CAVEAT}</p>
+      <Explain>
+        <p>
+          Each bar splits 100% between the two teams. <strong>Our model</strong> is our own forecast, made before the game using only what was
+          known then. <strong>Sportsbook odds</strong> are the moneyline price as stored before tip ({props.marketName ?? "the sportsbooks' moneyline"}), with
+          the books' built-in margin taken out so the two sides add up to 100%.
+        </p>
+        <p>If the two bars match, the market and our model see the game the same way. If they differ, we disagree.</p>
+      </Explain>
     </>
   );
 }

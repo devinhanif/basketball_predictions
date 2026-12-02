@@ -291,7 +291,7 @@ export function Insight({ desk }: { desk: Desk | null }) {
           <h3>{o.title}</h3>
           <p class={o.text ? "" : "muted"}>{o.text ?? "No further text was stored."}</p>
           <p class="small muted num">{[o.matchup, o.when_text, longDate(o.slate_date)].filter(Boolean).join(" · ")}</p>
-          <a class="linklike" href="#/signals">
+          <a class="linklike tap" href="#/signals">
             See all signals
           </a>
         </>
@@ -316,7 +316,7 @@ export function Discipline({ desk, engine }: { desk: Desk | null; engine: Parlay
               ? `JARVIS's own rule: mean closing-line value ${signedCents(ks.mean_clv_cents, 2)} across n = ${ks.n.toString()} bets${ks.since ? `, since ${longDate(ks.since.slice(0, 10))}` : ""}.`
               : "No kill-switch sample is stored."}
           </p>
-          <a class="linklike" href="#/history">
+          <a class="linklike tap" href="#/history">
             Open Model History
           </a>
         </>
