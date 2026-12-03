@@ -15,23 +15,26 @@ Json = dict[str, Any]
 
 SMALL_N = 10  # fewer prior games than this is a small sample (also in role_stats)
 
-BOUND_HI = 0.95  # a prop chance at or above this prints as "95%+" everywhere (R1, 2026-12-02)
+BOUND_HI = 0.95  # a MODEL-ONLY chance at or above this prints as "95%+" (its grid stops there)
 BOUND_LO = 0.05  # at or below this prints as "<5%"
 
 
-def chance_text(p: float) -> str:
-    """A prop chance as every screen and API sentence prints it: the same bound rule as the
-    one-line page's headline (web leg.ts chanceText). At a bound the bound is the one number."""
-    if p >= BOUND_HI - 1e-9:
-        return "95%+"
-    if p <= BOUND_LO + 1e-9:
-        return "<5%"
+def chance_text(p: float, model_only: bool = False) -> str:
+    """A prop chance as every screen and API sentence prints it (web format.chanceText). Devin,
+    2026-12-03 ("Exact number"): a checked chance prints its exact percent; only a model-only
+    number keeps the grid's bounds."""
+    if model_only:
+        if p >= BOUND_HI - 1e-9:
+            return "95%+"
+        if p <= BOUND_LO + 1e-9:
+            return "<5%"
     return f"{round(p * 100)}%"
 
 
-def bound_of(p: float | None) -> float | None:
-    """The bound a chance prints as, or None when it prints as a point."""
-    if p is None:
+def bound_of(p: float | None, model_only: bool = False) -> float | None:
+    """The bound a model-only chance prints as, or None when it prints as a point (a checked
+    chance always does)."""
+    if p is None or not model_only:
         return None
     if p >= BOUND_HI - 1e-9:
         return BOUND_HI

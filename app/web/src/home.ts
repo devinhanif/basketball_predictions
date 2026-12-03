@@ -4,7 +4,7 @@ import { tipTime } from "./format";
 import { gamesPhrase, stateSuffix, type LiveCounts } from "./headline";
 import { instantMs } from "./time";
 import { STAT_NAME } from "./combo/script";
-import { pct } from "./format";
+import { chanceText, pct } from "./format";
 import type { Mover } from "./combo/playerCard";
 import type { ScriptName } from "./combo/types";
 
@@ -45,5 +45,5 @@ export function scriptFrequency(p: number): string {
 
 /** "A grind is about 1 in 4 tonight. If it happens, Daniss Jenkins under 16.5 points goes 53% \u2192 62%." The script's own chance comes first. */
 export function moverText(m: Mover, prior: number): string {
-  return `${A[m.script]} is ${scriptFrequency(prior)} tonight. If it happens, ${m.player.name} ${m.side} ${m.line.toString()} ${STAT_NAME[m.stat] ?? m.stat} goes ${pct(m.now)} \u2192 ${pct(m.after)}.`;
+  return `${A[m.script]} is ${scriptFrequency(prior)} tonight. If it happens, ${m.player.name} ${m.side} ${m.line.toString()} ${STAT_NAME[m.stat] ?? m.stat} goes ${chanceText(m.now)} \u2192 ${pct(m.after)}.`;
 }

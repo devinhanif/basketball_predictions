@@ -20,9 +20,10 @@ describe("the ring", () => {
       expect(a.dash / RING_C).toBeCloseTo(p, 12);
     }
   });
-  it("draws nothing for a bound, a NaN or a value outside 0..1", () => {
-    for (const p of [0.95, 0.97, 1, 0.05, 0.02, 0, Number.NaN, -0.1, 1.2]) expect(ringArc(p)).toBeNull();
-    expect(render(h(Ring, { p: 0.97, label: "x" }))).toBe("");
+  it("draws nothing for a NaN or a value outside 0..1; a high checked chance draws its exact share (Devin, 2026-12-03)", () => {
+    for (const p of [Number.NaN, -0.1, 1.2]) expect(ringArc(p)).toBeNull();
+    expect((ringArc(0.97)?.dash ?? 0) / RING_C).toBeCloseTo(0.97, 12);
+    expect(render(h(Ring, { p: 0.97, label: "x" }))).toContain(">97%</text>");
   });
   it("prints the chance whole, with the one printer, and says it to a screen reader", () => {
     for (const p of [0.4762, 0.58, 0.0625, 0.9349]) {
@@ -40,8 +41,10 @@ describe("the ring", () => {
     expect(simple).toContain(">58%</text>");
     const analyst = render(h(ChanceTap, { text: chanceText(0.58), ring: 0.58, analyst: true, what: "x", range: null, sure: "s" }));
     expect(analyst).not.toContain('class="ring');
-    // at a bound there is no ring: the button keeps the bound's words
-    expect(render(h(ChanceTap, { text: chanceText(0.97), ring: 0.97, what: "x", range: null, sure: "s" }))).toContain("95%+");
+    // a high checked chance is a point: the ring draws it, with its exact number
+    expect(render(h(ChanceTap, { text: chanceText(0.97), ring: 0.97, what: "x", range: null, sure: "s" }))).toContain(">97%</text>");
+    // a bound's words (model-only) never get a ring
+    expect(render(h(ChanceTap, { text: "95%+", ring: 0.97, what: "x", range: null, sure: "s" }))).not.toContain('class="ring');
     // a ring whose number would differ from the text is never drawn
     expect(render(h(ChanceTap, { text: "57%", ring: 0.58, what: "x", range: null, sure: "s" }))).not.toContain('class="ring');
   });

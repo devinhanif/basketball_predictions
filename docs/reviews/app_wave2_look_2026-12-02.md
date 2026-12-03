@@ -8,7 +8,7 @@ Clock (from `date`): first session 15:33:09 to about 16:45 CST (Devin paused eve
 
 | Unit | Commit | What |
 |---|---|---|
-| Re-read fixes (first, at the bottom) | 4d556cbb | R1: one prop-chance printer, so a bound is the one number for its state everywhere; the five minors |
+| Re-read fixes (first, at the bottom) | 4d556cbb | R1: one prop-chance printer, so a bound is the one number for its state everywhere; the five minors. **Corrected 2026-12-03:** the bound-everywhere rule was provisional; Devin chose exact numbers for checked chances (see Fix round, group 2) |
 | 1. Design layer | fc2ac3c6 | Outfit + Plus Jakarta Sans, no fixed-width face; `orbit.css` tokens for both looks; `Ring`; motion |
 | 2. Every page | c5f2c9b7 | rings on the card and the one-line page; tabs, briefing, tiles, popovers |
 | 3. Fewer words | see the hand-back (committed with this report) | Simple folds explanations behind taps; Analyst keeps them open |
@@ -30,7 +30,7 @@ Switching looks changes the corners, the depth, the label case, the density and 
 - **One place.** `orbit.css` is loaded last and holds the type, radii, depth, spacing, pills, dot glow and ring styles for both looks. The job colours (`colour.css`) are untouched, and its contrast checks pass.
 - **Ring (`Ring.tsx`).** An SVG arc whose drawn length is exactly the chance times the circumference; a test checks every whole percent from 6 to 94.
   - The number inside comes from the one prop-chance printer and is whole from the first frame.
-  - There is no ring at a bound, for NaN, or outside 0..1; a tapped chance only uses a ring when the ring's number equals its text.
+  - There is no ring at a bound, for NaN, or outside 0..1; a tapped chance only uses a ring when the ring's number equals its text. **Corrected 2026-12-03:** a checked chance is never at a bound now, so a 97% checked chance draws a 97% ring; only a model-only bound has none.
   - It draws in once under `data-motion="full"` (keyframe `m-ring`). That keyframe is the one named exception to "transform and opacity only", like the bars, and the test pins it.
   - With motion off, or under reduced motion, the arc is simply there.
 - **Motion.**
@@ -110,7 +110,9 @@ Required lines kept visible, unchanged:
 - the market-source line under prices;
 - the data stamp line on every screen.
 
-Reworded: one line, the bound reason, in the re-read fix (old and new are in the hand-back).
+Reworded: one line, the bound reason.
+- In the re-read fix (4d556cbb), "No run of made-up nights here: the chance is only known to be above 95%, and a run or a dot picture would have to show an exact number we do not have." became "The headline shows this chance as a bound, so no run of made-up nights is drawn here."
+- **Corrected 2026-12-03 (group 2):** it is now "This model-only chance is shown as a bound, so no run of made-up nights is drawn here.", because only a model-only number is ever shown as a bound.
 
 ## Not done
 
@@ -127,3 +129,40 @@ Reworded: one line, the bound reason, in the re-read fix (old and new are in the
 - `app/scripts/visual.sh --betting --no-pixels`: exit 0. 456 captures, 0 gating findings.
 - Drive test on the real export (8171/5311): RUN DRIVE OK, exit 0. 4 runs; each final tally equals round(1,000 x chance).
 - `orbit-look.mjs --quick` on the real export: ALL OK. No sideways scroll at 375 px; 0 elements in a fixed-width face on any screen.
+
+## Fix round (adversary review d5c5f3e3, WOUNDED; 2026-12-02 to 12-03)
+
+### Group 1: 9722710c (2026-12-02, 23:08 to 23:29 CST)
+
+- **B1.** "Forecast made <time>, before tip" (`madeAtOf` + `stamp`) is in the open beside the chance in both looks: on the one-line page's headline tile, and on the card's main prop, fallback block and picked line.
+  - Test: `wave2Fix.test.ts` renders each in Simple and Analyst with every closed `<details>` body removed. Removing the line from the headline fails 2 tests.
+- **Minor 1.** The card's main prop (`PropBlock`, now exported) and the line slider are swept at the ends, and `r1Bound.test.ts` checks attribute values (aria-label, title), not just text with the tags stripped.
+  - The mutants M1, M3 and M11 now fail.
+- **Minor 2.** The pop-up's loader and body are split (`loadSourced`, `SourcedBody`).
+  - Test: `failedFetch.test.ts`. Mutant W2 now fails.
+- **Minor 4.** Learn keeps "These are descriptions of games that already happened. They are not a forecast…" in the open in Simple.
+- **Minor 5.** `index.html` preloads Outfit 600 and Plus Jakarta Sans 400; the build rewrites them to the same hashed files. Arial-based fallback faces carry `size-adjust` and ascent/descent overrides measured in Chrome, so the first paint keeps the same width and line box.
+- **Minor 6.** Canvas labels are 12 px (`RunNights.tsx`, `RunSlip.tsx`).
+- **Minor 7.** The `mono` class is renamed `idtext` everywhere. The card's description folds behind "About this screen" in Simple.
+- **Checks:** both fast checks exit 0 (api 684 passed; web 1,208 passed); visual 372 captures, 0 gating; real-export drive RUN DRIVE OK.
+
+### Group 2: B2 and the bound policy (2026-12-03)
+
+Devin's answer: **"Exact number"**. A checked prop chance prints as its exact number everywhere (97% is 97%), and its run and dots are drawn. The bound ("95%+", "<5%") stays only for model-only numbers: the minutes what-if, and any other labelled model-only chance. This replaces the provisional bound-everywhere rule of 4d556cbb.
+
+- **The printer.** `format.chanceText(p, digits, modelOnly)` and `breakdown_pure.chance_text(p, model_only)`: checked prints exact, model-only keeps the bound. `atModelBound(p, modelOnly)` says when a model-only number sits at a bound. Every printer routed in 4d556cbb still goes through it, plus four the review found unrouted:
+  - the lab's `ProbBar`, its aria-label included. It draws no bar for a model-only number at a bound;
+  - `RunBlock`, through `runnableStates`: a model-only state at a bound gets the bound reason and no run;
+  - the Tonight mover sentence (`home.ts`);
+  - the card's game-shape bars' aria text (`ScriptBars.tsx`).
+- **The lab.** The big numbers, the bar, the run, the 20 dots and the strip's coloured split all take the lab's state: checked (exact) at the stored minutes, model-only (bounded) once the minutes move.
+- **Runs and dots.** At a high checked chance they come back: the bound branches on the card are removed, and `pointOf` passes every checked chance. At a model-only bound there is still no run, no dots and no bar, and the bound reason shows.
+- **Tests.** Restated for the policy: `r1Bound.test.ts`, `wave2Fix.test.ts`, `ring.test.ts`, `wave1Fix.test.ts`, `format.test.ts`, `leg.test.ts` and `slider.test.ts` in the web app, and `test_r1_bound.py` in the API.
+  - Swept: the fixtures, synthetic 97% and 3% lines, and the real-export dump (`RUN_PROPS_REAL`).
+  - What they assert: checked prints exact in the text and in the aria-labels, with the run offered; model-only at a bound prints only the bound, with no run and no bar.
+  - API real-export sweep: 114 end states, 0 bad. Example: "Our model gives Daniss Jenkins 96% to go over 2.5."
+- **Reverts that fail:**
+  - the card's main prop printed as a bound: 3 tests fail;
+  - the line slider printed as a bound: 1 fails;
+  - the lab bar reverted to its unrouted form: 1 fails;
+  - the API sentence printed as model-only: 1 fails.

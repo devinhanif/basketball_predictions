@@ -29,7 +29,7 @@ export function rowPrice(row: LadderRow, side: Side): number | null {
   return side === "over" ? row.over_price : row.under_price;
 }
 
-/** A prop chance as the one-line page prints it: the one bound rule (format.chanceText). */
+/** A prop chance as the one-line page prints it: checked, so its exact number (format.chanceText). */
 export function modelPct(p: number): string {
   return chanceText(p);
 }
@@ -39,9 +39,10 @@ export function isBoundPct(text: string): boolean {
   return isBoundText(text);
 }
 
-/** The chance a run and its dots may state: the tile's chance when the tile prints it as a point; null when the tile prints a bound or nothing. */
+/** The chance a run and its dots may state: the tile's chance. The tile only ever shows a checked chance, printed exact (Devin, 2026-12-03), so it is
+ * always a point. */
 export function pointOf(tileChance: number | null): number | null {
-  return tileChance === null || isBoundPct(modelPct(tileChance)) ? null : tileChance;
+  return tileChance;
 }
 
 /** Where the run would be at a bound: one plain reason, and no other number (fix round, M1). */
@@ -49,8 +50,8 @@ export function boundReason(): string {
   return BOUND_REASON;
 }
 
-/** The bound reason (R1, 2026-12-02): says what is true, makes no claim that the number is unknown. */
-export const BOUND_REASON = "The headline shows this chance as a bound, so no run of made-up nights is drawn here.";
+/** The bound reason: only a model-only chance is ever printed as a bound (Devin, 2026-12-03), and no run or dots are drawn for it. */
+export const BOUND_REASON = "This model-only chance is shown as a bound, so no run of made-up nights is drawn here.";
 
 /** "6 of 10". */
 export function ofText(hits: number, n: number): string {

@@ -6,7 +6,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { statWord } from "./altLines";
 import { DotRender, STAT_AXIS } from "./combo/DotPlot";
-import { lineText, chanceText } from "./format";
+import { atModelBound, lineText, chanceText } from "./format";
+import { BOUND_REASON } from "./leg";
 import { landedCount, rainAt, useMotion, useOnScreen, usePageVisible } from "./motion";
 import { useMode } from "./prefs";
 import { colRange, layoutRun, AXIS_H, type Layout } from "./runLayout";
@@ -61,7 +62,7 @@ export function inTenNights(p: number): string {
 /** The sentence that says the chance in the state the run is for. Always on screen with the run. */
 export function chanceSentence(s: RunState): string {
   if (s.chance === null) return "";
-  return `${s.chanceLabel ?? "Our checked chance"}, going ${s.side} ${lineText(s.line)}: ${inTenNights(s.chance)} (${chanceText(s.chance)}).`;
+  return `${s.chanceLabel ?? "Our checked chance"}, going ${s.side} ${lineText(s.line)}: ${inTenNights(s.chance)} (${chanceText(s.chance, 0, s.modelOnly === true)}).`;
 }
 
 const RUN_REST = "The spread around it is the model's stored range, shown as made-up nights. You get a fresh thousand each run. The nights illustrate the number; they are not extra evidence for it.";
@@ -291,6 +292,11 @@ function CountTable(props: { run: Run; unit: string }) {
 /** A Simple run with no stored whole-number table ends on its own picture and the tally, and says why there is no 20-dot cut (re-read minor). */
 export const NO_CUT_SAY = "No 20-dot picture here: this prop has no stored whole-number table, so the run above is the picture.";
 
+/** The states a run may draw: every checked state, and a model-only state that is not at a bound (Devin, 2026-12-03). */
+export function runnableStates(states: readonly RunState[]): RunState[] {
+  return states.filter((s) => !atModelBound(s.chance, s.modelOnly === true));
+}
+
 export function TwentyDots(props: { stored: Stored; state: RunState; unit: string; stat?: string; rerunKey?: string }) {
   const { state } = props;
   const d = twentyDots(props.stored, state.line, state.chance, state.side);
@@ -470,7 +476,8 @@ export function RunBlock(props: {
   children?: ComponentChildren;
 }) {
   const analyst = useMode() === "analyst";
-  const usable = props.states.filter((s) => s.chance !== null);
+  const usable = runnableStates(props.states).filter((s) => s.chance !== null);
+  const boundOnly = props.states.length > 0 && runnableStates(props.states).length === 0;
   const [open, setOpen] = useState(props.startOpen ?? false);
   const [loaded, setLoaded] = useState<Stored | null | "loading" | { failed: string }>(props.stored ?? "loading");
   useEffect(() => {
@@ -489,6 +496,13 @@ export function RunBlock(props: {
     };
   }, [open]);
   // A prop with no checked chance has no run: nothing is drawn, not even a button (absent, not an error).
+  if (boundOnly) {
+    return (
+      <p class="small leg-bound" role="note">
+        {BOUND_REASON}
+      </p>
+    );
+  }
   if (usable.length === 0) return null;
   const stored = props.stored ?? (typeof loaded === "object" && loaded !== null && !("failed" in loaded) ? loaded : null);
   const failed = typeof loaded === "object" && loaded !== null && "failed" in loaded ? loaded.failed : null;

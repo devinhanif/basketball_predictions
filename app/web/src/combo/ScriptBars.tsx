@@ -6,7 +6,7 @@
 // (combo/playerCard.ts); nothing here computes a chance.
 import { useEffect, useState } from "preact/hooks";
 import { motionOn } from "../motion";
-import { changeInHundred, changePct, pct } from "../format";
+import { chanceText, changeInHundred, changePct, pct } from "../format";
 import { SCRIPT_NAME } from "./script";
 import { SCRIPTS, type ScriptName } from "./types";
 import type { ScriptChance } from "./playerCard";
@@ -72,7 +72,7 @@ export function ScriptBars(props: { now: number; byScript: Record<ScriptName, Sc
               <b>{pct(c.p)}</b>
               <span class={`mb-delta mb-chip ${Math.round(c.change * 100) > 0 ? "up" : Math.round(c.change * 100) < 0 ? "down" : ""}`}>{props.analyst ? changePct(c.change) : changeInHundred(c.change)}</span>
             </span>
-            <MiniBar now={props.now} script={c.p} label={`If the game goes ${SCRIPT_NAME[s].toLowerCase()}: ${pct(c.p)}, ${dir} than tonight's ${pct(props.now)}`} />
+            <MiniBar now={props.now} script={c.p} label={`If the game goes ${SCRIPT_NAME[s].toLowerCase()}: ${pct(c.p)}, ${dir} than tonight's ${chanceText(props.now)}`} />
             {props.analyst && props.rule ? <span class="mb-rule small muted">{props.rule(s)}</span> : null}
           </li>
         );

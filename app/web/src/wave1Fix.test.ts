@@ -22,7 +22,7 @@ import { altView } from "./pages/PlayerCard";
 import type { Distribution } from "./honesty";
 
 /** The sentences this round wrote, pinned (fix round 2026-12-02). */
-const BOUND_REASON_HIGH = "The headline shows this chance as a bound, so no run of made-up nights is drawn here.";
+const BOUND_REASON_HIGH = "This model-only chance is shown as a bound, so no run of made-up nights is drawn here.";
 const DISAGREE_SENTENCE = "Our checked chance and the model's own range disagree here by {N} nights in 20; the picture follows the checked chance.";
 
 interface Row {
@@ -147,18 +147,16 @@ describe("B3: the Analyst q25 · q50 · q75 are the stored quantiles", () => {
 });
 
 describe("M1: at a bound the run, its tally and the dots state no number", () => {
-  it("a tile that prints 95%+ or <5% gives the run no chance; a point passes through", () => {
-    expect(pointOf(0.97)).toBeNull();
-    expect(pointOf(0.03)).toBeNull();
-    expect(pointOf(0.95)).toBeNull();
-    expect(pointOf(0.05)).toBeNull();
+  it("the tile's chance is checked, so it is always a point the run may state (Devin, 2026-12-03)", () => {
+    expect(pointOf(0.97)).toBe(0.97);
+    expect(pointOf(0.03)).toBe(0.03);
     expect(pointOf(0.5)).toBe(0.5);
     expect(pointOf(null)).toBeNull();
   });
-  it("a run with no chance draws nothing, so the bound wording is the only number; the reason says why in plain words", () => {
+  it("a model-only state at a bound draws no run; the reason says why in plain words", () => {
     const r = fx.find((x) => x.table !== null && checkedStates(x).length > 0) as Row;
-    const s = { ...(checkedStates(r)[0] as RunState), chance: pointOf(0.97) };
-    expect(render(h(RunBlock, { stat: r.stat, states: [s], stored: { table: r.table }, startOpen: true, seed: 1, animate: false }))).toBe("");
+    const s = { ...(checkedStates(r)[0] as RunState), chance: 0.97, modelOnly: true };
+    expect(strip(render(h(RunBlock, { stat: r.stat, states: [s], stored: { table: r.table }, startOpen: true, seed: 1, animate: false }))).trim()).toBe(BOUND_REASON_HIGH);
     expect(boundReason()).toBe(BOUND_REASON_HIGH);
     expect(boundReason()).not.toMatch(/do not have|not know|unknown/);
   });

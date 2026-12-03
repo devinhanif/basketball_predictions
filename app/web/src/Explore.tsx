@@ -3,7 +3,7 @@ import { Q } from "./questions";
 import { api } from "./api";
 import { Avatar } from "./Avatar";
 import { Explain, View } from "./components";
-import { priceText, lineText, pct, chanceText } from "./format";
+import { atModelBound, priceText, lineText, pct, chanceText } from "./format";
 import type { Lens } from "./prefs";
 import { evVerdict } from "./plain";
 import { hideBook, modelLine, calibratedLine, offeredLines, read, snapHalf } from "./slider";
@@ -300,7 +300,9 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
   const runStored = useMemo(() => ({ surv: dist }), [pge, unchanged ? 0 : minutes, unchanged ? false : narrow]);
   const qSide: number | null = side === "over" ? pOver : pUnder;
   // Simple draws the 20 dots where they can be drawn for this state; otherwise the strip (which colours no side without a chance)
-  const labDots = !analystMode && pOver !== null && twentyDots(runStored, line, pOver, "over") !== null;
+  // a model-only chance at a bound draws no picture of it (Devin, 2026-12-03): no dots, no coloured split, no bar and no run
+  const labBound = atModelBound(pOver, !unchanged);
+  const labDots = !analystMode && pOver !== null && !labBound && twentyDots(runStored, line, pOver, "over") !== null;
   return (
     <div class="stack tight xp-lab">
       <div class="xp-block">
@@ -321,7 +323,7 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
             rerunKey={`${line.toString()}|${unchanged ? "base" : `${minutes.toString()}|${narrow ? "n" : ""}`}|${pOver.toFixed(4)}`}
           />
         ) : (
-          <DistStrip pge={dist} line={line} chance={pOver} model={unchanged ? model : null} unit={STAT_LABEL[stat].toLowerCase()} />
+          <DistStrip pge={dist} line={line} chance={labBound ? null : pOver} model={unchanged ? model : null} unit={STAT_LABEL[stat].toLowerCase()} />
         )}
         <p class="small muted num ds-key" hidden={labDots}>
           {pOver === null
@@ -334,15 +336,15 @@ export function Lab({ card, lens }: { card: CardView; lens: Lens }) {
           <>
             <div class="ls-read" aria-live="polite">
               <div class="ls-side">
-                <div class="big-num num">{chanceText(pOver)}</div>
+                <div class="big-num num">{chanceText(pOver, 0, !unchanged)}</div>
                 <div class="alt-tag">over</div>
               </div>
               <div class="ls-side">
-                <div class="big-num num">{chanceText(pUnder)}</div>
+                <div class="big-num num">{chanceText(pUnder, 0, !unchanged)}</div>
                 <div class="alt-tag">under</div>
               </div>
             </div>
-            <ProbBar over={pOver} label={`At line ${lineText(line)}`} />
+            <ProbBar over={pOver} label={`At line ${lineText(line)}`} modelOnly={!unchanged} />
             <RunBlock
               stat={card.stat}
               stored={runStored}

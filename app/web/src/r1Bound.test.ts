@@ -1,8 +1,8 @@
-// R1 (wave 1 re-read, 2026-12-02): at a chance the headline prints as a bound ("95%+", "<5%"), the bound is the one number for that state on every
-// screen: the card at a picked line, the list row, the run's words, the popover, the slider line. No exact percent beyond the bound, and no run and
-// no dots for that state. Swept over every bound state in the committed fixtures (2024-25 nights) and, when RUN_PROPS_REAL names a dump of a real
-// export (scripts/dump_run_props.py), over that too. Also pins the re-read's minors (disagree threshold, failed fetch, cache version, Simple ending
-// with no table, the scoped digit watcher).
+// R1, as Devin decided it (2026-12-03, "Exact number"): a CHECKED prop chance prints its exact percent everywhere (97% is 97%), in the text and in
+// the screen reader's words, and its run and dots are drawn; only a MODEL-ONLY number (the minutes what-if) keeps the grid's bounds ("95%+", "<5%"),
+// and at a bound it has no run, no dots and no bar, with the bound reason. This replaces the provisional bound-everywhere rule of 4d556cbb.
+// Swept over the committed fixtures (2024-25 nights), synthetic high and low rung lines added to them, and, when RUN_PROPS_REAL names a dump of a
+// real export (scripts/dump_run_props.py), over that too. Also pins the re-read's minors.
 import { existsSync, readFileSync } from "node:fs";
 import { h } from "preact";
 import { render } from "preact-render-to-string";
@@ -10,15 +10,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { rungMap } from "./altLines";
 import fixture from "./runProps.fixture.json";
 import { resetPrefsCache, setPref } from "./prefs";
-import { RunBlock, NO_CUT_SAY, type RunState } from "./RunNights";
-import { chanceText, isBoundText, pctBounded } from "./format";
+import { RunBlock, NO_CUT_SAY, runnableStates, type RunState } from "./RunNights";
+import { atModelBound, chanceText, pctBounded } from "./format";
 import { BOUND_REASON, modelPct, pointOf } from "./leg";
 import { DISAGREE_MIN, disagreeLine, propPicture, RangeBody, STORED_FAILED, type Picture } from "./Chance";
-import { PropRun, runnableStates } from "./PropRunBlock";
+import { ProbBar } from "./Viz";
 import { AltBlock } from "./pages/PlayerCard";
 import { keyPropOf, PropLineRow } from "./PropLine";
 import { cacheKey, noteDataVersion } from "./storedCache";
 import { markMutations } from "./motion";
+import { attrs, beyondBound, boundTokens, strip } from "./boundSweep";
 import type { PlayerView, PropView } from "./types";
 
 interface Row {
@@ -36,53 +37,35 @@ const real: Row[] = (() => {
   return p !== undefined && p !== "" && existsSync(p) ? load((JSON.parse(readFileSync(p, "utf8")) as { rows: Row[] }).rows) : [];
 })();
 
-const strip = (s: string): string => s.replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/\s+/g, " ");
-
-/** Every percent token beyond a bound that is not the bound itself: "97%", "3%", "96.5%" (but never "95%+" or "<5%"). */
-export function beyondBound(text: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(/(<\s?)?(\d+(?:\.\d+)?)%(\+)?/g)) {
-    const v = Number(m[2]);
-    const bound = (m[3] === "+" && v === 95) || (m[1] !== undefined && v === 5);
-    if (bound) continue;
-    if (v > 95 || (v < 5 && v > 0) || v === 0 || v === 100) out.push(m[0]);
-  }
-  return out;
-}
-
-/** Every attribute value in rendered markup (aria-label, title, data-*): a bound must hold there too, not only in the visible text. */
-export function attrs(html: string): string {
-  return [...html.matchAll(/\s[\w:-]+="([^"]*)"/g)].map((m) => (m[1] ?? "").replace(/&lt;/g, "<").replace(/&amp;/g, "&")).join(" | ");
-}
-
-interface BoundState {
+interface EndState {
   row: Row;
   line: number;
   side: "over" | "under";
   chance: number;
 }
-function boundStates(rows: Row[]): BoundState[] {
-  const out: BoundState[] = [];
+/** Every checked line state at either end (95% or more, 5% or less): the states the old rule printed as a bound. */
+function endStates(rows: Row[]): EndState[] {
+  const out: EndState[] = [];
   for (const r of rows) {
     for (const [line, over] of rungMap(r.view)) {
       for (const side of ["over", "under"] as const) {
         const chance = side === "over" ? over : 1 - over;
-        if (isBoundText(chanceText(chance))) out.push({ row: r, line, side, chance });
+        if (atModelBound(chance, true)) out.push({ row: r, line, side, chance });
       }
     }
   }
   return out;
 }
 
-describe("R1: a bound is the one number for its state everywhere", () => {
+describe("R1: a checked chance prints exact everywhere; only a model-only number keeps the bound", () => {
   beforeEach(() => {
     resetPrefsCache();
     setPref("mode", "simple");
   });
-  const fxBound = boundStates(fx);
-  // The committed fixtures hold no rung line at a bound, so each fixture row is also swept with two synthetic rung lines added at 97% and 3%
+  const fxEnd = endStates(fx);
+  // The committed fixtures hold no rung line at either end, so each fixture row is also swept with two synthetic rung lines added at 97% and 3%
   // (synthetic numbers on pre-2025 rows: test data only).
-  const synBound = boundStates(
+  const synEnd = endStates(
     fx
       .filter((r) => r.view.rung_cal !== null && r.view.rung_cal !== undefined)
       .map((r) => {
@@ -92,50 +75,57 @@ describe("R1: a bound is the one number for its state everywhere", () => {
         return { ...r, view: { ...r.view, rung_cal: { ...rc, lines: [{ line: lo, p_over: 0.97 }, ...rc.lines, { line: hi, p_over: 0.03 }] } } };
       }),
   );
-  const realBound = boundStates(real);
+  const realEnd = endStates(real);
 
-  it("the fixtures hold bound states to sweep (so the sweep is not vacuous)", () => {
-    expect(fxBound.length + synBound.length).toBeGreaterThan(0);
-    expect(synBound.length).toBeGreaterThan(0);
+  it("the sweep has end states to check (so it is not vacuous)", () => {
+    expect(fxEnd.length + synEnd.length).toBeGreaterThan(0);
+    expect(synEnd.length).toBeGreaterThan(0);
   });
 
-  it("one rule: the headline's printer, the card's, the list row's and the slider's agree at and around both bounds", () => {
+  it("one printer: checked is exact at and around both ends; model-only keeps the bound", () => {
     for (const p of [0, 0.01, 0.03, 0.05, 0.0500001, 0.06, 0.5, 0.94, 0.9499, 0.95, 0.9657, 0.97, 1]) {
       expect(pctBounded(p)).toBe(chanceText(p));
       expect(modelPct(p)).toBe(chanceText(p));
+      expect(chanceText(p)).toBe(`${Math.round(p * 100).toString()}%`);
     }
-    expect(chanceText(0.9657)).toBe("95%+");
-    expect(chanceText(0.03)).toBe("<5%");
-    expect(chanceText(0.91)).toBe("91%"); // the old extrapolated rule printed this as "95%+"
+    expect(chanceText(0.9657)).toBe("97%");
+    expect(chanceText(0.03)).toBe("3%");
+    expect(chanceText(0.9657, 0, true)).toBe("95%+");
+    expect(chanceText(0.03, 0, true)).toBe("<5%");
+    expect(chanceText(0.62, 0, true)).toBe("62%");
+    expect(pointOf(0.97)).toBe(0.97);
   });
 
   for (const [name, states] of [
-    ["fixtures", [...fxBound, ...synBound]],
-    ["real export dump", realBound],
+    ["fixtures and synthetic lines", [...fxEnd, ...synEnd]],
+    ["real export dump", realEnd],
   ] as const) {
-    it(`${name}: the card at every bound line prints the bound, no exact percent beyond it, and no run`, () => {
+    it(`${name}: the card at every end line prints the exact checked number in its text and its aria text, and offers the run`, () => {
       for (const s of states) {
         const raw = render(h(AltBlock, { gameId: s.row.game_id, playerId: s.row.player_id, stat: s.row.stat, gp: s.row.view, line: s.line, side: s.side, analyst: false, picker: null }));
         const html = strip(raw);
-        expect(beyondBound(html), `${s.row.name} ${s.row.stat} ${s.side} ${s.line.toString()}`).toEqual([]);
-        expect(beyondBound(attrs(raw).replace(/data-p="[^"]*"/g, "")), `attributes: ${s.row.name} ${s.side} ${s.line.toString()}`).toEqual([]);
-        expect(html).toContain(chanceText(s.chance));
-        expect(html).toContain(BOUND_REASON);
-        expect(html).not.toMatch(/Run 1,000|run-tally/);
+        const what = `${s.row.name} ${s.row.stat} ${s.side} ${s.line.toString()}`;
+        expect(html, what).toContain(chanceText(s.chance));
+        expect(boundTokens(html), what).toEqual([]);
+        expect(boundTokens(attrs(raw)), what).toEqual([]);
+        expect(attrs(raw), what).toContain(chanceText(s.chance));
+        expect(html, what).not.toContain(BOUND_REASON);
+        expect(raw, what).toMatch(/Run 1,000 nights/);
       }
     });
-    it(`${name}: no run state survives at a bound, and the run block says the reason instead`, () => {
+    it(`${name}: a checked state at an end runs; the same number model-only does not, and says why`, () => {
       for (const s of states) {
         const st: RunState = { key: "x", label: "At this line", line: s.line, chance: s.chance, side: s.side };
-        expect(runnableStates([st])).toEqual([]);
-        expect(pointOf(s.chance)).toBeNull();
-        const html = strip(render(h(PropRun, { gameId: s.row.game_id, playerId: s.row.player_id, stat: s.row.stat, states: [st] })));
+        expect(runnableStates([st])).toEqual([st]);
+        const mo: RunState = { ...st, modelOnly: true, chanceLabel: "Model-only chance, scaled to 30 minutes" };
+        expect(runnableStates([mo])).toEqual([]);
+        const html = strip(render(h(RunBlock, { stat: s.row.stat, states: [mo], stored: { table: s.row.table }, startOpen: true, seed: 1, animate: false })));
         expect(html.trim()).toBe(BOUND_REASON);
       }
     });
   }
 
-  it("the list row at a bound main line prints the bound (fixtures and real dump)", () => {
+  it("the list row at an end prints the exact checked number in text and aria text (fixtures and real dump)", () => {
     let seen = 0;
     for (const r of [...fx, ...real]) {
       for (const over of [0.97, 0.03]) {
@@ -146,18 +136,28 @@ describe("R1: a bound is the one number for its state everywhere", () => {
         const raw = render(h(PropLineRow, { gameId: r.game_id, p: kp, team: "AAA" }));
         const html = strip(raw);
         if (html.trim() === "") continue;
-        expect(beyondBound(attrs(raw))).toEqual([]);
         seen += 1;
-        expect(beyondBound(html)).toEqual([]);
+        expect(boundTokens(html)).toEqual([]);
+        expect(boundTokens(attrs(raw))).toEqual([]);
         if (html.includes("%")) expect(html).toContain(chanceText(over)); // a row with no checked chance prints none
       }
     }
     expect(seen).toBeGreaterThan(0);
   });
 
-  it("the reason says what is true and claims nothing unknown", () => {
-    expect(BOUND_REASON).toBe("The headline shows this chance as a bound, so no run of made-up nights is drawn here.");
+  it("the lab's bar: a checked chance draws and speaks its exact number; a model-only number at a bound draws no bar", () => {
+    const checked = render(h(ProbBar, { over: 0.97, label: "At line 1.5" }));
+    expect(attrs(checked)).toContain("over 97%, under 3%");
+    expect(checked).toContain("width:97.0%");
+    expect(render(h(ProbBar, { over: 0.97, label: "At line 1.5", modelOnly: true }))).toBe("");
+    const mid = render(h(ProbBar, { over: 0.62, label: "At line 1.5", modelOnly: true }));
+    expect(attrs(mid)).toContain("over 62%, under 38%");
+  });
+
+  it("the bound reason speaks only of a model-only number and claims nothing unknown", () => {
+    expect(BOUND_REASON).toBe("This model-only chance is shown as a bound, so no run of made-up nights is drawn here.");
     expect(BOUND_REASON).not.toMatch(/do not have|unknown|not know/);
+    expect(beyondBound("95%+ <5%")).toEqual([]);
   });
 });
 

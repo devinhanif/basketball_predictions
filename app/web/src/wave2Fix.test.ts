@@ -12,7 +12,7 @@ import { BOUND_REASON } from "./leg";
 import { resetPrefsCache, setPref } from "./prefs";
 import { Headline, madeLine } from "./pages/LegLine";
 import { AltBlock, PropBlock } from "./pages/PlayerCard";
-import { beyondBound } from "./r1Bound.test";
+import { attrs, boundTokens, strip } from "./boundSweep";
 import { SCRIPTS } from "./combo/types";
 import type { ComboPayload } from "./combo/types";
 import type { CardProp } from "./combo/playerCard";
@@ -23,7 +23,6 @@ const P = night as unknown as ComboPayload;
 const G = P.games[0];
 if (G === undefined) throw new Error("fixture has no game");
 const MADE = "synthetic fixture stamp; made 2024-11-12T20:00:00Z";
-const strip = (s: string): string => s.replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 /** What a reader sees without opening anything: the markup with every <details> body removed (its <summary> stays). */
 const open = (html: string): string => html.replace(/<details[\s\S]*?<\/details>/g, (d) => (/<summary[\s\S]*?<\/summary>/.exec(d) ?? [""])[0]);
 
@@ -101,7 +100,7 @@ describe("B1: the forecast's made-at line is in the open wherever the chance is"
   }
 });
 
-describe("R1 on the card's main prop and the line slider (review minor 1)", () => {
+describe("R1 on the card's main prop and the line slider: a checked chance prints exact at the ends (Devin, 2026-12-03)", () => {
   beforeEach(() => {
     resetPrefsCache();
     setPref("mode", "simple");
@@ -111,19 +110,21 @@ describe("R1 on the card's main prop and the line slider (review minor 1)", () =
     [0.97, "under"],
     [0.03, "over"],
   ] as const) {
-    it(`main prop at ${chanceText(side === "over" ? over : 1 - over)} (${side}): the bound in the text and on the chance's button, and no run`, () => {
+    it(`main prop at ${chanceText(side === "over" ? over : 1 - over)} (${side}): the exact number in the text, on the chance's button and in the bars' aria text, and the run is offered`, () => {
       const raw = propBlock(over, side);
       const chance = side === "over" ? over : 1 - over;
-      expect(beyondBound(strip(raw))).toEqual([]);
       expect(strip(raw)).toContain(chanceText(chance));
+      expect(boundTokens(strip(raw))).toEqual([]);
+      expect(boundTokens(attrs(raw))).toEqual([]);
       const button = (/aria-label="(Chance of the [^"]*)"/.exec(raw)?.[1] ?? "").replace(/&lt;/g, "<");
       expect(button).toContain(chanceText(chance));
-      expect(beyondBound(button)).toEqual([]);
-      expect(strip(raw)).toContain(BOUND_REASON);
-      expect(raw).not.toMatch(/Run 1,000|run-tally/);
+      // the game-shape bars speak tonight's number too, and it is the same exact number
+      expect(attrs(raw)).toContain(`than tonight's ${chanceText(chance)}`);
+      expect(strip(raw)).not.toContain(BOUND_REASON);
+      expect(raw).toMatch(/Run 1,000 nights/);
     });
   }
-  it("the line slider's big numbers print the bound at a bound line", () => {
+  it("the line slider's big numbers and its bar say the exact checked number at an end line", () => {
     const card = {
       prop_id: "p",
       game_id: "g",
@@ -152,8 +153,9 @@ describe("R1 on the card's main prop and the line slider (review minor 1)", () =
     } as unknown as CardView;
     const raw = render(h(LineSlider, { card }));
     const big = [...raw.matchAll(/class="big-num num">([^<]*)</g)].map((m) => m[1]);
-    expect(big).toEqual(["95%+", "<5%"].map((x) => x.replace("<", "&lt;")));
-    expect(beyondBound(strip(raw.replace(/<div class="probbar"[\s\S]*?<\/div>/g, "")))).toEqual([]);
-    // the bar under the numbers is the B2 group (waiting on Devin's policy): its attributes are swept once that lands
+    expect(big).toEqual(["97%", "3%"]);
+    expect(boundTokens(strip(raw))).toEqual([]);
+    expect(boundTokens(attrs(raw))).toEqual([]);
+    expect(attrs(raw)).toContain("over 97%, under 3%");
   });
 });

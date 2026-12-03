@@ -7,27 +7,35 @@ export function pct(p: number, digits = 0): string {
   return `${(p * 100).toFixed(digits)}%`;
 }
 
-/** Where a prop chance stops being printed as a point (R1, 2026-12-02): at or above 95% it reads "95%+", at or below 5% "<5%". */
+/** Where a MODEL-ONLY chance stops being printed as a point: the stored grid stops at 5% and 95%, so a model-only number there reads "95%+" or "<5%". */
 export const BOUND_HI = 0.95;
 export const BOUND_LO = 0.05;
 
 /**
- * THE printer of a prop chance (one player, one stat, one line, one side). Every screen that prints such a chance goes through here, as
- * does the API's sentence (breakdown_pure.chance_text), so the one-line page's headline, the card, list rows, the popover, the lab and the
- * words agree: at a bound the bound is the one number for that state everywhere. `digits` only applies away from a bound.
+ * THE printer of a prop chance (one player, one stat, one line, one side). Devin, 2026-12-03 ("Exact number"): a CHECKED chance prints as its
+ * exact percent everywhere (97% is 97%); only a MODEL-ONLY number (the minutes what-if, and any other labelled model-only chance) keeps the bound,
+ * because its grid stops at 5% and 95%. Every screen that prints a prop chance goes through here, as does the API's sentence
+ * (breakdown_pure.chance_text), so the ring, the bars, the dots, the words and the aria text of one state say one number.
  */
-export function chanceText(p: number, digits = 0): string {
-  if (p >= BOUND_HI - 1e-9) return "95%+";
-  if (p <= BOUND_LO + 1e-9) return "<5%";
+export function chanceText(p: number, digits = 0, modelOnly = false): string {
+  if (modelOnly) {
+    if (p >= BOUND_HI - 1e-9) return "95%+";
+    if (p <= BOUND_LO + 1e-9) return "<5%";
+  }
   return digits === 0 ? `${Math.round(p * 100).toString()}%` : pct(p, digits);
 }
 
-/** Is a printed prop chance a bound rather than a point? */
+/** A model-only chance at a bound: printed as the bound, with no run and no dots drawn for it. */
+export function atModelBound(p: number | null, modelOnly: boolean): boolean {
+  return modelOnly && p !== null && isBoundText(chanceText(p, 0, true));
+}
+
+/** Is a printed chance a bound rather than a point? (Only a model-only chance is ever printed as one.) */
 export function isBoundText(text: string): boolean {
   return /^(<\s?5%|95%\+)$/.test(text.trim());
 }
 
-/** Kept for existing callers: the same bound rule as chanceText (the old extrapolated-only rule printed 91% as "95%+"). */
+/** Kept for existing callers: a checked chance, exact (chanceText). */
 export function pctBounded(p: number): string {
   return chanceText(p);
 }

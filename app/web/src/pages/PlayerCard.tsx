@@ -14,7 +14,6 @@ import { RungAsksSlot } from "../BetSlots";
 import { api } from "../api";
 import { Avatar } from "../Avatar";
 import { ChanceTap, InfoTap, type DotSource, type PanelChip } from "../Chance";
-import { boundReason, isBoundPct } from "../leg";
 import { TeamTag, View } from "../components";
 import { EarlyNote } from "../Early";
 import { bookLineLabel, lineText, longDate, pct, pctBounded, tipTime, chanceText } from "../format";
@@ -127,13 +126,7 @@ export function PropBlock(props: {
         highlight={props.highlight}
         rule={(s) => `${SCRIPT_NAME[s]}: ${scriptWords(s, game, shared)}; tonight ${pct(scriptPrior(s, game, shared))}`}
       />
-      {isBoundPct(chanceText(now)) ? (
-        <p class="small leg-bound" role="note">
-          {boundReason()}
-        </p>
-      ) : (
-        <PropRun gameId={game.game_id} playerId={props.playerId} stat={stat} states={runStates} />
-      )}
+      <PropRun gameId={game.game_id} playerId={props.playerId} stat={stat} states={runStates} />
     </section>
   );
 }
@@ -192,13 +185,7 @@ function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp
           ))}
         </ul>
       ) : (
-        isBoundPct(pctBounded(p)) ? (
-          <p class="small leg-bound" role="note">
-            {boundReason()}
-          </p>
-        ) : (
-          <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "line", label: "At this line", line: gp.line, chance: p, side }]} />
-        )
+        <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "line", label: "At this line", line: gp.line, chance: p, side }]} />
       )}
     </section>
   );
@@ -267,11 +254,7 @@ export function AltBlock(props: { gameId?: string; playerId?: number; stat: Stat
           <p class="pc-sub small muted">
             {IF_HE_PLAYS} {NO_SCRIPT_AT_ALT}
           </p>
-          {isBoundPct(chanceText(chance)) ? (
-            <p class="small leg-bound" role="note">
-              {boundReason()}
-            </p>
-          ) : props.gameId !== undefined && props.playerId !== undefined ? (
+          {props.gameId !== undefined && props.playerId !== undefined ? (
             <PropRun gameId={props.gameId} playerId={props.playerId} stat={stat} states={[{ key: "alt", label: "At this line", line, chance, side }]} />
           ) : null}
         </>

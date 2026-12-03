@@ -109,8 +109,9 @@ def build_packet(b: Breakdown) -> Packet:
         "model": {
             "available": m.available,
             "p_hit": m.p_hit,
-            # the bound a "95%+" / "<5%" sentence prints (R1): numguard reads it back from here
-            "bound": bound_of(m.p_hit),
+            # the bound a model-only "95%+" / "<5%" sentence would print; p_hit is never model-only
+            # (a model-only chance is hidden), so this is None and the checked number prints exact
+            "bound": bound_of(m.p_hit, model_only=False),
             "p_over": m.p_over,
             "p_under": m.p_under,
             "no_cal_here": m.no_cal_here,

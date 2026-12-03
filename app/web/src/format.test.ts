@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageNote, deskStamp, american, bookName, dollars, lineText, num, pct, pctBounded, tipTime } from "./format";
+import { ageNote, deskStamp, american, bookName, dollars, lineText, num, pct, pctBounded, chanceText, tipTime } from "./format";
 import { parse } from "./router";
 
 describe("dollars", () => {
@@ -44,10 +44,13 @@ describe("format", () => {
     expect(num(26.6)).toBe("26.6");
   });
 
-  it("does not print a tail the grid does not contain", () => {
-    expect(pctBounded(0.95)).toBe("95%+");
-    expect(pctBounded(0.05)).toBe("<5%");
+  it("a checked chance prints exact; only a model-only chance keeps the grid's bounds (Devin, 2026-12-03)", () => {
+    expect(pctBounded(0.95)).toBe("95%");
+    expect(pctBounded(0.05)).toBe("5%");
     expect(pctBounded(0.62)).toBe("62%");
+    expect(chanceText(0.97, 0, true)).toBe("95%+");
+    expect(chanceText(0.03, 0, true)).toBe("<5%");
+    expect(chanceText(0.62, 0, true)).toBe("62%");
   });
 
   it("shows tip times in Eastern time", () => {

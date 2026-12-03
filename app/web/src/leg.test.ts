@@ -58,10 +58,11 @@ describe("words and numbers", () => {
     expect(nText(tally(10, 6))).toBe("n = 10");
   });
 
-  it("model chances read as bounds at the ends of the stored grid", () => {
+  it("the tile's chance is checked, so it prints exact even near the ends (Devin, 2026-12-03)", () => {
     expect(modelPct(0.4526)).toBe("45%");
-    expect(modelPct(0.95)).toBe("95%+");
-    expect(modelPct(0.05)).toBe("<5%");
+    expect(modelPct(0.95)).toBe("95%");
+    expect(modelPct(0.9657)).toBe("97%");
+    expect(modelPct(0.05)).toBe("5%");
     expect(modelPct(0.5)).toBe("50%");
   });
 

@@ -1,5 +1,4 @@
-import { stamp } from "./format";
-import { pct } from "./format";
+import { atModelBound, chanceText, stamp } from "./format";
 import { quantile } from "./slider";
 import { before } from "./time";
 
@@ -36,10 +35,13 @@ export function Chips(props: { model: string; stampText: string; tipUtc: string 
 }
 
 /** Over and under as one bar, so the two numbers read as a split, not two scores. */
-export function ProbBar(props: { over: number; label: string }) {
+export function ProbBar(props: { over: number; label: string; modelOnly?: boolean }) {
   const o = Math.min(1, Math.max(0, props.over));
+  const mo = props.modelOnly === true;
+  // a model-only chance at a bound is not a point, so no bar is drawn for it; a checked chance draws and speaks its exact number (2026-12-03)
+  if (atModelBound(o, mo)) return null;
   return (
-    <div class="probbar" role="img" aria-label={`${props.label}: over ${pct(o)}, under ${pct(1 - o)}`}>
+    <div class="probbar" role="img" aria-label={`${props.label}: over ${chanceText(o, 0, mo)}, under ${chanceText(1 - o, 0, mo)}`}>
       <i class="pb-over" style={{ width: `${(o * 100).toFixed(1)}%` }} />
       <i class="pb-under" style={{ width: `${((1 - o) * 100).toFixed(1)}%` }} />
     </div>
