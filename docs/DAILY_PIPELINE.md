@@ -760,10 +760,20 @@ can never change a morning or pretip exit code, and a slow Drive upload in the m
   **What it buys (adversary F3, 2026-11-09)**: the build pairs a line with a forecast row only when `received_at <= made_at` of that row, and the store does not re-insert an unchanged row, so a row unchanged
   since the morning keeps its morning `made_at` and its morning lines. Newer lines reach the app only for forecast rows re-inserted after the line arrived (measured 11-09: at best about 165 of 409 keys with
   posted lines; 28 at the 10:38 build). The pairing fix is a separate `nba.export` change. Known-at rules are unchanged (they live in `nba.export`; post-tip lines and forecasts are excluded and counted in the manifest).
-  **Guards**: a build whose manifest has `lines.status` other than `ok` is not swapped over a same-day export whose lines were `ok` (rc 2: retried, then an alert, last export kept, no state written); a run has a
+  **Guards**: a build whose manifest has `lines.status` other than `ok` is not swapped over a same-day export whose lines were `ok` (rc 2: retried, then an alert, last export kept, no state written); the same holds for
+  `game_lines.status` `locked` (transient) over a same-day export whose `game_lines` was `ok` (2026-12-01). Any other failed `game_lines` status (`error:<Type>`, `no_table`, ...) is likely persistent, so it IS swapped in (prop
+  lines stay fresh; the team-markets panel is empty), named in the END heartbeat `reason`, and alerted in `data/ops/ALERTS.md` once per export date per status (`game_lines_alerted` in `app-export.state.json`);
+  `ok`, `disabled` or no `game_lines` block never alert; `team_game_factors` is never refused, but a block with 0 rows or a failed status on a
+  date with games (today's tips; unreadable tips count as games) is named in the heartbeat `reason` and alerted once per export date per problem
+  (`team_game_factors_alerted`, 2026-12-02); on a date with games an ABSENT `game_lines` or `team_game_factors` block is alerted
+  the same way (key `block absent`), while a block present as `disabled` never alerts; a run has a
   600 s deadline (each attempt `min(900, remaining)`, none starts with under 240 s left); one instance at a time (`data/ops/app_export_lock`, a dead owner's lock is cleared); `.latest.stage.<pid>` / `.latest.old.<pid>`
   of dead pids are removed at start; the state-file write cannot fail the run; any crash still writes the END heartbeat and an alert; two failed builds for the same pretip run record a skip (`app-export.fail.json`,
   watchdog alerts after two skips) instead of rebuilding until a newer pretip run ends. Last slot 23:05 (23:35 is a no-op).
+  **Watchdog on skips (2026-12-02):** the skip record carries `export_date`; the `app-export` alert names the count, the time and the reason, and fires
+  once per ET day per distinct reason (digits masked) instead of every 6 h. A skip recorded before the morning job of its export date was due
+  (08:00 + 45 min on the slot clock) is expected and silent: the 23:05 / 23:35 slots build for tomorrow's ET date and always find yesterday's morning
+  heartbeat (they raised the 23:42 and 05:42 lines of 12-01 and 12-02).
   **Not installed by anything in the repo.** Install: `cp ops/launchd/local.nba.app-export.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.nba.app-export.plist && launchctl kickstart -k gui/$(id -u)/local.nba.app-export`
   (the kickstart writes the first heartbeat at once, otherwise the watchdog alerts `app-export:stale` until the first slot has run; it runs the gate, so it may record a skip);
   remove: `launchctl bootout gui/$(id -u)/local.nba.app-export`.
@@ -873,6 +883,15 @@ Morning job (`local.nba.daily-morning`, 07:00 CDT = 08:00 ET), in order: `ingest
 `fetch_tracking`, `fetch_hustle`, `fetch_officials`, `fetch_matchups`, `postgame_load`, **`stints_nightly`**, `data_snapshot`, `data_diff`,
 `data_check`, backup, Drive copies.
 
+* **Checkpoint copies (2026-12-01).** Two steps. `backup_checkpoints_drive` copies the look snapshots with
+  `rclone copy --immutable --exclude /checkpoint_log.jsonl`: a snapshot changed after its first upload fails rc 6.
+  `backup_checkpoint_log_drive` copies the append-only `checkpoint_log.jsonl` with `copyto --backup-dir
+  gdrive:nba_backups/checkpoint_log_history --suffix -<timestamp>`: a changed log replaces the remote one only after the
+  old remote version has been moved into the history folder, so a truncated local log cannot erase it. Before this,
+  the log rode in the `--immutable` copy and failed rc 6 every morning from 2026-11-20 (the second look appended to it).
+  A missing local log (with `data/checkpoints/` present) writes one ALERTS line and skips the copy; it is not a failed
+  step (2026-12-02). Review: `docs/reviews/backup_checkpoints_fix_2026-12-01.md`.
+
 * **Why** (Devin, 2026-10-21: "can we not do an early morning version that says why?"): the forecast and the briefing
   must not wait behind the slow post-game fetches. `early_forecast` is the pretip predict call with the same flags
   (`--roster-source "$ROSTER"` from `ops/roster_source.sh`, int and lower-tail variants, the pplay, full, avg and combo
@@ -938,6 +957,18 @@ KALSHI_LONGSHOT_FORWARD and UNDERS_FORWARD on at least 72 % of nights, and an in
   reading a whole file into memory killed the 07:00 `coverage_yesterday` (rc 137) and the 20:52 pretip coverage.
   Fix: logs are streamed and filtered (own `[stamp]` lines, `run ...`, `models:`); only a line that STARTS with
   `[stamp] ALERT: ` counts (echoes are indented); the printed list is capped at 50.
+* **Roster coverage follows the active source (2026-12-02).** `ops/roster_source.sh` switched the forecasts from the
+  official roster to `recent` on 2026-12-01 (`ROSTER_OFFICIAL_THROUGH=2026-11-30`), and nothing writes
+  `data/rosters/<date>/` under `recent`, so `roster_files` reported 0/16 and 0/22 and `coverage_yesterday` alerted every
+  morning while predict ran clean. The check now reads the date out of `ops/roster_source.sh`: through it, `roster_files`
+  as before (FAIL when a slate team has under 13 players in the official files); after it, `roster_recent`, the same
+  last-10-games box-score roster predict builds, recomputed read-only from `nba.duckdb` as of the date (FAIL under 10
+  players, WARN 10-12, OK 13+; 572 team-dates 10-25..12-02 had at least 13), and FAIL when a slate team's latest
+  finished game before the date has no box rows (an ingest gap, which the sliding window alone hides). `roster_predicted`
+  checks the player ids stored in `forward_predictions` for the slate against that set (FAIL when one is outside; the
+  count of recent players not predicted is information; `out_excluded` exists only in the pretip log line; "no run yet"
+  is OK). `roster_placement` uses the same map. An unreadable or impossible date in the script falls back to the official
+  files, with the reason in the line; quoted values and trailing comments are read as the shell reads them.
 * **Post-game fetches (rc 142).** The endpoints behind tracking, officials and matchups answer a JSON `null` / empty
   result for a game until they publish it (about a day later; hustle answers two team rows, personId 0). The fetch scope
   included today's unplayed slate, every miss counted toward the circuit breaker (3 in a row: 600 s, then 1200 s
@@ -1220,3 +1251,50 @@ only: no alert, EV, JARVIS or paper-trade path reads it, it carries no model num
   `data/derived/kalshi_prop_history/`, `data/ops/heartbeat/kalshi-prop-history.json` and `.skip.json`,
   `data/ops/kalshi_prop_history_*.log`, `data/ops/launchd_kalshi-prop-history.out` and `.err`. Delete the heartbeat file too, or the
   watchdog keeps reporting the job stale (it is silent only with no heartbeat and the label not loaded). Code: `git revert` the merge.
+
+## Capture heal job (2026-12-02, prepared; NOT installed)
+
+Fills holes in the live market capture after the fact, into the backfill stores only (standing rule, DECISIONS 2026-12-02:
+`capture_mode='backfill'`, never `kalshi_prices`, `live_book_odds` or a table a frozen rule reads). Build note and review trail:
+`docs/reviews/capture_heal_build_2026-12-02.md`; the survey behind it: `docs/reviews/capture_gaps_backfill_survey_2026-12-02.md`.
+
+* **What runs**: `ops/nba_capture_heal.sh` (launchd `local.nba.capture-heal`, hourly at :10, no RunAtLoad, through `uv run sh`)
+  runs `nice -n 20 uv run --no-sync python -m nba.ops.capture_heal run`. Config `configs/capture_heal.yaml`.
+* **Quiet window**: inside 2 h before any tip, or from tip to tip + 4 h (a game may be live), the run stops at once: no store opened,
+  no vendor call. An unreadable schedule also stops it (never guessed clear). Tips: the watchdog's schedule reader (cache plus live
+  tips parquet), ET days yesterday, today, tomorrow.
+* **Kalshi** (on; free, public, no key): from the high-water mark in `data/ops/capture_heal_state.json` (first run: `start_from`,
+  2026-12-01, the one-off covered earlier holes), one short read-only look at `kalshi.duckdb`, holes > 30 min in the `source='live'`
+  series, 1-minute candles for the pre-tip windows (T-6 h..tip), at most 240 calls per run at 1 per second, into
+  `data/kalshi/kalshi_backfill.duckdb` (bulk Arrow load). Raw write-once under `data/raw/kalshi_backfill_<date>/`; a rerun of a healed
+  hole makes zero calls. A request the vendor answers 400/404/410/422 is recorded once (`kalshi_gave_up`) and never retried; three
+  failures in a row stop the run; 429 backs off then stops; 401/403 stops (switch `kalshi.use_batch: false`, never add a key).
+* **Sportsbooks** (OFF by default; money is Devin's): tipped season-2026 games with no live Pinnacle T-60 props or pre-tip close are
+  planned with `nba.odds.backfill` (stores read-only) and priced. With `odds.enabled: false` the plan and its cost go to the status
+  and the log, no client is built, no key is read, nothing is spent, and the script does not pass `--env-file`. With `true`: whole
+  games in tip order while they fit `odds.max_credits_per_day` (2,000 per Central day, counted from the shared credit ledger's
+  per-call lines, so a run cut by the alarm or an error still counts), the shared client's cap set to exactly that, the server floor
+  of `configs/odds_backfill.yaml` (100,000) kept, no odds stage with under 3 minutes left and no new request after the run deadline;
+  rows into `data/odds/odds_backfill.duckdb`.
+* **Limits**: own lock `data/ops/capture_heal_lock` (pid + start time; never stolen from a live owner, never kills anything); skips
+  while `data/ops/lock` or `heavy.lock` is held; no new request after 8 minutes (`max_wall_s`), a SIGALRM at 9 minutes; Nice 20,
+  `ProcessType Background`, `LowPriorityIO`. Every finished request is on disk, so a stop leaves resumable state.
+* **Files**: heartbeat `data/ops/heartbeat/capture-heal.json` (start, end, rc, one-line summary), status
+  `data/ops/heartbeat/capture-heal.status.json` (per stream: healed, open with the reason, unhealable), skip record, state, log
+  `data/ops/capture_heal_<YYYYMMDD>.log`, `data/ops/launchd_capture-heal.{out,err}`, lines in `data/ops/ALERTS.md`.
+* **Watchdog**: `JobSpec("capture-heal", interval 1 h, grace 2 h, max_skips 6, optional)`; `evaluate_heal_gaps` alerts once a day
+  when a hole older than 24 h is still open (sportsbook holes only while odds healing is on). Two more capture alerts from the same
+  change: `evaluate_power` (on battery, or under 30%, within 6 h before a tip or while a game may be live; reads `pmset -g batt` and
+  the battery `sleep` of `pmset -g custom`) and `evaluate_odds_auth` (the first `DEACTIVATED_KEY` / `AuthError: HTTP 401` line in the
+  day's `lineups_`, `pulls_` or `capture_heal_` log). One ALERTS.md line per day per condition: the ET day, except the odds-key alert,
+  which uses the Mac's local day, like its log file names. The script's own failure line is written at most once per local day.
+* **Known limit**: the quiet window sees regular-season (`002`) games only, as the schedule reader does; on Cup final, play-in and
+  playoff nights the job would run through live games until the live path learns those games (review m7).
+* **Replay oracle**: the branch touches `ops/`, launchd, `nba/ops/watchdog.py` and `nba/kalshi/__main__.py` (imported by
+  `nba/daily/replay_season.py`), so the merge waits for an unchanged oracle and Devin's go.
+* **Install** (Devin, after the merge): `cp ops/launchd/local.nba.capture-heal.plist ~/Library/LaunchAgents/ && launchctl bootstrap
+  gui/$(id -u) ~/Library/LaunchAgents/local.nba.capture-heal.plist`. Check after the next :10 outside a game window:
+  `cat data/ops/heartbeat/capture-heal.json data/ops/heartbeat/capture-heal.status.json`.
+* **Rollback**: `launchctl bootout gui/$(id -u)/local.nba.capture-heal && rm ~/Library/LaunchAgents/local.nba.capture-heal.plist`,
+  then delete `data/ops/heartbeat/capture-heal.json` and `.status.json` (or the watchdog keeps judging it). The backfill stores can
+  stay; nothing live reads them.

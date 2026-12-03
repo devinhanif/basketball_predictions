@@ -16,43 +16,51 @@ from nba.ops import coverage as cv
 D = date(2026, 10, 20)
 TIP = datetime(2026, 10, 20, 23, 0)  # naive UTC = 19:00 ET
 HOME, AWAY, OTHER = 1610612737, 1610612738, 1610612739
+DUMMY_OPP = 1610612799  # an opponent off the slate, with no box rows of its own
 GID = "0022600002"
 UTC_TZ = ZoneInfo("UTC")
 
 
-def _paths(root: Path) -> cv.Paths:
-    return cv.Paths.under(root, D)
+def _paths(root: Path, day: date = D) -> cv.Paths:
+    return cv.Paths.under(root, day)
 
 
-def _mk(root: Path, *, in_games: bool = True, real_tip: bool = True) -> cv.Paths:
-    p = _paths(root)
+def _mk(
+    root: Path,
+    *,
+    in_games: bool = True,
+    real_tip: bool = True,
+    day: date = D,
+    tip: datetime = TIP,
+    roster_files: bool = True,
+) -> cv.Paths:
+    p = _paths(root, day)
     for d in (p.schedule_cache, p.schedule_dir, p.rosters, p.ops, p.market_db.parent):
         d.mkdir(parents=True, exist_ok=True)
     (p.schedule_cache / "schedule_2026-27.json").write_text(
-        json.dumps([[GID, "2026-10-20T23:00:00", HOME, AWAY]])
+        json.dumps([[GID, tip.isoformat(), HOME, AWAY]])
     )
     if real_tip:
         pl.DataFrame(
             {
                 "gameId": [GID],
-                "gameDateTimeUTC": ["2026-10-20T23:00:00Z"],
-                "gameDateTimeEst": ["2026-10-20T19:00:00Z"],
+                "gameDateTimeUTC": [f"{tip.isoformat()}Z"],
+                "gameDateTimeEst": [f"{(tip - timedelta(hours=4)).isoformat()}Z"],
             }
         ).write_parquet(p.schedule_dir / "live_tips_2026-27.parquet")
-    for team, base in ((HOME, 100), (AWAY, 200)):
+    for team, base in ((HOME, 100), (AWAY, 200), (OTHER, 300)) if roster_files else ():
         pl.DataFrame(
             {"team_id": [team] * 14, "player_id": list(range(base, base + 14))}
         ).write_parquet(p.rosters / f"{team}.parquet")
-    pl.DataFrame({"team_id": [OTHER] * 14, "player_id": list(range(300, 314))}).write_parquet(
-        p.rosters / f"{OTHER}.parquet"
-    )
+    if not roster_files:
+        p.rosters.rmdir()
     n = duckdb.connect(str(p.nba_db))
     n.execute(
         "CREATE TABLE games (game_id VARCHAR, game_date DATE, season INTEGER, home_team INTEGER,"
-        " away_team INTEGER)"
+        " away_team INTEGER, home_pts INTEGER, away_pts INTEGER)"
     )
     if in_games:
-        n.execute("INSERT INTO games VALUES (?, ?, 2026, ?, ?)", [GID, D, HOME, AWAY])
+        n.execute("INSERT INTO games VALUES (?, ?, 2026, ?, ?, NULL, NULL)", [GID, day, HOME, AWAY])
     n.execute(
         "CREATE TABLE player_availability (player_id INTEGER, as_of TIMESTAMP, game_id VARCHAR,"
         " status VARCHAR)"
@@ -157,6 +165,293 @@ def test_placement_uses_latest_row_only(tmp_path: Path) -> None:
     _forecast(p, 300, TIP - timedelta(minutes=180))  # stale misplacement ...
     _forecast(p, 300, TIP - timedelta(minutes=90))  # ... same key, later row, still misplaced
     assert _by(_run(p), "roster_placement")[0].data["misplaced"] == 1
+
+
+# --- b2. roster source active for the date (ops/roster_source.sh; 2026-12-02 fix)
+
+
+def _source_sh(root: Path, through: str) -> None:
+    (root / "ops").mkdir(parents=True, exist_ok=True)
+    (root / "ops" / "roster_source.sh").write_text(
+        "# test copy\n"
+        f"ROSTER_OFFICIAL_THROUGH={through}\n"
+        "ROSTER=recent\n"
+        'if [ "$TODAY_ET" = "$ROSTER_OFFICIAL_THROUGH" ]; then ROSTER=official; fi\n'
+    )
+
+
+def _box(p: cv.Paths, day: date, sizes: dict[int, int], games: int = 10) -> None:
+    """``games`` earlier games per team, each played by ``sizes[team]`` players (ids team-based)."""
+    c = duckdb.connect(str(p.nba_db))
+    c.execute(
+        "CREATE TABLE IF NOT EXISTS player_game_stats (game_id VARCHAR, player_id INTEGER,"
+        " team_id INTEGER, minutes DOUBLE)"
+    )
+    for team, n in sizes.items():
+        base = {HOME: 100, AWAY: 200, OTHER: 300}[team]
+        for k in range(games):
+            gid = f"00226{team % 1000:03d}{k:02d}"
+            c.execute(
+                "INSERT INTO games VALUES (?, ?, 2026, ?, ?, 101, 99)",
+                [gid, day - timedelta(days=2 * k + 1), team, DUMMY_OPP],
+            )
+            for i in range(n):
+                c.execute(
+                    "INSERT INTO player_game_stats VALUES (?, ?, ?, 20.0)", [gid, base + i, team]
+                )
+    # a box ON the slate date must never count (as-of: box scores before the date only)
+    c.execute("INSERT INTO player_game_stats VALUES (?, 999, ?, 30.0)", [GID, HOME])
+    c.close()
+
+
+def test_active_roster_source_reads_the_script(tmp_path: Path) -> None:
+    assert cv.active_roster_source(tmp_path, D)[0] is None
+    _source_sh(tmp_path, "2026-11-30")
+    assert cv.active_roster_source(tmp_path, date(2026, 11, 30))[0] == "official"
+    src, why = cv.active_roster_source(tmp_path, date(2026, 12, 1))
+    assert src == "recent" and "2026-11-30" in why
+
+
+def test_live_roster_source_script_parses() -> None:
+    """The real ops/roster_source.sh must stay parseable by the check (else: source unknown)."""
+    assert cv.active_roster_source(cv.ROOT, D)[0] in ("official", "recent")
+
+
+def test_recent_window_matches_forward_config() -> None:
+    from nba.props.forward import ForwardConfig
+
+    assert ForwardConfig().roster_window_games == cv.RECENT_WINDOW_GAMES
+
+
+def test_official_active_and_complete_ok(tmp_path: Path) -> None:
+    p = _mk(tmp_path)
+    _source_sh(tmp_path, "2026-11-30")
+    res = _run(p)
+    assert _by(res, "roster_files")[0].status == cv.OK
+    assert not _by(res, "roster_recent")
+
+
+def test_official_active_and_short_fails(tmp_path: Path) -> None:
+    p = _mk(tmp_path)
+    _source_sh(tmp_path, "2026-11-30")
+    pl.DataFrame({"team_id": [AWAY] * 12, "player_id": list(range(200, 212))}).write_parquet(
+        p.rosters / f"{AWAY}.parquet"
+    )
+    r = _by(_run(p), "roster_files")[0]
+    assert r.status == cv.FAIL and r.data["short"] == [AWAY]
+
+
+def test_recent_active_with_box_evidence_ok(tmp_path: Path) -> None:
+    p = _mk(tmp_path, roster_files=False)
+    _source_sh(tmp_path, "2026-10-19")
+    _box(p, D, {HOME: 14, AWAY: 15, OTHER: 14})
+    _forecast(p, 100, TIP - timedelta(minutes=90))
+    _forecast(p, 300, TIP - timedelta(minutes=90))  # last played for OTHER: misplaced
+    res = _run(p)
+    assert not _by(res, "roster_files")
+    r = _by(res, "roster_recent")[0]
+    assert r.status == cv.OK, r.text
+    assert r.data["sizes"] == {str(HOME): 14, str(AWAY): 15}  # the slate-day box (999) not counted
+    assert "has box rows" in r.text and "not verifiable" not in r.text
+    pr = _by(res, "roster_predicted")[0]
+    assert pr.status == cv.FAIL and pr.data["outside"] == [(GID, 300)]  # 300 is OTHER's player
+    placement = _by(res, "roster_placement")[0]
+    assert placement.data["placed"] == 1, placement.text
+    assert placement.data["unknown"] == 1  # OTHER is not a slate team: not in the recent map
+
+
+def test_recent_active_and_input_missing_fails(tmp_path: Path) -> None:
+    p = _mk(tmp_path, roster_files=False)
+    _source_sh(tmp_path, "2026-10-19")
+    _box(p, D, {HOME: 14})  # no box scores at all for AWAY
+    res = _run(p)
+    r = _by(res, "roster_recent")[0]
+    assert r.status == cv.FAIL and r.data["short"] == [AWAY]
+    assert cv.exit_code(res) == cv.EXIT_COVERAGE_FAIL
+
+
+def test_recent_active_thin_team_warns(tmp_path: Path) -> None:
+    p = _mk(tmp_path, roster_files=False)
+    _source_sh(tmp_path, "2026-10-19")
+    _box(p, D, {HOME: 14, AWAY: 11})
+    r = _by(_run(p), "roster_recent")[0]
+    assert r.status == cv.WARN and r.data["thin"] == [AWAY]
+
+
+def test_2026_12_02_recent_source_no_longer_fails_for_missing_files(tmp_path: Path) -> None:
+    """12-02: ROSTER_OFFICIAL_THROUGH=2026-11-30, no data/rosters/2026-12-02, predict clean; the
+    old check said FAIL roster_files 0/22. Now the recent input is checked and is complete."""
+    day, tip = date(2026, 12, 2), datetime(2026, 12, 3, 0, 30)  # 19:30 ET on 12-02
+    p = _mk(tmp_path, day=day, tip=tip, roster_files=False)
+    _source_sh(tmp_path, "2026-11-30")
+    _box(p, day, {HOME: 13, AWAY: 16})
+    assert not p.rosters.exists()
+    res = _run(p)
+    assert not _by(res, "roster_files")
+    r = _by(res, "roster_recent")[0]
+    assert r.status == cv.OK, r.text
+    assert "official window ended 2026-11-30" in r.text
+    assert not [x for x in res if x.check.startswith("roster") and x.status == cv.FAIL]
+
+
+# --- b3. fix round 2026-12-02 (adversary M-A, M-B, minors 1-3)
+
+
+def test_recent_ingest_gap_fails_naming_team_and_game(tmp_path: Path) -> None:
+    """M-A: the window slides back over a missing day, so the size stays 14; the latest finished
+    game without box rows must FAIL anyway."""
+    p = _mk(tmp_path, roster_files=False)
+    _source_sh(tmp_path, "2026-10-19")
+    _box(p, D, {HOME: 14, AWAY: 14}, games=12)
+    _w(p, "INSERT INTO games VALUES ('0022699999', ?, 2026, ?, ?, 110, 100)",
+       [D - timedelta(days=1), AWAY, DUMMY_OPP])  # fmt: skip
+    r = _by(_run(p), "roster_recent")[0]
+    assert r.data["sizes"][str(AWAY)] == 14  # the size alone would say OK
+    assert r.status == cv.FAIL and r.data["box_gaps"] == {str(AWAY): "0022699999"}
+    assert f"team {AWAY} game 0022699999" in r.text
+
+
+def test_unfinished_or_preseason_latest_game_is_not_a_gap(tmp_path: Path) -> None:
+    p = _mk(tmp_path, roster_files=False)
+    _source_sh(tmp_path, "2026-10-19")
+    _box(p, D, {HOME: 14, AWAY: 14})
+    _w(
+        p,
+        "INSERT INTO games VALUES ('0022600998', ?, 2026, ?, ?, NULL, NULL)",
+        [D - timedelta(days=1), AWAY, DUMMY_OPP],
+    )  # fmt: skip  (postponed: no score)
+    _w(
+        p,
+        "INSERT INTO games VALUES ('0012600997', ?, 2026, ?, ?, 90, 80)",
+        [D - timedelta(days=1), HOME, DUMMY_OPP],
+    )  # fmt: skip  (preseason: no box ingest)
+    assert _by(_run(p), "roster_recent")[0].status == cv.OK
+
+
+def _pretip_log(p: cv.Paths, out_excluded: int) -> None:
+    p.log("pretip").write_text(
+        f"run abc date={D} slate=1 predicted=1 refused_after_tipoff=0 rows=2 deduped=0 props=2"
+        f" injury=ok (x) out_excluded={out_excluded}\nmodels: {{'x': 'y'}}\n"
+    )
+
+
+def test_recent_predicted_subset_ok_with_counts_and_no_run_yet(tmp_path: Path) -> None:
+    p = _mk(tmp_path, roster_files=False)
+    _source_sh(tmp_path, "2026-10-19")
+    _box(p, D, {HOME: 14, AWAY: 14})
+    pr = _by(_run(p), "roster_predicted")[0]
+    assert pr.status == cv.OK and "no run yet" in pr.text
+    _forecast(p, 100, TIP - timedelta(minutes=90))
+    _forecast(p, 201, TIP - timedelta(minutes=90))
+    _forecast(p, -1, TIP - timedelta(minutes=90))  # the sentinel row is not a player
+    _pretip_log(p, 7)
+    pr = _by(_run(p), "roster_predicted")[0]
+    assert pr.status == cv.OK, pr.text
+    assert pr.data["predicted"] == 2 and pr.data["outside"] == [] and pr.data["not_predicted"] == 26
+    assert pr.data["out_excluded_log"] == "7" and "log only" in pr.text
+
+
+def test_recent_predicted_player_outside_the_set_fails(tmp_path: Path) -> None:
+    p = _mk(tmp_path, roster_files=False)
+    _source_sh(tmp_path, "2026-10-19")
+    _box(p, D, {HOME: 14, AWAY: 14})
+    _forecast(p, 100, TIP - timedelta(minutes=90))
+    _forecast(p, 555, TIP - timedelta(minutes=90))  # never played for either team
+    pr = _by(_run(p), "roster_predicted")[0]
+    assert pr.status == cv.FAIL and pr.data["outside"] == [(GID, 555)]
+    assert cv.exit_code(_run(p)) == cv.EXIT_COVERAGE_FAIL
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "ROSTER_OFFICIAL_THROUGH=2026-13-01",  # regex-valid, impossible date (minor 1)
+        "ROSTER_OFFICIAL_THROUGH=soon",
+    ],
+)
+def test_bad_through_date_falls_back_without_crashing(tmp_path: Path, line: str) -> None:
+    p = _mk(tmp_path)
+    (tmp_path / "ops").mkdir(exist_ok=True)
+    (tmp_path / "ops" / "roster_source.sh").write_text(line + "\n")
+    src, why = cv.active_roster_source(tmp_path, D)
+    assert src is None and why
+    r = _by(_run(p), "roster_files")[0]  # the run completes; the official files are judged
+    assert r.status == cv.OK and "source unknown" in r.text
+
+
+def _shell_value(script: Path) -> str:
+    """What ops/roster_source.sh itself resolves the variable to (sourced by sh)."""
+    import subprocess
+
+    out = subprocess.run(
+        ["sh", "-c", f'TODAY_ET=2000-01-01; . "{script}"; printf %s "$ROSTER_OFFICIAL_THROUGH"'],
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    return out.stdout
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "ROSTER_OFFICIAL_THROUGH=2026-11-30",
+        'ROSTER_OFFICIAL_THROUGH="2026-11-30"',
+        "ROSTER_OFFICIAL_THROUGH='2026-11-30'",
+        "ROSTER_OFFICIAL_THROUGH=2026-11-30  # extended by Devin",
+        'ROSTER_OFFICIAL_THROUGH="2026-11-30" # quoted and commented',
+    ],
+)
+def test_through_parses_what_the_shell_accepts(tmp_path: Path, line: str) -> None:
+    """Minor 2: the check reads the same value the sourced script sets."""
+    (tmp_path / "ops").mkdir()
+    script = tmp_path / "ops" / "roster_source.sh"
+    script.write_text(f"# header\n{line}\nROSTER=recent\n")
+    assert _shell_value(script) == "2026-11-30"
+    assert cv.active_roster_source(tmp_path, date(2026, 12, 1)) == (
+        "recent",
+        "official window ended 2026-11-30",
+    )
+    assert cv.active_roster_source(tmp_path, date(2026, 11, 30))[0] == "official"
+
+
+def test_real_script_value_matches_the_shell() -> None:
+    real = cv.ROOT / "ops" / "roster_source.sh"
+    src, why = cv.active_roster_source(cv.ROOT, D)
+    assert src is not None and _shell_value(real) in why
+
+
+def test_recent_rosters_equals_predicts_candidate_roster(tmp_path: Path) -> None:
+    """Minor 3: the check's SQL and nba.props.forward._candidate_roster agree on one fixture with a
+    DNP (minutes 0), a traded player and a box on the slate date (history only)."""
+    from nba.props.forward import _candidate_roster
+
+    p = _mk(tmp_path, roster_files=False)
+    _box(p, D, {HOME: 14, AWAY: 14, OTHER: 14})
+    c = duckdb.connect(str(p.nba_db))
+    c.execute("INSERT INTO player_game_stats VALUES ('0022673700', 777, ?, 0.0)", [HOME])  # DNP
+    # traded: 300 last played (later date) for AWAY, so he leaves OTHER's set
+    c.execute("INSERT INTO games VALUES ('0022699888', ?, 2026, ?, ?, 99, 98)",
+              [D - timedelta(days=1), AWAY, DUMMY_OPP])  # fmt: skip
+    for pid in [300, *range(200, 214)]:
+        c.execute("INSERT INTO player_game_stats VALUES ('0022699888', ?, ?, 12.0)", [pid, AWAY])
+    c.close()
+    teams = [HOME, AWAY, OTHER]
+    ro = duckdb.connect(str(p.nba_db), read_only=True)
+    mine = cv.recent_rosters(ro, teams, D)
+    ro.close()
+    sc = duckdb.connect()  # predict's scratch: history strictly before the date
+    sc.execute(f"ATTACH '{p.nba_db}' AS src (READ_ONLY)")
+    sc.execute("CREATE TABLE games AS SELECT * FROM src.games WHERE game_date < ?", [D])
+    sc.execute(
+        "CREATE TABLE player_game_stats AS SELECT s.* FROM src.player_game_stats s"
+        " JOIN games USING (game_id)"
+    )
+    theirs = _candidate_roster(sc, teams, set(), cv.RECENT_WINDOW_GAMES)
+    sc.close()
+    want: dict[int, set[int]] = {}
+    for r in theirs.iter_rows(named=True):
+        want.setdefault(int(r["team_id"]), set()).add(int(r["player_id"]))
+    assert mine == want
+    assert 777 not in mine[HOME] and 300 in mine[AWAY] and 300 not in mine[OTHER]
 
 
 # --- c. injury + pretip run line

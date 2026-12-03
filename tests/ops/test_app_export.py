@@ -7,7 +7,7 @@ import json
 import os
 import plistlib
 import time
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -52,9 +52,17 @@ def _good_morning(root: Path) -> None:
     _morning(root, start=NOW.replace(hour=8, minute=0), end=NOW.replace(hour=10, minute=19), rc=0)
 
 
+#: the additive blocks of a current export, both healthy (2026-12-02: an absent block alerts on a date with games)
+_OK_BLOCKS: dict[str, object] = {
+    "game_lines": {"status": "ok"},
+    "team_game_factors": {"status": "ok", "game_rows": 4, "season_to_date_rows": 6},
+    "row_counts": {"team_game_factors": 10},
+}
+
+
 class FakeBuild:
-    def __init__(self, rcs: list[int], lines: list[str] | None = None) -> None:
-        self.rcs, self.calls = list(rcs), 0
+    def __init__(self, rcs: list[int], lines: list[str] | None = None, blocks: bool = True) -> None:
+        self.rcs, self.calls, self.blocks = list(rcs), 0, blocks
         self.outs: list[Path] = []
         self.timeouts: list[float] = []
         self.lines = list(lines or [])
@@ -75,6 +83,7 @@ class FakeBuild:
                         "made_at": (NOW.astimezone(A.UTC) + timedelta(minutes=1))
                         .replace(tzinfo=None)
                         .isoformat(),
+                        **(_OK_BLOCKS if self.blocks else {}),
                     }
                 )
             )
@@ -506,12 +515,12 @@ def test_two_consecutive_skips_alert_with_the_recorded_reason(tmp_path: Path) ->
         "reason": "morning job exited rc=1",
     }
     (hb / "app-export.skip.json").write_text(json.dumps(skip))
-    out = [a for a in evaluate(now, hb, "", now, None, tz=ET) if a.key == "app-export:skipped"]
+    out = [a for a in evaluate(now, hb, "", now, None, tz=ET) if "app-export:skipped" in a.key]
     assert len(out) == 1 and "morning job exited rc=1" in out[0].message
     skip["consecutive_skips"] = 1
     (hb / "app-export.skip.json").write_text(json.dumps(skip))
     assert [
-        a for a in evaluate(now, hb, "", now, None, tz=ET) if a.key == "app-export:skipped"
+        a for a in evaluate(now, hb, "", now, None, tz=ET) if "app-export:skipped" in a.key
     ] == []
 
 
@@ -583,6 +592,376 @@ def test_a_staged_manifest_that_cannot_be_read_is_refused(tmp_path: Path) -> Non
 
     assert A.run(tmp_path, now=NOW, build=build) == 1
     assert not (tmp_path / "data/export/latest").exists()
+
+
+# --------------------------------------------------------------------------- game_lines guard (2026-12-01, adversary M1 follow-up)
+_ABSENT = object()
+
+
+def _manifest(d: Path, *, day: date = TODAY, lines: str = "ok", gl: object = _ABSENT) -> Path:
+    d.mkdir(parents=True, exist_ok=True)
+    m: dict[str, object] = {"export_date": day.isoformat(), "lines": {"status": lines},
+                            "team_game_factors": {"status": "ok"}, "row_counts": {"team_game_factors": 10}}  # fmt: skip
+    if gl is not _ABSENT:
+        m["game_lines"] = {"status": gl, "n_rows": 0}
+    (d / "manifest.json").write_text(json.dumps(m))
+    return d
+
+
+# every failed status other than the transient lock: swapped (prop lines stay fresh) and alerted once a day
+PERSISTENT = [
+    "error:RuntimeError",
+    "error:MemoryError",
+    "no_table",
+    "absent",
+    "not_requested",
+    None,
+]
+
+
+def test_a_locked_game_lines_stage_is_refused_over_a_same_day_ok(tmp_path: Path) -> None:
+    out = _manifest(tmp_path / "latest", gl="ok")
+    stage = _manifest(tmp_path / "stage", gl="locked")
+    why = A.lines_regression(stage, out, TODAY)
+    assert (
+        why
+        == "staged export has game_lines status 'locked' over a same-day export with game_lines 'ok'"
+    )
+
+
+@pytest.mark.parametrize("bad", PERSISTENT)
+def test_a_persistent_game_lines_failure_is_not_refused_but_flagged(
+    tmp_path: Path, bad: str | None
+) -> None:
+    out = _manifest(tmp_path / "latest", gl="ok")
+    stage = _manifest(tmp_path / "stage", gl=bad)
+    assert A.lines_regression(stage, out, TODAY) is None
+    assert A.game_lines_failure(stage) == str(bad)
+
+
+@pytest.mark.parametrize(
+    ("cur", "new", "day"),
+    [
+        # an export from before 2026-12-01: nothing to protect
+        (_ABSENT, "locked", TODAY),
+        (_ABSENT, "error:RuntimeError", TODAY),
+        # neither ok: a degraded day still publishes prop lines
+        ("locked", "locked", TODAY),
+        ("error:RuntimeError", "locked", TODAY),
+        ("ok", "locked", TODAY - timedelta(days=1)),  # yesterday's export
+        ("ok", "ok", TODAY),
+        ("locked", "ok", TODAY),  # a recovery
+        ("ok", "disabled", TODAY),  # --no-team-markets is a choice
+        ("ok", _ABSENT, TODAY),  # older code (a revert): no block, so no stage to judge
+    ],
+)
+def test_game_lines_neighbouring_cases_still_swap(
+    tmp_path: Path, cur: object, new: object, day: date
+) -> None:
+    out = _manifest(tmp_path / "latest", day=day, gl=cur)
+    stage = _manifest(tmp_path / "stage", gl=new)
+    assert A.lines_regression(stage, out, TODAY) is None
+
+
+@pytest.mark.parametrize("gl", ["ok", "disabled", _ABSENT])
+def test_chosen_or_missing_game_lines_is_not_a_failure(tmp_path: Path, gl: object) -> None:
+    assert A.game_lines_failure(_manifest(tmp_path / "x", gl=gl)) is None
+
+
+def test_team_game_factors_failure_does_not_block(tmp_path: Path) -> None:
+    out = _manifest(tmp_path / "latest", gl="ok")
+    stage = _manifest(tmp_path / "stage", gl="ok")
+    for d, st in ((out, "ok"), (stage, "error:RuntimeError")):
+        m = json.loads((d / "manifest.json").read_text())
+        m["team_game_factors"] = {"status": st}
+        (d / "manifest.json").write_text(json.dumps(m))
+    assert A.lines_regression(stage, out, TODAY) is None
+    assert A.game_lines_failure(stage) is None
+
+
+def test_the_lines_message_wins_when_both_regress(tmp_path: Path) -> None:
+    out = _manifest(tmp_path / "latest", gl="ok")
+    stage = _manifest(tmp_path / "stage", lines="locked", gl="locked")
+    why = A.lines_regression(stage, out, TODAY)
+    assert why is not None and why.startswith("staged export has lines status 'locked'")
+
+
+def _gl_builder(gl: object) -> A.Builder:
+    def build(day: date, out: Path, timeout_s: float = 900) -> int:
+        _manifest(out, day=day, gl=gl)
+        m = json.loads((out / "manifest.json").read_text())
+        m["made_at"] = (NOW.astimezone(UTC) + timedelta(minutes=1)).replace(tzinfo=None).isoformat()
+        (out / "manifest.json").write_text(json.dumps(m))
+        (out / "export.duckdb").write_text(str(gl))
+        return 0
+
+    return build
+
+
+def _alerts(root: Path) -> list[str]:
+    f = root / "data/ops/ALERTS.md"
+    return f.read_text().splitlines() if f.exists() else []
+
+
+def _slot(root: Path, hour: int, gl: object, waits: list[float] | None = None) -> int:
+    """One re-export slot at hour:35 after a pretip run that ended hour:25; never sleeps for real."""
+    _pretip_at(root, hour, 20)
+    sink = waits if waits is not None else []
+    return A.run(
+        root,
+        now=NOW.replace(hour=hour, minute=35),
+        build=_gl_builder(gl),
+        sleep=sink.append,
+        retries=2,
+    )
+
+
+def test_a_locked_game_lines_build_is_not_swapped_over_an_ok_export(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+    assert A.run(tmp_path, now=NOW, build=_gl_builder("ok")) == 0
+    latest = tmp_path / "data/export/latest"
+    before = {p.name: p.read_bytes() for p in latest.iterdir()}
+    state_before = (tmp_path / "data/ops/heartbeat/app-export.state.json").read_bytes()
+    waits: list[float] = []
+    rc = _slot(tmp_path, 13, "locked", waits)
+    assert rc == 2 and waits == [A.LOCK_WAIT_S]  # retried like a locked store, then failed
+    assert {p.name: p.read_bytes() for p in latest.iterdir()} == before
+    assert sorted(p.name for p in latest.parent.iterdir()) == ["latest"]
+    assert (tmp_path / "data/ops/heartbeat/app-export.state.json").read_bytes() == state_before
+    log = next((tmp_path / "data/ops").glob("app_export_*.log")).read_text()
+    assert "refusing to swap: staged export has game_lines status 'locked'" in log
+    assert any("[app-export] build rc=2" in a for a in _alerts(tmp_path))
+    hb = _hb(tmp_path)
+    assert hb["rc"] == 2 and hb["status"] == "failed"
+
+
+@pytest.mark.parametrize("bad", PERSISTENT)
+def test_a_persistent_game_lines_failure_swaps_and_alerts_once_a_day(
+    tmp_path: Path, bad: str | None
+) -> None:
+    _good_morning(tmp_path)
+    assert A.run(tmp_path, now=NOW, build=_gl_builder("ok")) == 0
+    assert _alerts(tmp_path) == []
+    assert _slot(tmp_path, 13, bad) == 0  # swapped: prop lines stay fresh
+    latest = json.loads((tmp_path / "data/export/latest/manifest.json").read_text())
+    assert latest["game_lines"]["status"] == bad
+    msg = f"[app-export] game_lines status {str(bad)!r}: team markets are empty in today's export; prop lines published"
+    assert not any("build rc=" in a for a in _alerts(tmp_path))  # a swap, not a failed run
+    assert len(_alerts(tmp_path)) == 1 and _alerts(tmp_path)[0].endswith(msg)
+    hb = _hb(tmp_path)
+    assert hb["rc"] == 0 and hb["status"] == "ok" and str(bad) in str(hb["reason"])
+    assert _slot(tmp_path, 14, bad) == 0  # a later slot, same status: no second alert
+    assert len(_alerts(tmp_path)) == 1 and str(bad) in str(_hb(tmp_path)["reason"])
+
+
+def test_game_lines_alerts_once_per_status_and_survive_a_recovery(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+    assert A.run(tmp_path, now=NOW, build=_gl_builder("ok")) == 0
+    assert _slot(tmp_path, 13, "error:RuntimeError") == 0
+    assert _slot(tmp_path, 14, "ok") == 0  # recovery: no alert, reason cleared
+    assert _hb(tmp_path)["reason"] == ""
+    # the same status again today: still one alert for it
+    assert _slot(tmp_path, 15, "error:RuntimeError") == 0
+    assert _slot(tmp_path, 16, "no_table") == 0  # a new status: its own alert
+    alerts = _alerts(tmp_path)
+    assert len(alerts) == 2 and "'error:RuntimeError'" in alerts[0] and "'no_table'" in alerts[1]
+    state = json.loads((tmp_path / "data/ops/heartbeat/app-export.state.json").read_text())
+    assert state["game_lines_alerted"] == ["error:RuntimeError", "no_table"]
+
+
+def test_the_first_export_of_a_day_with_failed_game_lines_alerts(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+    (tmp_path / "data/ops/heartbeat").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "data/ops/heartbeat/app-export.state.json").write_text(
+        json.dumps(
+            {
+                "export_date": (TODAY - timedelta(days=1)).isoformat(),
+                "build_start_ts": "x",
+                "game_lines_alerted": ["error:RuntimeError"],
+            }
+        )
+    )  # yesterday's alert does not silence today's
+    assert A.run(tmp_path, now=NOW, build=_gl_builder("error:RuntimeError")) == 0
+    assert len(_alerts(tmp_path)) == 1
+
+
+def test_a_failed_game_lines_build_swaps_over_a_pre_game_lines_export(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+    assert A.run(tmp_path, now=NOW, build=FakeBuild([0], blocks=False)) == 0  # no game_lines block
+    assert _slot(tmp_path, 13, "locked") == 0
+    m = json.loads((tmp_path / "data/export/latest/manifest.json").read_text())
+    assert m["game_lines"]["status"] == "locked"
+
+
+def test_absent_blocks_are_silent_on_a_date_without_games(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+    assert (
+        A.run(tmp_path, now=NOW, build=FakeBuild([0], blocks=False), tips_fn=lambda d, t: {}) == 0
+    )
+    assert _alerts(tmp_path) == [] and _hb(tmp_path)["reason"] == ""
+
+
+def test_absent_blocks_alert_once_a_day_on_a_date_with_games(tmp_path: Path) -> None:
+    """Minor 6: an export that lost a block (game_lines or team_game_factors) is swapped and said once a day."""
+    _good_morning(tmp_path)
+
+    def games(_d: Path, _day: date) -> dict[str, datetime]:
+        return {"0022600300": NOW.astimezone(UTC).replace(hour=23)}
+
+    assert A.run(tmp_path, now=NOW, build=FakeBuild([0], blocks=False), tips_fn=games) == 0
+    alerts = _alerts(tmp_path)
+    assert len(alerts) == 2
+    assert "game_lines block absent" in alerts[0] and "team_game_factors block absent" in alerts[1]
+    assert "block absent" in str(_hb(tmp_path)["reason"])
+    _pretip_at(tmp_path, 13, 20)
+    assert (
+        A.run(
+            tmp_path,
+            now=NOW.replace(hour=13, minute=35),
+            build=FakeBuild([0], blocks=False),
+            tips_fn=games,
+        )
+        == 0
+    )
+    assert len(_alerts(tmp_path)) == 2  # same day, same problems: no new line
+    st = json.loads((tmp_path / "data/ops/heartbeat/app-export.state.json").read_text())
+    assert st["game_lines_alerted"] == ["block absent"] and st["team_game_factors_alerted"] == [
+        "block absent"
+    ]
+
+
+def test_disabled_blocks_stay_a_choice(tmp_path: Path) -> None:
+    out = tmp_path / "x"
+    out.mkdir()
+    (out / "manifest.json").write_text(
+        json.dumps(
+            {"game_lines": {"status": "disabled"}, "team_game_factors": {"status": "disabled"}}
+        )
+    )
+    assert (
+        A.absent_blocks(out) == []
+        and A.factors_problem(out) is None
+        and A.game_lines_failure(out) is None
+    )
+
+
+# --------------------------------------------------------------------------- team_game_factors empty (2026-12-02): one line a day, never a refusal
+def _tf_builder(tf: object, rows: int) -> A.Builder:
+    """An export whose ``team_game_factors`` block has status ``tf`` and ``rows`` rows (``_ABSENT``: no block)."""
+
+    def build(day: date, out: Path, timeout_s: float = 900) -> int:
+        _gl_builder("ok")(day, out, timeout_s)
+        m = json.loads((out / "manifest.json").read_text())
+        if tf is _ABSENT:
+            m.pop("team_game_factors", None)
+            m.pop("row_counts", None)
+        if tf is not _ABSENT:
+            m["team_game_factors"] = {
+                "status": tf,
+                "game_rows": rows // 2,
+                "season_to_date_rows": rows - rows // 2,
+            }
+            m["row_counts"] = {"team_game_factors": rows}
+        (out / "manifest.json").write_text(json.dumps(m))
+        return 0
+
+    return build
+
+
+def _games(_d: Path, _day: date) -> dict[str, datetime]:
+    return {"0022600300": NOW.astimezone(UTC).replace(hour=23)}
+
+
+def _tf_slot(root: Path, hour: int, tf: object, rows: int, tips: A.TipsFn = _games) -> int:
+    _pretip_at(root, hour, 20)
+    return A.run(
+        root, now=NOW.replace(hour=hour, minute=35), build=_tf_builder(tf, rows), tips_fn=tips
+    )
+
+
+@pytest.mark.parametrize(
+    ("tf", "rows", "problem"),
+    [
+        ("ok", 0, "0 rows"),
+        ("error:RuntimeError", 0, "status 'error:RuntimeError'"),
+        ("ok", 1780, None),
+        ("disabled", 0, None),  # --no-team-markets is a choice
+        (_ABSENT, 0, None),  # an export from before the table existed
+    ],
+)
+def test_factors_problem(tmp_path: Path, tf: object, rows: int, problem: str | None) -> None:
+    out = tmp_path / "x"
+    _tf_builder(tf, rows)(TODAY, out, 900)
+    assert A.factors_problem(out) == problem
+
+
+def test_factors_problem_never_raises_on_a_malformed_block(tmp_path: Path) -> None:
+    out = tmp_path / "x"
+    out.mkdir()
+    (out / "manifest.json").write_text(
+        json.dumps({"team_game_factors": {"status": "ok", "game_rows": "x"}})
+    )
+    assert A.factors_problem(out) == "row count unreadable (None)"
+    (out / "manifest.json").write_text(
+        json.dumps({"team_game_factors": {"status": "ok"}, "row_counts": []})
+    )
+    assert A.factors_problem(out) == "0 rows"
+
+
+def test_empty_team_game_factors_swaps_and_alerts_once_a_day(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+    assert A.run(tmp_path, now=NOW, build=_tf_builder("ok", 1780), tips_fn=_games) == 0
+    assert _alerts(tmp_path) == []
+    assert _tf_slot(tmp_path, 13, "ok", 0) == 0  # swapped in, not refused
+    latest = json.loads((tmp_path / "data/export/latest/manifest.json").read_text())
+    assert latest["row_counts"]["team_game_factors"] == 0
+    alerts = _alerts(tmp_path)
+    assert (
+        len(alerts) == 1
+        and "[app-export] team_game_factors 0 rows in today's export on a date with games"
+        in alerts[0]
+    )
+    hb = _hb(tmp_path)
+    assert (
+        hb["rc"] == 0 and hb["status"] == "ok" and "team_game_factors 0 rows" in str(hb["reason"])
+    )
+    assert _tf_slot(tmp_path, 14, "ok", 0) == 0  # same problem later today: no second line
+    assert _tf_slot(tmp_path, 15, "error:IOException", 0) == 0  # a different problem: its own line
+    alerts = _alerts(tmp_path)
+    assert len(alerts) == 2 and "'error:IOException'" in alerts[1]
+    state = json.loads((tmp_path / "data/ops/heartbeat/app-export.state.json").read_text())
+    assert state["team_game_factors_alerted"] == ["0 rows", "status 'error:IOException'"]
+    assert state["game_lines_alerted"] == []
+
+
+def test_empty_team_game_factors_on_a_date_without_games_is_silent(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+
+    def no_games(_d: Path, _day: date) -> dict[str, datetime]:
+        return {}
+
+    # the first export of a day (no games: rebuild_reason still builds the first one)
+    assert A.run(tmp_path, now=NOW, build=_tf_builder("ok", 0), tips_fn=no_games) == 0
+    assert _alerts(tmp_path) == [] and _hb(tmp_path)["reason"] == ""
+
+
+def test_both_game_lines_and_factors_failing_give_two_lines(tmp_path: Path) -> None:
+    _good_morning(tmp_path)
+
+    def build(day: date, out: Path, timeout_s: float = 900) -> int:
+        _tf_builder("ok", 0)(day, out, timeout_s)
+        m = json.loads((out / "manifest.json").read_text())
+        m["game_lines"] = {"status": "no_table", "n_rows": 0}
+        (out / "manifest.json").write_text(json.dumps(m))
+        return 0
+
+    assert A.run(tmp_path, now=NOW, build=build, tips_fn=_games) == 0
+    alerts = _alerts(tmp_path)
+    assert len(alerts) == 2
+    assert "game_lines status 'no_table'" in alerts[0] and "team_game_factors 0 rows" in alerts[1]
+    assert "no_table" in str(_hb(tmp_path)["reason"]) and "team_game_factors" in str(
+        _hb(tmp_path)["reason"]
+    )
 
 
 def test_deadline_gives_up_with_rc_2_and_caps_each_attempt(tmp_path: Path) -> None:

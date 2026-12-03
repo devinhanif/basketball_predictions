@@ -323,8 +323,21 @@ case "$MODE" in
     step backup_registry_drive "$RCLONE" copy registry_store gdrive:nba_backups/registry_store
     [ -n "$latest" ] && step backup_db_drive "$RCLONE" copyto "$latest" gdrive:nba_backups/nba_latest.duckdb
     [ -d data/lineups ] && step backup_lineups_drive "$RCLONE" copy data/lineups gdrive:nba_backups/lineups
-    # checkpoint snapshots are the immutable record of pre-registered looks: copy, never sync/delete
-    [ -d data/checkpoints ] && step backup_checkpoints_drive "$RCLONE" copy --immutable data/checkpoints gdrive:nba_backups/checkpoints
+    # checkpoint snapshots are the immutable record of pre-registered looks: copy, never sync/delete.
+    # --immutable makes a snapshot changed after its first upload fail this step loudly (rc 6).
+    # checkpoint_log.jsonl is NOT a snapshot: nba/daily/checkpoint.py appends one line per look, so it is
+    # excluded here (copied --immutable it failed rc 6 every morning from 2026-11-20, the day L30 appended).
+    [ -d data/checkpoints ] && step backup_checkpoints_drive "$RCLONE" copy --immutable --exclude /checkpoint_log.jsonl data/checkpoints gdrive:nba_backups/checkpoints
+    # the log on its own: replaced when it changed, and the replaced remote copy is first moved to
+    # checkpoint_log_history/ with a timestamp, so a truncated local log can never silently erase the remote one
+    if [ -f data/checkpoints/checkpoint_log.jsonl ]; then
+      step backup_checkpoint_log_drive "$RCLONE" copyto \
+        --backup-dir gdrive:nba_backups/checkpoint_log_history --suffix "-$(date +%Y%m%dT%H%M%S)" --suffix-keep-extension \
+        data/checkpoints/checkpoint_log.jsonl gdrive:nba_backups/checkpoints/checkpoint_log.jsonl
+    elif [ -d data/checkpoints ]; then
+      # a vanished log is seen (one ALERTS line), not a failed step: the remote copy and its history are untouched (2026-12-02)
+      alert "backup_checkpoint_log_drive skipped: data/checkpoints/checkpoint_log.jsonl is missing (remote copy left as is)"
+    fi
     du -sh nba.duckdb data/kalshi data/colab data/backups registry_store >> "$LOG" 2>&1
     ;;
   *)

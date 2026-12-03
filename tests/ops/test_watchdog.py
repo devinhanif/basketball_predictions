@@ -275,3 +275,128 @@ def test_launchd_on_eastern_slots_no_false_stale_after_last_run(tmp_path: Path) 
     later = datetime(2026, 10, 12, 10, 16, tzinfo=CT)  # 09:50 CDT slot missed, grace over
     out = evaluate(later, hb, "", seen, tz=ET)
     assert "daily-pretip:stale" in {a.key for a in out}
+
+
+# --- app-export skips: reason and count, expected night skips silent, once per reason per day
+
+
+CT = ZoneInfo("America/Chicago")
+
+
+def _export_skip(
+    hb: Path, ts: str, n: int, reason: str, export_date: str | None = "2026-12-02"
+) -> None:
+    hb.mkdir(parents=True, exist_ok=True)
+    rec: dict[str, object] = {
+        "job": "app-export",
+        "status": "skipped",
+        "ts": ts,
+        "consecutive_skips": n,
+        "reason": reason,
+    }
+    if export_date is not None:
+        rec["export_date"] = export_date
+    (hb / "app-export.skip.json").write_text(json.dumps(rec))
+    (hb / "app-export.json").write_text(
+        json.dumps(
+            {"job": "app-export", "start_ts": ts, "end_ts": ts, "rc": 0, "status": "skipped"}
+        )
+    )
+
+
+STALE = "morning heartbeat is stale (ended 2026-12-01 08:16 -0600, not 2026-12-02)"
+
+
+def _export_lines(ops: Path) -> list[str]:
+    p = ops / "ALERTS.md"
+    return (
+        [ln for ln in p.read_text().splitlines() if "app-export skipped" in ln]
+        if p.exists()
+        else []
+    )
+
+
+def _tick(ops: Path, at: str) -> None:
+    check(
+        ops,
+        now=datetime.fromisoformat(at),
+        launchctl_text="",
+        notifier=None,
+        gameday=lambda n, o: [],
+    )
+
+
+def test_export_expected_night_skip_is_silent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """23:05 / 23:35 CST build for tomorrow's ET date before its 08:00 morning run: expected."""
+    monkeypatch.delenv("NBA_SCHEDULE_TZ", raising=False)
+    ops = tmp_path / "ops"
+    _export_skip(ops / "heartbeat", "2026-12-01T23:35:04-0600", 2, STALE)
+    for at in (
+        "2026-12-01T23:42:00-06:00",
+        "2026-12-02T05:42:00-06:00",
+        "2026-12-02T09:00:00-06:00",
+    ):
+        _tick(ops, at)
+    # an older record without export_date: the ET date of its stamp (00:35 ET on 12-02) stands in
+    _export_skip(ops / "heartbeat", "2026-12-01T23:35:04-0600", 2, STALE, export_date=None)
+    _tick(ops, "2026-12-02T05:52:00-06:00")
+    assert _export_lines(ops) == []
+
+
+def test_export_daytime_skips_alert_once_with_reason_then_again_on_new_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NBA_SCHEDULE_TZ", raising=False)
+    ops, hb = tmp_path / "ops", tmp_path / "ops" / "heartbeat"
+    hung = "morning job has not ended (started 2026-12-02 08:01)"
+    _export_skip(hb, "2026-12-02T12:05:02-0600", 3, hung)
+    _tick(ops, "2026-12-02T12:10:00-06:00")
+    _export_skip(hb, "2026-12-02T12:35:02-0600", 4, hung)
+    for at in ("2026-12-02T12:40:00-06:00", "2026-12-02T18:50:00-06:00"):  # past REALERT_AFTER
+        _tick(ops, at)
+    lines = _export_lines(ops)
+    assert len(lines) == 1, lines
+    assert "skipped 3 consecutive runs" in lines[0] and hung in lines[0]
+    assert "for 2026-12-02" in lines[0]
+    _export_skip(hb, "2026-12-02T19:05:02-0600", 5, "morning data step failed: settle")
+    _tick(ops, "2026-12-02T19:10:00-06:00")
+    lines = _export_lines(ops)
+    assert len(lines) == 2 and "morning data step failed: settle" in lines[1]
+
+
+def test_export_skip_recovers_silently(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("NBA_SCHEDULE_TZ", raising=False)
+    ops, hb = tmp_path / "ops", tmp_path / "ops" / "heartbeat"
+    _export_skip(hb, "2026-12-02T12:05:02-0600", 2, STALE)
+    _tick(ops, "2026-12-02T12:10:00-06:00")
+    assert len(_export_lines(ops)) == 1
+    (hb / "app-export.skip.json").unlink()  # the 12:35 slot exported: the wrapper clears the record
+    for at in ("2026-12-02T12:40:00-06:00", "2026-12-02T19:00:00-06:00"):
+        _tick(ops, at)
+    assert len(_export_lines(ops)) == 1
+
+
+def test_export_single_skip_below_threshold_is_silent(tmp_path: Path) -> None:
+    from nba.ops.watchdog import app_export_skip_alerts
+
+    hb = tmp_path / "hb"
+    _export_skip(hb, "2026-12-02T12:05:02-0600", 1, STALE)
+    now = datetime.fromisoformat("2026-12-02T12:10:00-06:00")
+    assert app_export_skip_alerts(now, hb, 2, CT) == []
+    _export_skip(hb, "2026-12-02T12:35:02-0600", 2, STALE)
+    assert len(app_export_skip_alerts(now, hb, 2, CT)) == 1
+
+
+def test_export_reasons_differing_only_in_digits_are_one_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Minor 4 (digit masking in the key): "ended 08:16" then "ended 08:17" is one line a day."""
+    monkeypatch.delenv("NBA_SCHEDULE_TZ", raising=False)
+    ops, hb = tmp_path / "ops", tmp_path / "ops" / "heartbeat"
+    _export_skip(hb, "2026-12-02T12:05:02-0600", 2, STALE)
+    _tick(ops, "2026-12-02T12:10:00-06:00")
+    _export_skip(hb, "2026-12-02T12:35:02-0600", 3, STALE.replace("08:16", "08:17"))
+    _tick(ops, "2026-12-02T12:40:00-06:00")
+    assert len(_export_lines(ops)) == 1

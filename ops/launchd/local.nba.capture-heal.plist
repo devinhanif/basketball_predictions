@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Capture heal job (docs/DAILY_PIPELINE.md, "Capture heal job"; docs/reviews/capture_heal_build_2026-12-02.md). NOT loaded by anything in the
+  repo: the maintainer installs it by hand, after agent/steward-heal is merged to main (replay oracle unchanged and Devin's go).
+    install:    cp ops/launchd/local.nba.capture-heal.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.nba.capture-heal.plist
+    uninstall:  launchctl bootout gui/$(id -u)/local.nba.capture-heal && rm ~/Library/LaunchAgents/local.nba.capture-heal.plist
+  Hourly at :10 (minutes only, so the launchd clock's timezone does not matter): clear of the pretip runs (:20, :50), the app export (:05, :35)
+  and the prop history slots (:02 :17 :32 :47); a run has at most 8 minutes of requests (hard alarm at 9), so it ends before :20. Inside 2 h
+  before any tip or while a game may be live the run stops at once without opening a store. Skips while the daily lock or heavy.lock is held.
+  Lowest priority: Nice 20, ProcessType Background, LowPriorityIO. No RunAtLoad: installing it never fires a run by itself.
+  Watched by nba.ops.watchdog (job capture-heal, optional until installed). Kalshi healing is free; sportsbook healing spends nothing unless
+  configs/capture_heal.yaml has odds.enabled: true (Devin's switch).
+  Launched through uv, never /bin/sh: TCC blocks sh from reading ~/Downloads.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.nba.capture-heal</string>
+  <key>WorkingDirectory</key><string>/Users/devin/Downloads/nba-prediction</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/uv</string><string>run</string><string>--no-sync</string>
+    <string>sh</string><string>/Users/devin/Downloads/nba-prediction/ops/nba_capture_heal.sh</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Minute</key><integer>10</integer></dict>
+  <key>RunAtLoad</key><false/>
+  <key>Nice</key><integer>20</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>StandardOutPath</key><string>/Users/devin/Downloads/nba-prediction/data/ops/launchd_capture-heal.out</string>
+  <key>StandardErrorPath</key><string>/Users/devin/Downloads/nba-prediction/data/ops/launchd_capture-heal.err</string>
+</dict>
+</plist>

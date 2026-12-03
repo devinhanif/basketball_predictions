@@ -1,0 +1,41 @@
+# the-odds-api.com (api.the-odds-api.com/v4) BACKFILL of the season-2026 games our live capture missed.
+# NOT theoddsapi.com. Read-only GETs on the two historical endpoints; no credentials here (the key comes
+# from THE_ODDS_API_KEY in the environment only, via `uv run --env-file <path>`).
+# Standing rule (DECISIONS 2026-12-02): backfilled rows live in their OWN store, table
+# book_odds_backfill, capture_mode='backfill', with the vendor's snapshot time AND our fetched_at. They
+# are never written to live_book_odds or any table a frozen rule reads. Uses: display, market-only
+# comparisons, newly pre-registered rules. No model prediction is read or joined. Season 2026 regular
+# season only (game ids 00226...); season 2025 is refused in code.
+# Plan and costs: docs/reviews/odds_backfill_plan_2026-12-02.md
+targets_file: configs/odds_backfill_targets_2026-12-02.json
+snapshots:
+  # Pinnacle player props (the sharp reference the line-calibration family reads) plus the core game
+  # lines in the same call, at nine named books. `bookmakers=` is billed per group of up to 10 books as
+  # ONE region (vendor v4 docs; our movement ledger: 9 books x 7 markets = 70 credits, 3,979 calls), so
+  # the US retail books that list the players Pinnacle skips cost nothing extra over Pinnacle alone.
+  t60:
+    minutes_before_tip: 60
+    markets: [player_points, player_rebounds, player_assists, player_threes, h2h, spreads, totals]
+    bookmakers: &books [pinnacle, draftkings, fanduel, betmgm, williamhill_us, betrivers, betonlineag, novig, prophetx]
+  # The last snapshot before tip for the core game lines, same nine books (same price as one region). The vendor returns
+  # the snapshot AT OR BEFORE the requested time (5-minute cadence), so T-1 gives one in [T-6, T-1].
+  close:
+    minutes_before_tip: 1
+    markets: [h2h, spreads, totals]
+    bookmakers: *books
+# A game whose live capture already has a core-market row this many minutes or less before tip is
+# not re-bought for the close (the vendor's 5-minute snapshot would add nothing).
+close_skip_if_live_lead_le_min: 10
+max_credits: 30000              # HARD cap for this backfill, events calls included (own ledger)
+min_server_remaining: 100000    # never drive the shared plan below this (the live capture shares it)
+cost_per_market_region: 10
+cost_events_list: 1
+min_interval_s: 1.0             # at most one request per second
+max_consecutive_failures: 3     # stop at once after three failed items in a row
+max_429_waits: 6
+backoff_429_s: 5.0
+season: 2026
+out_db: data/odds/odds_backfill.duckdb
+raw_dir: data/raw/odds_backfill_2026-12-02
+state_path: data/odds/backfill/odds_backfill_state.jsonl
+ledger_path: data/odds/backfill/odds_backfill_ledger.json
