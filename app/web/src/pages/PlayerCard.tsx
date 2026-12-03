@@ -102,6 +102,7 @@ function PropBlock(props: {
         <span class="pc-now">
           <ChanceTap
             text={chanceText(now)}
+            ring={now}
             what={`Chance of the ${side} for ${what}`}
             range={usually(gp, stat)}
             sure={sureWords(gp?.model_p_source ?? "line_cal", gp?.extrapolated ?? false)}
@@ -158,6 +159,7 @@ function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp
           <span class="pc-now">
             <ChanceTap
               text={pctBounded(p)}
+              ring={p}
               what={`Chance of the ${side} for ${what}`}
               range={usually(gp, stat)}
               sure={sureWords(gp.model_p_source, gp.extrapolated)}
@@ -228,6 +230,7 @@ export function AltBlock(props: { gameId?: string; playerId?: number; stat: Stat
           <span class="pc-now">
             <ChanceTap
               text={chanceText(chance)}
+              ring={chance}
               what={`Chance of the ${side} for ${what}`}
               range={usually(gp, stat)}
               sure="Calibrated using the book's main line: adjusted from how past chances like this came in, not checked at this line itself."

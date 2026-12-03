@@ -212,7 +212,7 @@ html[data-mode="analyst"] *::after {
 :is(.btn, .seg, .seg-btn, .tab, .chip, .chip-link, .pop-chip, .cb-linechip, .leg-side, .leg-tab, .job-tab, .icon-btn, .search-btn, .tag, .badge, .cal-tag, .early-tag, .market-flag, .kbd) {
   border-radius: var(--pill);
 }
-html[data-mode="simple"] :is(.btn.primary, .seg-btn[aria-pressed="true"], .tab[aria-current="true"], .jobtabs .jt[aria-current="page"], .chip-link:hover, .chip-link:focus-visible) {
+html[data-mode="simple"] :is(.btn.primary, .seg-btn[aria-pressed="true"], .tab[aria-current="true"], .chip-link:hover, .chip-link:focus-visible) {
   box-shadow: var(--glow);
 }
 html[data-mode="simple"] :is(.btn, .seg-btn) {
@@ -289,4 +289,96 @@ html[data-mode="analyst"] .orbit-gauge .ring {
 }
 html[data-mode="analyst"] .orbit-freq {
   font-size: var(--fs-lg);
+}
+
+/* ---- 7. page by page (unit 2): the pieces that still wore the terminal ---- */
+/* the five tabs: sentence case words; Simple marks the current tab with a soft pill behind its icon, Analyst with a flat filled cell */
+.jobtabs .jt {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.78rem;
+}
+html[data-mode="simple"] .jobtabs .jt {
+  border-top-color: transparent;
+}
+html[data-mode="simple"] .jobtabs .jt[aria-current="page"] {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+}
+html[data-mode="simple"] .nav-bottom.jobtabs a[aria-current="page"] svg {
+  background: var(--to-fill);
+  color: var(--to-on);
+  border-radius: var(--pill);
+  padding: 3px 14px;
+  width: 52px;
+  height: 28px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--to-fill) 22%, transparent);
+}
+.job-title {
+  font-family: var(--display);
+  letter-spacing: 0;
+}
+html[data-mode="simple"] .job-title {
+  text-transform: none;
+  font-size: var(--fs-sm);
+}
+/* the briefing is a calm sentence, never typed out with a caret */
+.briefing .caret {
+  display: none;
+}
+html[data-mode="simple"] .briefing {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+/* night pickers, segments and the profile menu switches are pills */
+html[data-mode="simple"] :is(.night-chip, .nights a, .jn a, .seg) {
+  border-radius: var(--pill);
+}
+/* the "About this screen" and "How to read" taps sit quietly under a heading */
+.page-about {
+  margin-top: 4px;
+}
+.page-about > summary,
+details.explain.mb-key > summary {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+/* the one-line page's model tile: the ring is the number in Simple */
+.leg-tile.model .ring {
+  margin: 6px 0 2px;
+}
+/* a tapped chance drawn as a ring: the button keeps its 44 px target and loses its text box */
+.pop-btn-chance:has(.ring) {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+}
+.pc-now:has(.ring) {
+  align-items: center;
+}
+/* the stored-table and dot pictures: soft, round, calm */
+html[data-mode="simple"] :is(.pop-panel, .popover, .sidepanel, .modal, .nav-sheet) {
+  border-radius: var(--radius-lg);
+}
+html[data-mode="simple"] .table-wrap {
+  border-radius: var(--radius-sm);
+  overflow: auto;
+}
+/* the one-line page: tiles and the game chips are soft in Simple (a miss keeps its dashed edge and its word) */
+html[data-mode="simple"] :is(.leg-tile, .leg-chip, .code-card, .pc-head, .hf-track, .tile, .worth-item) {
+  border-radius: var(--radius-sm);
+}
+html[data-mode="simple"] :is(.leg-tile.main, .leg-tile.model) {
+  border-top-width: 1px;
+}
+html[data-mode="analyst"] :is(.leg-tile, .leg-chip) {
+  border-radius: var(--radius-2xs);
 }

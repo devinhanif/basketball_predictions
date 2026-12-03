@@ -9,6 +9,7 @@ import { SourceButton } from "../Provenance";
 import { Icon } from "../icons";
 import { LineSteps } from "../LineSteps";
 import { nPlus } from "../altLines";
+import { Ring, ringArc } from "../Ring";
 
 const S = (n: number): string => n.toString();
 
@@ -201,7 +202,8 @@ export function Headline(props: { data: LegBreakdown; row: LadderRow | null; sid
           <div class="label">Our model</div>
           {data.model.available && p !== null ? (
             <>
-              <div class="leg-big num">{modelPct(p)}</div>
+              {!analyst ? <Ring p={p} label={`Our chance to go ${side}`} size={88} /> : null}
+              <div class={`leg-big num${!analyst && ringArc(p) !== null ? " sr-only" : ""}`}>{modelPct(p)}</div>
               <div class="leg-sub">
                 to go {side} <CalTag source={chanceSource(row, data.model)} />
               </div>

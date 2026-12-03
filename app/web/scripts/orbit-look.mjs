@@ -25,7 +25,6 @@ const SCREENS = [
   ["leg", `#/leg/${G}/${P}/${S}`],
   ["slip", "#/slip"],
   ["combo", "#/combo"],
-  ["explore", "#/discover"],
   ["learn", "#/shapes"],
   ["record", "#/record"],
   ["scorecard", "#/scorecard"],

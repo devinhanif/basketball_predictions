@@ -40,6 +40,8 @@ describe("the ring", () => {
     expect(simple).toContain(">58%</text>");
     const analyst = render(h(ChanceTap, { text: chanceText(0.58), ring: 0.58, analyst: true, what: "x", range: null, sure: "s" }));
     expect(analyst).not.toContain('class="ring');
+    // at a bound there is no ring: the button keeps the bound's words
+    expect(render(h(ChanceTap, { text: chanceText(0.97), ring: 0.97, what: "x", range: null, sure: "s" }))).toContain("95%+");
     // a ring whose number would differ from the text is never drawn
     expect(render(h(ChanceTap, { text: "57%", ring: 0.58, what: "x", range: null, sure: "s" }))).not.toContain('class="ring');
   });
