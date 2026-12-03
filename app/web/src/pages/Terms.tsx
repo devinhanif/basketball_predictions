@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { IS_ARTIFACT } from "../env";
 import { count } from "../format";
-import { useLens } from "../prefs";
+import { useLens, useMode } from "../prefs";
 import { shapesHref, termsHashFor, topHref } from "../router";
 import { allTerms, searchTerms, termHref, termsFor } from "../terms";
 import { PageHead, StateBlock } from "../ui";
@@ -14,6 +14,7 @@ export function Terms(props: { term: string | null; q: string | null }) {
   const shown = searchTerms(list, q);
   const hidden = allTerms().length - list.length;
   const wanted = props.term;
+  const simple = useMode() === "simple";
   const wantedHidden = wanted !== null && !list.some((t) => t.id === wanted) && allTerms().some((t) => t.id === wanted);
   const unknown = wanted !== null && !allTerms().some((t) => t.id === wanted);
   const box = useRef<HTMLDivElement>(null);
@@ -90,7 +91,16 @@ export function Terms(props: { term: string | null; q: string | null }) {
                     {t.term}
                   </a>
                 </dt>
-                <dd>{t.says}</dd>
+                {simple && t.id !== wanted ? (
+                  <dd>
+                    <details class="term-more">
+                      <summary>What it means</summary>
+                      {t.says}
+                    </details>
+                  </dd>
+                ) : (
+                  <dd>{t.says}</dd>
+                )}
               </div>
             ))}
           </dl>

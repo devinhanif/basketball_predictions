@@ -196,7 +196,7 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
     <div class={`stack leg${fresh ? "" : " stale"}`} aria-busy={pending}>
       <Header data={data} line={shown} />
       <OnThisPage />
-      {lens !== "market" ? <LensExplore data={data} modelStat={modelStat} lens={lens} /> : null}
+      {lens !== "market" && mode === "analyst" ? <LensExplore data={data} modelStat={modelStat} lens={lens} /> : null}
       <LineCard
         data={data}
         line={shown}
@@ -218,9 +218,13 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
           <Headline data={data} row={row} side={side} line={shown} fresh={fresh} market={market} />
           {market ? <EdgePanel data={data} line={shown} /> : null}
           {market ? <LensExplore data={data} modelStat={modelStat} lens={lens} /> : null}
-          {modelStat && !IS_ARTIFACT ? <ForecastInputs gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
-          <InWords data={data} />
-          <HeadsUp data={data} />
+          {mode === "analyst" ? (
+            <>
+              {modelStat && !IS_ARTIFACT ? <ForecastInputs gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
+              <InWords data={data} />
+              <HeadsUp data={data} />
+            </>
+          ) : null}
           <Games data={data} side={side} line={shown} row={row} />
           <ModelPanel data={data} side={side} line={shown} row={row} />
           {/* the made-up nights sit away from the Headline's real "X of 10 went over" tile, so a drawn tally is never read beside a record */}
@@ -233,9 +237,25 @@ export function Leg(props: { gameId: string; playerId: number; stat: LegStat; si
               <PropRun gameId={data.game_id} playerId={data.player_id} stat={runStat} states={[{ key: "line", label: "At this line", line: shown, chance: pointChance, side }]} />
             )
           ) : null}
-          {modelStat ? <DistributionPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} line={shown} source={chanceSource(row, data.model)} side={side} chance={pointChance} /> : null}
-          {mode === "analyst" ? <LegPlaceholders /> : null}
-          {modelStat && !IS_ARTIFACT ? <PlayerKnowsPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
+          {mode === "analyst" ? (
+            <>
+              {modelStat ? <DistributionPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} line={shown} source={chanceSource(row, data.model)} side={side} chance={pointChance} /> : null}
+              <LegPlaceholders />
+              {modelStat && !IS_ARTIFACT ? <PlayerKnowsPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
+            </>
+          ) : (
+            <details class="panel more">
+              <summary>The story behind the number</summary>
+              <div class="stack">
+                {lens !== "market" ? <LensExplore data={data} modelStat={modelStat} lens={lens} /> : null}
+                {modelStat && !IS_ARTIFACT ? <ForecastInputs gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
+                <InWords data={data} />
+                <HeadsUp data={data} />
+                {modelStat ? <DistributionPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} line={shown} source={chanceSource(row, data.model)} side={side} chance={pointChance} /> : null}
+                {modelStat && !IS_ARTIFACT ? <PlayerKnowsPanel gameId={data.game_id} playerId={data.player_id} stat={data.stat} /> : null}
+              </div>
+            </details>
+          )}
           {mode === "analyst" ? (
             depth
           ) : (

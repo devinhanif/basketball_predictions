@@ -469,6 +469,7 @@ export function RunBlock(props: {
   animate?: boolean;
   children?: ComponentChildren;
 }) {
+  const analyst = useMode() === "analyst";
   const usable = props.states.filter((s) => s.chance !== null);
   const [open, setOpen] = useState(props.startOpen ?? false);
   const [loaded, setLoaded] = useState<Stored | null | "loading" | { failed: string }>(props.stored ?? "loading");
@@ -508,7 +509,7 @@ export function RunBlock(props: {
           </button>
         )}
       </div>
-      {open ? null : <p class="small muted">Draw a thousand made-up nights for this prop and watch where they land. They show what the chance means.</p>}
+      {open || !analyst ? null : <p class="small muted">Draw a thousand made-up nights for this prop and watch where they land. They show what the chance means.</p>}
       {open ? (
         failed !== null ? (
           <p class="small" role="note">

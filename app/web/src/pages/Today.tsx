@@ -71,6 +71,7 @@ export function LiveStrip({ date, games }: { date: string; games: LiveGameSummar
  * not a link, so the rows and chips inside it are real links.
  */
 export function GameRow({ g, market, live, chips }: { g: GameSummary; mode?: Mode; market: boolean; learn?: boolean; live: LiveGameSummary | null; chips?: boolean }) {
+  const analyst = useMode() === "analyst";
   return (
     <div class="game">
       <a class="game-link" href={`#/game/${g.game_id}`} aria-label={`${g.away.city} ${g.away.name} at ${g.home.city} ${g.home.name}, open game`}>
@@ -85,9 +86,11 @@ export function GameRow({ g, market, live, chips }: { g: GameSummary; mode?: Mod
             <StateChip live={live} />
           </span>
         </div>
-        <div class="muted small">
-          {g.away.city} {g.away.name} at {g.home.city} {g.home.name}
-        </div>
+        {analyst ? (
+          <div class="muted small">
+            {g.away.city} {g.away.name} at {g.home.city} {g.home.name}
+          </div>
+        ) : null}
         <WinBars wp={g.win_probability} home={g.home} away={g.away} showBook={market} />
       </a>
       {g.win_probability.model_home !== null ? (

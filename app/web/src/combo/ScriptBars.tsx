@@ -53,7 +53,14 @@ export function MiniBar(props: { now: number; script: number; label: string }) {
 export function ScriptBars(props: { now: number; byScript: Record<ScriptName, ScriptChance>; analyst: boolean; highlight: string | null; rule?: (s: ScriptName) => string }) {
   return (
     <>
-    <p class="small muted mb-key">Each bar starts at tonight&rsquo;s chance (the centre mark); its length is the change if the game goes that way, the full half-width {Math.round(CHANGE_SPAN * 100).toString()} in 100.</p>
+    {props.analyst ? (
+      <p class="small muted mb-key">Each bar starts at tonight&rsquo;s chance (the centre mark); its length is the change if the game goes that way, the full half-width {Math.round(CHANGE_SPAN * 100).toString()} in 100.</p>
+    ) : (
+      <details class="explain mb-key">
+        <summary>How to read the bars</summary>
+        <p class="small">Each bar starts at tonight&rsquo;s chance (the centre mark); its length is the change if the game goes that way, the full half-width {Math.round(CHANGE_SPAN * 100).toString()} in 100.</p>
+      </details>
+    )}
     <ul class="mb-list plain" aria-label="If the game goes this way">
       {SCRIPTS.map((s) => {
         const c = props.byScript[s];

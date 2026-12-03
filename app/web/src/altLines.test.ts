@@ -250,7 +250,9 @@ describe("the props list", () => {
     if (kp === null) throw new Error("no key prop");
     return render(h(PropLineRow, { gameId: "g1", p: kp, team: "HOM" }));
   };
-  it("a row with rung_cal gets the alt hint; a row without shows nothing extra", () => {
+  it("a row with rung_cal gets the alt hint in Analyst (Simple opens the card to pick a line); a row without shows nothing extra", () => {
+    expect(row(WITH)).not.toContain("alt lines");
+    setPref("mode", "analyst");
     expect(row(WITH)).toContain("15+ 81% · 20+ 55%");
     expect(row(NO_RUNG)).not.toContain("alt lines");
     expect(row(REF)).not.toContain("alt lines");

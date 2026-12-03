@@ -5,6 +5,7 @@ import { longDate } from "../time";
 import { topHref } from "../router";
 import { exampleText, SHAPES, SHAPES_FRAME, SHAPES_SOURCE, signedPts, type Shape } from "../shapes";
 import { PageHead } from "../ui";
+import { useMode } from "../prefs";
 
 const S = SHAPES_SOURCE;
 
@@ -35,6 +36,7 @@ function ShapeCard(props: { s: Shape }) {
 }
 
 export function Shapes() {
+  const simple = useMode() === "simple";
   return (
     <div class="stack shapes-page pb-page">
       <PageHead
@@ -42,18 +44,33 @@ export function Shapes() {
         title={Q("shapes")}
         description="Games grouped by what happened in them, with a real example of each. For understanding, not for picking."
       />
-      <section class="panel shapes-frame" aria-labelledby="shapes-frame-h">
-        <h2 id="shapes-frame-h">Read this first</h2>
-        <p>{SHAPES_FRAME.lead}</p>
-        <p>
-          {SHAPES_FRAME.after} {SHAPES_FRAME.before} Both are measured on the {S.shareSeason} season:{" "}
-          <span class="num">{count(S.usefulnessGames)}</span> games, <span class="num">{count(S.usefulnessPlayerGames)}</span> player-games.
-        </p>
-        <p>{SHAPES_FRAME.fourLabels}</p>
-        <p class="small muted">
-          Back to <a href={topHref("combo")}>If the game goes like this</a>.
-        </p>
-      </section>
+      {simple ? (
+        <details class="panel explain shapes-frame">
+          <summary>Read this first</summary>
+          <p>{SHAPES_FRAME.lead}</p>
+          <p>
+            {SHAPES_FRAME.after} {SHAPES_FRAME.before} Both are measured on the {S.shareSeason} season:{" "}
+            <span class="num">{count(S.usefulnessGames)}</span> games, <span class="num">{count(S.usefulnessPlayerGames)}</span> player-games.
+          </p>
+          <p>{SHAPES_FRAME.fourLabels}</p>
+          <p class="small muted">
+            Back to <a href={topHref("combo")}>If the game goes like this</a>.
+          </p>
+              </details>
+      ) : (
+        <section class="panel shapes-frame" aria-labelledby="shapes-frame-h">
+          <h2 id="shapes-frame-h">Read this first</h2>
+          <p>{SHAPES_FRAME.lead}</p>
+          <p>
+            {SHAPES_FRAME.after} {SHAPES_FRAME.before} Both are measured on the {S.shareSeason} season:{" "}
+            <span class="num">{count(S.usefulnessGames)}</span> games, <span class="num">{count(S.usefulnessPlayerGames)}</span> player-games.
+          </p>
+          <p>{SHAPES_FRAME.fourLabels}</p>
+          <p class="small muted">
+            Back to <a href={topHref("combo")}>If the game goes like this</a>.
+          </p>
+        </section>
+      )}
       <section aria-labelledby="shapes-cards-h" class="shapes-cards">
         <h2 id="shapes-cards-h">The eight, most common first</h2>
         <p class="small muted">

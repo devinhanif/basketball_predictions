@@ -11,11 +11,13 @@ import { chronological, defaultNight } from "../nights";
 import { JOBS } from "../jobs";
 import { gameHref, propsHref } from "../router";
 import { useLoad } from "../useLoad";
+import { useMode } from "../prefs";
 import { PageHead, StateBlock } from "../ui";
 import type { GameSummary } from "../types";
 import { JobNights } from "./Teams";
 
 function GameProps({ g }: { g: GameSummary }) {
+  const analyst = useMode() === "analyst";
   return (
     <section class="props-game" aria-labelledby={`pg-${g.game_id}`}>
       <div class="props-game-head">
@@ -35,7 +37,7 @@ function GameProps({ g }: { g: GameSummary }) {
       )}
       <DoorGroup label={`Go deeper on ${g.away.abbr} at ${g.home.abbr}`} class="inline">
         <Door to="teams" href={gameHref(g.game_id)}>
-          the game, its win chances and every player
+          {analyst ? "the game, its win chances and every player" : "the whole game"}
         </Door>
       </DoorGroup>
     </section>

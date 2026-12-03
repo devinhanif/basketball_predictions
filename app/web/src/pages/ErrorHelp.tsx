@@ -6,6 +6,7 @@ import { allCopies, knownCode, searchCodes } from "../errorCodes";
 import { IS_ARTIFACT } from "../env";
 import { count } from "../format";
 import { helpHref } from "../router";
+import { useMode } from "../prefs";
 import { PageHead, StateBlock } from "../ui";
 
 export function ErrorHelp(props: { code: string | null; q: string | null }) {
@@ -13,6 +14,7 @@ export function ErrorHelp(props: { code: string | null; q: string | null }) {
   const list = allCopies();
   const shown = searchCodes(list, q);
   const wanted = props.code;
+  const simple = useMode() === "simple";
   const unknown = wanted !== null && !knownCode(wanted);
   useEffect(() => {
     if (wanted === null) return;
@@ -68,15 +70,34 @@ export function ErrorHelp(props: { code: string | null; q: string | null }) {
                   <dt>What happened</dt>
                   <dd>{c.what}</dd>
                 </div>
-                <div>
-                  <dt>Why</dt>
-                  <dd>{c.why}</dd>
-                </div>
-                <div>
-                  <dt>What to do</dt>
-                  <dd>{c.todo}</dd>
-                </div>
+                {simple && c.code !== wanted ? null : (
+                  <>
+                    <div>
+                      <dt>Why</dt>
+                      <dd>{c.why}</dd>
+                    </div>
+                    <div>
+                      <dt>What to do</dt>
+                      <dd>{c.todo}</dd>
+                    </div>
+                  </>
+                )}
               </dl>
+              {simple && c.code !== wanted ? (
+                <details class="explain">
+                  <summary>Why, and what to do</summary>
+                  <dl class="pb-code-rows">
+                    <div>
+                      <dt>Why</dt>
+                      <dd>{c.why}</dd>
+                    </div>
+                    <div>
+                      <dt>What to do</dt>
+                      <dd>{c.todo}</dd>
+                    </div>
+                  </dl>
+                </details>
+              ) : null}
             </section>
           ))}
         </div>

@@ -382,3 +382,23 @@ html[data-mode="simple"] :is(.leg-tile.main, .leg-tile.model) {
 html[data-mode="analyst"] :is(.leg-tile, .leg-chip) {
   border-radius: var(--radius-2xs);
 }
+/* avatars are round and Explain taps are soft in Simple */
+html[data-mode="simple"] .avatar,
+html[data-mode="simple"] .avatar-stack > img.avatar {
+  border-radius: 50%;
+}
+html[data-mode="simple"] details.explain,
+html[data-mode="simple"] details.panel.more {
+  border-radius: var(--radius-sm);
+}
+/* the distribution strip's end ticks scale with the strip; inside a folded panel the strip is narrower, so the ticks start larger and never
+   draw under 12 px */
+.ds-tick {
+  font-size: 14px;
+  font-family: var(--display);
+}
+/* the game cards' chips are words, not codes */
+html[data-mode="simple"] .chip-link {
+  text-transform: none;
+  letter-spacing: 0;
+}

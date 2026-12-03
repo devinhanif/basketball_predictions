@@ -29,9 +29,10 @@ function FactorRow(props: { def: FactorDef; teams: readonly FactorTeam[]; league
           <span class="pop-line">
             <span class="pop-k">How it is worked out</span> {def.how}
           </span>
+          <span class="pop-line">A dot's place on its scale is the value; only the position is read.</span>
         </Pop>
       </div>
-      <p class="hf-says small muted">{def.says}</p>
+      {props.analyst ? <p class="hf-says small muted">{def.says}</p> : null}
       <div class="hf-bars" role="group" aria-label={name}>
         {teams.map((t) => {
           const v = valueOf(t, def.key);
@@ -59,10 +60,14 @@ function FactorRow(props: { def: FactorDef; teams: readonly FactorTeam[]; league
           );
         })}
       </div>
-      <p class="hf-scale small muted num">
-        scale runs from {factorText(axis.lo, def.unit)} to {factorText(axis.hi, def.unit)}; a dot's place on it is the value, so only the position is read
-        {lg === null ? "" : ` · tick: league ${factorText(lg, def.unit)}`}
-      </p>
+      {props.analyst ? (
+        <p class="hf-scale small muted num">
+          scale runs from {factorText(axis.lo, def.unit)} to {factorText(axis.hi, def.unit)}; a dot's place on it is the value, so only the position is read
+          {lg === null ? "" : ` · tick: league ${factorText(lg, def.unit)}`}
+        </p>
+      ) : lg === null ? null : (
+        <p class="hf-scale small muted num">tick: league {factorText(lg, def.unit)}</p>
+      )}
     </li>
   );
 }
@@ -89,21 +94,27 @@ export function FactorsBody(props: { f: FactorsView; showPlayed: boolean }) {
       {teams.length < 2 ? (
         <p class="muted small">Only {teams.length === 0 ? "no team" : (teams[0]?.team.abbr ?? "one team")} has a game on record before this date, so there is nothing to put side by side.</p>
       ) : (
+        <>
+        {analyst ? null : <p class="small muted hf-key">Each row is a scale: a dot's place on it is the value; the tick is the league.</p>}
         <ul class="plain hf-list">
           {FACTORS.map((def) => (
             <FactorRow key={def.key} def={def} teams={teams} league={f.league} played={played} showPlayed={props.showPlayed} analyst={analyst} />
           ))}
         </ul>
+        </>
       )}
       {props.showPlayed && f.final && f.played.length === 0 ? (
         <p class="small muted">The game's own numbers are not in this copy of the data yet.</p>
       ) : null}
-      <p class="small muted">
-        Facts about games already played. They describe how each team has played; they do not say who wins a game.
-      </p>
+      {analyst ? (
+        <p class="small muted">
+          Facts about games already played. They describe how each team has played; they do not say who wins a game.
+        </p>
+      ) : null}
       <details class="explain">
         <summary>How these are worked out</summary>
         <div class="explain-body">
+          {analyst ? null : <p>Facts about games already played. They describe how each team has played; they do not say who wins a game.</p>}
           <p>
             Each number is added up over every game the team played before this one (counts first, then the rate, so a big night counts for what it
             was). The league's mark is the same arithmetic over all {f.league?.n_teams.toString() ?? "the"} teams' games.

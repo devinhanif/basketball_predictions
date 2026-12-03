@@ -101,7 +101,7 @@ export function PropLineRow(props: { gameId: string; p: KeyProp; team: string; s
               {props.market && p.market_p_over !== null ? <span class="muted small"> book {pct(p.market_p_over)}</span> : null}
             </>
           )}
-          {reference ? null : <AltHint p={p} />}
+          {reference || !analyst ? null : <AltHint p={p} />}
           {reference ? null : <PlusSlip gameId={props.gameId} playerId={p.player_id} p={p} name={p.name} />}
           {props.slot === undefined ? null : <span class="pl-slot">{props.slot}</span>}
           {analyst && !reference ? <span class="pl-q muted small"> q25 {num(aq25, 0)} · q50 {num(aq50, 0)} · q75 {num(aq75, 0)}</span> : null}

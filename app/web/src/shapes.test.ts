@@ -125,10 +125,11 @@ describe("the page", () => {
     const links = [...h8.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
     expect(links).toEqual(["#/combo"]);
   });
-  it("is the same in both looks (no per-look number)", () => {
+  it("is the same in both looks (no per-look number; Simple only folds the page's description behind a tap)", () => {
+    const nums = (x: string): string[] => x.replace(/<[^>]+>/g, " ").match(/\d[\d.,]*%?/g) ?? [];
     const base = html();
     setPref("mode", "analyst");
-    expect(html()).toBe(base);
+    expect(nums(html())).toEqual(nums(base));
   });
 });
 

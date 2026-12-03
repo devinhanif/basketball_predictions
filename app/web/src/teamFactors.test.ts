@@ -95,7 +95,10 @@ describe("the section", () => {
     const out = html(VIEW);
     expect(out).toContain('aria-label="What shooting means"');
     expect((out.match(/role="img"/g) ?? []).length).toBe(10);
-    expect(out).toMatch(/scale runs from/);
+    // Analyst keeps each row's own scale line; Simple says how to read the scales once (soft orbit, fewer words)
+    expect(out).not.toMatch(/scale runs from/);
+    setPref("mode", "analyst");
+    expect(html(VIEW)).toMatch(/scale runs from/);
   });
   it("is facts: no chance, edge, pick or tonight-claim words", () => {
     const out = html(VIEW).toLowerCase().replace(/<[^>]*>/g, " ");
