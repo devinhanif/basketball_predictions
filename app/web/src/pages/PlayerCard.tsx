@@ -2,6 +2,7 @@
 // game goes four ways (blowout, close, shootout, grind). The script numbers are the combo screen's own (combo/playerCard.ts calls the
 // same engine function the scripts view calls). Display locks kept: no prices, no season counts beside a model chance (SEPARATE_HISTORY),
 // nothing after tip. Season counts are never drawn on the card (the combo History tab keeps them). A line the combo file does not carry shows its chance from the game page's forecast, with no script bars.
+import { MadeLine } from "./LegLine";
 import type { ComponentChildren } from "preact";
 import { ForecastInputs } from "./ForecastInputs";
 import { IS_ARTIFACT } from "../env";
@@ -67,7 +68,7 @@ export function cardRunStates(prop: CardProp, side: Side): RunState[] {
   ];
 }
 
-function PropBlock(props: {
+export function PropBlock(props: {
   stat: ComboStat;
   prop: CardProp;
   side: Side;
@@ -116,6 +117,7 @@ function PropBlock(props: {
           <InfoTap what={what} fields={infoFor(gp, game.made_at, null, "calibrated")} />
         </span>
       </div>
+      <MadeLine stamp={gp?.forecast_stamp} />
       {props.picker}
       <p class="pc-sub small muted">tonight's chance</p>
       <ScriptBars
@@ -170,6 +172,7 @@ function FallbackBlock(props: { gameId: string; playerId: number; stat: Stat; gp
           </span>
         )}
       </div>
+      {noChance ? null : <MadeLine stamp={gp.forecast_stamp} />}
       {props.picker}
       {noChance && !reference ? null : (
         <p class="pc-sub small muted">
@@ -244,6 +247,7 @@ export function AltBlock(props: { gameId?: string; playerId?: number; stat: Stat
           </span>
         )}
       </div>
+      {chance === null ? null : <MadeLine stamp={gp.forecast_stamp} />}
       {props.picker}
       {chance === null ? (
         <>
@@ -358,7 +362,14 @@ export function PlayerCardBody(props: { gd: GameDetail; combo: { game: ComboGame
   return (
     <div class="stack pc">
       {tab === "tonight" && !tipped && (card?.props.length ?? 0) + (anyFallback ? 1 : 0) > 0 ? <h2 class="pc-q">{Q("card")}</h2> : null}
-      <p class="pc-desc">Every prop {name} has tonight, and how each chance changes if the game goes a certain way. Tap a chance for its range.</p>
+      {analyst ? (
+        <p class="pc-desc">Every prop {name} has tonight, and how each chance changes if the game goes a certain way. Tap a chance for its range.</p>
+      ) : (
+        <details class="explain page-about pc-desc">
+          <summary>About this screen</summary>
+          <p>Every prop {name} has tonight, and how each chance changes if the game goes a certain way. Tap a chance for its range.</p>
+        </details>
+      )}
       <header class="pc-head panel">
         <Avatar name={name} team={team?.abbr ?? null} playerId={playerId} size="lg" remote />
         <div class="pc-who">

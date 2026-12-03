@@ -50,6 +50,11 @@ export function beyondBound(text: string): string[] {
   return out;
 }
 
+/** Every attribute value in rendered markup (aria-label, title, data-*): a bound must hold there too, not only in the visible text. */
+export function attrs(html: string): string {
+  return [...html.matchAll(/\s[\w:-]+="([^"]*)"/g)].map((m) => (m[1] ?? "").replace(/&lt;/g, "<").replace(/&amp;/g, "&")).join(" | ");
+}
+
 interface BoundState {
   row: Row;
   line: number;
@@ -110,8 +115,10 @@ describe("R1: a bound is the one number for its state everywhere", () => {
   ] as const) {
     it(`${name}: the card at every bound line prints the bound, no exact percent beyond it, and no run`, () => {
       for (const s of states) {
-        const html = strip(render(h(AltBlock, { gameId: s.row.game_id, playerId: s.row.player_id, stat: s.row.stat, gp: s.row.view, line: s.line, side: s.side, analyst: false, picker: null })));
+        const raw = render(h(AltBlock, { gameId: s.row.game_id, playerId: s.row.player_id, stat: s.row.stat, gp: s.row.view, line: s.line, side: s.side, analyst: false, picker: null }));
+        const html = strip(raw);
         expect(beyondBound(html), `${s.row.name} ${s.row.stat} ${s.side} ${s.line.toString()}`).toEqual([]);
+        expect(beyondBound(attrs(raw).replace(/data-p="[^"]*"/g, "")), `attributes: ${s.row.name} ${s.side} ${s.line.toString()}`).toEqual([]);
         expect(html).toContain(chanceText(s.chance));
         expect(html).toContain(BOUND_REASON);
         expect(html).not.toMatch(/Run 1,000|run-tally/);
@@ -136,8 +143,10 @@ describe("R1: a bound is the one number for its state everywhere", () => {
         const player = { player_id: r.player_id, name: r.name, props: { [r.stat]: p } } as unknown as PlayerView;
         const kp = keyPropOf(player, "AAA");
         if (kp === null) continue;
-        const html = strip(render(h(PropLineRow, { gameId: r.game_id, p: kp, team: "AAA" })));
+        const raw = render(h(PropLineRow, { gameId: r.game_id, p: kp, team: "AAA" }));
+        const html = strip(raw);
         if (html.trim() === "") continue;
+        expect(beyondBound(attrs(raw))).toEqual([]);
         seen += 1;
         expect(beyondBound(html)).toEqual([]);
         if (html.includes("%")) expect(html).toContain(chanceText(over)); // a row with no checked chance prints none

@@ -1,6 +1,6 @@
 // One failure screen for the whole app: the registry's plain words for a code (title, what happened, what to do), the
 // server's reason when it gave one, the code and a reference id to quote, and always a way on. Built from existing
-// classes only (panel error, btn, mono, explain); the design lane owns how it looks.
+// classes only (panel error, btn, idtext, explain); the design lane owns how it looks.
 import { codeCopy } from "./errorCodes";
 import { Icon } from "./icons";
 import { helpHref, topHref } from "./router";
@@ -34,20 +34,20 @@ export function ProblemPanel(props: ProblemProps) {
       <p class="pb-problem-what">{c.what}</p>
       {props.reason ? (
         <p>
-          Reason: <span class="mono">{props.reason}</span>
+          Reason: <span class="idtext">{props.reason}</span>
         </p>
       ) : null}
       {props.note ? <p class="small muted">{props.note}</p> : null}
       <p>{c.todo}</p>
       <p class="small muted pb-problem-code">
         Code{" "}
-        <a class="mono" href={helpHref(props.code)} title="What this code means">
+        <a class="idtext" href={helpHref(props.code)} title="What this code means">
           {props.code}
         </a>
         {props.requestId ? (
           <>
             {" "}
-            · reference <span class="mono">{props.requestId}</span>
+            · reference <span class="idtext">{props.requestId}</span>
           </>
         ) : null}
       </p>
@@ -55,7 +55,7 @@ export function ProblemPanel(props: ProblemProps) {
         <summary>Why this happens</summary>
         <div class="explain-body">
           <p class="small">{c.why}</p>
-          {props.detail ? <p class="small mono">{props.detail}</p> : null}
+          {props.detail ? <p class="small idtext">{props.detail}</p> : null}
         </div>
       </details>
       <p class="row wrap pb-problem-actions">

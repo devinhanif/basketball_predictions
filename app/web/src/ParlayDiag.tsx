@@ -15,7 +15,7 @@ const NOT_STORED = "not stored in tonight's export";
 
 const COLS: readonly Column<DiagRecord>[] = [
   { key: "title", head: "Contract", lead: true, cell: (r) => <span class="wrap-any">{r.title ?? r.ticker ?? MISSING}</span>, sort: (r) => r.title },
-  { key: "engine", head: "Engine", lead: true, cell: (r) => <span class="mono">{r.engine ?? MISSING}</span>, sort: (r) => r.engine },
+  { key: "engine", head: "Engine", lead: true, cell: (r) => <span class="idtext">{r.engine ?? MISSING}</span>, sort: (r) => r.engine },
   { key: "side", head: "Side", cell: (r) => r.legs.map((l) => l.side ?? MISSING).join(", ") || MISSING },
   { key: "legs", head: "Legs", cell: (r) => count(r.n_legs), sort: (r) => r.n_legs, num: true },
   { key: "joint", head: "Stored joint chance", cell: (r) => percent(r.joint_stored, 1), sort: (r) => r.joint_stored, num: true, first: "descending" },
@@ -34,13 +34,13 @@ function Body({ d, offset, onPage }: { d: ParlayDiag; offset: number; onPage: (o
     <>
       {analyst ? (
         <div class="tiles pb-tiles">
-          <Tile label="Stored records" value={count(d.n_records)} note={<span class="mono wrap-any">{d.source ?? MISSING}</span>} />
+          <Tile label="Stored records" value={count(d.n_records)} note={<span class="idtext wrap-any">{d.source ?? MISSING}</span>} />
           <Tile label="With an independent-legs joint" value={count(d.n_with_independent)} />
           <Tile label="With a copula joint" value={count(d.n_with_copula)} />
         </div>
       ) : null}
       <p class="num">
-        {count(d.n_records)} stored records from <span class="mono">{d.source ?? MISSING}</span>; engines:{" "}
+        {count(d.n_records)} stored records from <span class="idtext">{d.source ?? MISSING}</span>; engines:{" "}
         {Object.entries(d.engines)
           .map(([e, n]) => `${e} ${count(n)}`)
           .join(", ") || MISSING}

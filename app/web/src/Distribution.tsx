@@ -82,7 +82,7 @@ export function Body(props: { d: Distribution; line: number; market: boolean; an
       <>
         <p class="lead">{d.lock_text ?? "This game sits inside a locked test window, so its stored numbers are hidden."}</p>
         <p class="small muted">
-          Model <span class="mono">{d.model_name ?? MISSING}</span> {d.version ? `(${d.version})` : ""}, made {d.made_at ? stamp(d.made_at) : MISSING}.
+          Model <span class="idtext">{d.model_name ?? MISSING}</span> {d.version ? `(${d.version})` : ""}, made {d.made_at ? stamp(d.made_at) : MISSING}.
           {d.missing.length > 0 ? ` Why nothing is shown: ${d.missing.join("; ")}.` : ""}
         </p>
       </>
@@ -206,8 +206,8 @@ export function Body(props: { d: Distribution; line: number; market: boolean; an
         <div>
           <dt>Model</dt>
           <dd>
-            {analyst ? <span class="mono">{d.model_name ?? MISSING}</span> : "Our props model"}
-            {analyst && d.version ? <> (version <span class="mono">{d.version}</span>)</> : null}, made {d.made_at ? stamp(d.made_at) : MISSING}.
+            {analyst ? <span class="idtext">{d.model_name ?? MISSING}</span> : "Our props model"}
+            {analyst && d.version ? <> (version <span class="idtext">{d.version}</span>)</> : null}, made {d.made_at ? stamp(d.made_at) : MISSING}.
           </dd>
         </div>
       </dl>

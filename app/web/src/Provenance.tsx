@@ -36,9 +36,9 @@ function Short(props: { short: string | null; full: string | null; label: string
   return (
     <details class="prov-sha">
       <summary>
-        <span class="mono">{props.short ?? props.full}</span> <span class="small muted">(show the full {props.label})</span>
+        <span class="idtext">{props.short ?? props.full}</span> <span class="small muted">(show the full {props.label})</span>
       </summary>
-      <span class="mono prov-full">{props.full ?? props.short}</span>
+      <span class="idtext prov-full">{props.full ?? props.short}</span>
     </details>
   );
 }
@@ -47,8 +47,8 @@ const SNAP_COLS: readonly Column<Snapshot>[] = [
   { key: "made", head: "Made", lead: true, cell: (s) => when(s.made_at), sort: (s) => s.made_at, first: "ascending" },
   { key: "lead", head: "Before tip-off", cell: (s) => lead(s.lead_minutes), sort: (s) => s.lead_minutes, num: true },
   { key: "t60", head: "Meets T-60", cell: (s) => (s.meets_t60 === true ? "yes" : s.meets_t60 === false ? "no" : MISSING) },
-  { key: "model", head: "Model", wide: true, cell: (s) => <span class="mono">{s.model_name ?? MISSING}</span>, sort: (s) => s.model_name },
-  { key: "ver", head: "Version", cell: (s) => <span class="mono">{s.version ?? MISSING}</span> },
+  { key: "model", head: "Model", wide: true, cell: (s) => <span class="idtext">{s.model_name ?? MISSING}</span>, sort: (s) => s.model_name },
+  { key: "ver", head: "Version", cell: (s) => <span class="idtext">{s.version ?? MISSING}</span> },
   {
     key: "role",
     head: "Role",
@@ -86,7 +86,7 @@ export function RecordBody({ rec }: { rec: ProvRecord }) {
       <div class="prov-summary">
         <div class="prov-summary-model">
           <span class="label">Model</span>
-          <span class="mono">{rec.model_name ?? MISSING}</span>
+          <span class="idtext">{rec.model_name ?? MISSING}</span>
           <T60Badge meets={rec.meets_t60} />
         </div>
         <div class="prov-tiles">
@@ -97,7 +97,7 @@ export function RecordBody({ rec }: { rec: ProvRecord }) {
       <dl class="prov-dl">
         <dt>Model</dt>
         <dd>
-          <span class="mono">{rec.model_name ?? MISSING}</span>, version <span class="mono">{rec.version ?? MISSING}</span>
+          <span class="idtext">{rec.model_name ?? MISSING}</span>, version <span class="idtext">{rec.version ?? MISSING}</span>
         </dd>
         <dt>Weights</dt>
         <dd>
@@ -121,7 +121,7 @@ export function RecordBody({ rec }: { rec: ProvRecord }) {
         </dd>
         <dt>Data version</dt>
         <dd>
-          <span class="mono">{rec.data_version ?? MISSING}</span>
+          <span class="idtext">{rec.data_version ?? MISSING}</span>
         </dd>
         <dt>Code version</dt>
         <dd>
@@ -138,7 +138,7 @@ export function RecordBody({ rec }: { rec: ProvRecord }) {
           <>
             <dt>Why this row is the one shown</dt>
             <dd>
-              <span class="mono">{rec.primary_source ?? MISSING}</span>
+              <span class="idtext">{rec.primary_source ?? MISSING}</span>
               {rec.primary_detail ? `: ${rec.primary_detail}` : ""}
             </dd>
           </>

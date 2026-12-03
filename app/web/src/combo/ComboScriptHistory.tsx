@@ -90,7 +90,7 @@ function HistoryRows(props: { ctx: Ctx; game: ComboGame; script: ScriptName; ana
                   posted {r.line.toString()} {STAT_NAME[r.stat] ?? r.stat}
                 </span>
                 {analyst ? (
-                  <span class="cb-counts mono small">over: {histCompact(r.hist, script, "over") ?? "no counts"}</span>
+                  <span class="cb-counts idtext small">over: {histCompact(r.hist, script, "over") ?? "no counts"}</span>
                 ) : (
                   <HistoryLine row={r} script={script} />
                 )}

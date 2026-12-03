@@ -366,7 +366,7 @@
 .cb-term .cb-sentence {
   font-size: var(--fs-md);
 }
-.cb-term .mono,
+.cb-term .idtext,
 .cb-term .cb-counts {
   font-family: var(--mono);
 }

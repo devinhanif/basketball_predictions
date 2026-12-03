@@ -60,7 +60,7 @@ export function ErrorHelp(props: { code: string | null; q: string | null }) {
             <section key={c.code} id={`code-${c.code}`} class={`panel code-card${c.code === wanted ? " on" : ""}`} tabIndex={-1} aria-labelledby={`code-h-${c.code}`}>
               <h2 id={`code-h-${c.code}`}>{c.title}</h2>
               <p class="small muted">
-                <a class="mono" href={helpHref(c.code)}>
+                <a class="idtext" href={helpHref(c.code)}>
                   {c.code}
                 </a>
                 {c.status !== null ? ` · answer status ${c.status.toString()}` : " · raised by this page"}

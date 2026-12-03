@@ -19,8 +19,8 @@
   --edge-strong-soft: #173a2d;
   --edge-none: var(--muted);
   --edge-none-soft: var(--surface-2);
-  --font: "Plus Jakarta Sans", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --display: "Outfit", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: "Outfit", "Outfit Fallback", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: var(--display);
   --radius: 14px;
   --radius-sm: 9px;

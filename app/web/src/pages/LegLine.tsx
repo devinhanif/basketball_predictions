@@ -10,6 +10,8 @@ import { Icon } from "../icons";
 import { LineSteps } from "../LineSteps";
 import { nPlus } from "../altLines";
 import { Ring, ringArc } from "../Ring";
+import { madeAtOf } from "../info";
+import { stamp } from "../time";
 
 const S = (n: number): string => n.toString();
 
@@ -165,6 +167,17 @@ export function LineCard(props: {
 }
 
 /* ------------------------------------------------------------------ headline numbers */
+/** When the forecast behind the chance was made, said in the open beside the chance in both looks (wave 2 review, B1). Absent when the stamp
+ * carries no time. */
+export function madeLine(stampText: string | null | undefined): string | null {
+  const at = madeAtOf(stampText);
+  return at === null ? null : `Forecast made ${stamp(at)}, before tip`;
+}
+export function MadeLine(props: { stamp: string | null | undefined }) {
+  const t = madeLine(props.stamp);
+  return t === null ? null : <div class="leg-sub leg-made small muted">{t}</div>;
+}
+
 export function Headline(props: { data: LegBreakdown; row: LadderRow | null; side: Side; line: number; fresh: boolean; market: boolean }) {
   const { data, row, side, line, fresh, market } = props;
   const n10 = data.ladder_n10;
@@ -207,6 +220,7 @@ export function Headline(props: { data: LegBreakdown; row: LadderRow | null; sid
               <div class="leg-sub">
                 to go {side} <CalTag source={chanceSource(row, data.model)} />
               </div>
+              <MadeLine stamp={data.model.stamp} />
               <div class="leg-sub">
                 <SourceButton gameId={data.game_id} playerId={data.player_id} stat={data.stat} what="this forecast" />
               </div>
@@ -230,10 +244,10 @@ export function Headline(props: { data: LegBreakdown; row: LadderRow | null; sid
       </div>
       {analyst && data.model.available ? (
         <p class="small muted leg-model-line">
-          Model <span class="mono">{data.model.source}</span>
+          Model <span class="idtext">{data.model.source}</span>
           {data.model.stamp ? (
             <>
-              {" "}· forecast stamp <span class="mono">{data.model.stamp}</span>
+              {" "}· forecast stamp <span class="idtext">{data.model.stamp}</span>
             </>
           ) : null}
         </p>

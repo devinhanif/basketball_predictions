@@ -2,7 +2,7 @@
    1. the type roles (the display face for headlines, team abbreviations, numbers, labels and chrome; the sentence face for sentences and
       player names; both are set in orbit.css, 2026-12-02), the same in both looks;
    2. the two looks as tokens on html[data-mode]: SIMPLE (rounded, a little glow on the active colour, larger type, honesty notes quiet)
-      and ANALYST (the sharp terminal in terminal.css: square, flat, no glow, mono heavier);
+      and ANALYST (dense and flat; see orbit.css);
    3. the new pieces: the typed briefing, "worth a look", compact games, the game-card chips, one prop row, the tap-for-range and "i"
       popovers, the player card with its four script bars, the early-guess note.
    Colour as navigation is untouched (the job tokens in colour.css); every colour below is a token. */
@@ -114,7 +114,7 @@ html[data-mode="simple"] .chip-link {
   border-radius: var(--pill);
 }
 
-/* ---- 2b. ANALYST: the terminal, mono heavier, every count shown ---- */
+/* ---- 2b. ANALYST: dense, every count shown ---- */
 html[data-mode="analyst"] .num,
 html[data-mode="analyst"] .kicker,
 html[data-mode="analyst"] .tab,

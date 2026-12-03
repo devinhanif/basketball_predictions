@@ -27,7 +27,7 @@ function SoFar({ t }: { t: ForwardTest }) {
     <ul class="plain">
       {Object.entries(t.n_so_far).map(([arm, c]) => (
         <li key={arm} class="num">
-          <span class="mono">{arm}</span>: {count(c.scored)} scored rows over {count(c.dates)} dates
+          <span class="idtext">{arm}</span>: {count(c.scored)} scored rows over {count(c.dates)} dates
           {c.dnp !== null ? `, ${count(c.dnp)} did not play` : ""}
         </li>
       ))}
@@ -42,7 +42,7 @@ function TestCard({ t, analyst }: { t: ForwardTest; analyst: boolean }) {
       <div class="card-head">
         <div class="card-head-text">
           <h2 id={`t-${t.id}`}>{t.title}</h2>
-          <p class="small muted mono pb-test-id">{t.id}</p>
+          <p class="small muted idtext pb-test-id">{t.id}</p>
         </div>
         <div class="card-head-actions">
           <Badge tone="none" icon="lock" word="Outcome hidden until the look" />

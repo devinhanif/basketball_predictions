@@ -257,7 +257,7 @@ function Body(props: { game_id: string; player_id: number; stat: string }) {
           <Explain label="Show the exact details">
             <ul class="plain small">
               <li>{card.model_label}</li>
-              <li>Forecast stamp: <span class="mono">{card.forecast_stamp}</span></li>
+              <li>Forecast stamp: <span class="idtext">{card.forecast_stamp}</span></li>
               <li>{card.dist.method === "exact" ? "Read from the exact count table." : "Read off a 19-point quantile grid."}</li>
               {calibrationFooter(card.line_cal, card.rung_cal) ? <li>{market ? calibrationFooter(card.line_cal, card.rung_cal) : hideBook(calibrationFooter(card.line_cal, card.rung_cal) ?? "")}</li> : null}
             </ul>

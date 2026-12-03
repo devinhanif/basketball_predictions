@@ -263,7 +263,7 @@ function Body({ d, checkToday }: { d: TopParlays; checkToday: boolean }) {
           and only after the model has a track record that passes its gate.
         </p>
         <p>
-          <strong>Paper only.</strong> Nothing here places a bet. Source: <span class="mono">top_parlays/2</span>, made{" "}
+          <strong>Paper only.</strong> Nothing here places a bet. Source: <span class="idtext">top_parlays/2</span>, made{" "}
           {stamp(d.made_at)}.
         </p>
       </Explain>

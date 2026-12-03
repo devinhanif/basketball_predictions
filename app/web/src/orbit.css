@@ -68,10 +68,29 @@
   src: url("./fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2");
 }
 
+/* metric-matched fallbacks (measured in Chrome against Arial, 2026-12-02): while the web fonts load, the fallback takes the same width and
+   line box, so the first paint does not reflow when they swap in (review minor 5) */
+@font-face {
+  font-family: "Outfit Fallback";
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 99.11%;
+  ascent-override: 100.9%;
+  descent-override: 26.23%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 103.61%;
+  ascent-override: 100.38%;
+  descent-override: 21.23%;
+  line-gap-override: 0%;
+}
+
 /* ---- 1. tokens: type, shape, depth (both looks), then each look's own ---- */
 :root {
-  --font: "Plus Jakarta Sans", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --display: "Outfit", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: "Outfit", "Outfit Fallback", "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   /* the old "mono" role (numbers, labels, chrome) is now the round display face with tabular numerals: no fixed-width face anywhere */
   --mono: var(--display);
   --track-title: -0.02em;

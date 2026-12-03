@@ -92,7 +92,7 @@ function Body({ g }: { g: GameDetail }) {
         <WinLegend showBook={lens === "market"} marketName={g.win_probability.market_name} />
         <Explain label="Where did this forecast come from?">
           <p>
-            Forecast stamp: <span class="mono">{g.win_probability.model_stamp ?? "none"}</span>. In plain terms, the model was
+            Forecast stamp: <span class="idtext">{g.win_probability.model_stamp ?? "none"}</span>. In plain terms, the model was
             built without ever seeing this game or any later one.
           </p>
         </Explain>

@@ -45,9 +45,10 @@ export function Shapes() {
         description="Games grouped by what happened in them, with a real example of each. For understanding, not for picking."
       />
       {simple ? (
+        <>
+        <p class="shapes-lead">{SHAPES_FRAME.lead}</p>
         <details class="panel explain shapes-frame">
           <summary>Read this first</summary>
-          <p>{SHAPES_FRAME.lead}</p>
           <p>
             {SHAPES_FRAME.after} {SHAPES_FRAME.before} Both are measured on the {S.shareSeason} season:{" "}
             <span class="num">{count(S.usefulnessGames)}</span> games, <span class="num">{count(S.usefulnessPlayerGames)}</span> player-games.
@@ -56,7 +57,8 @@ export function Shapes() {
           <p class="small muted">
             Back to <a href={topHref("combo")}>If the game goes like this</a>.
           </p>
-              </details>
+        </details>
+        </>
       ) : (
         <section class="panel shapes-frame" aria-labelledby="shapes-frame-h">
           <h2 id="shapes-frame-h">Read this first</h2>

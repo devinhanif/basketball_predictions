@@ -101,7 +101,7 @@ function drawWobble(ctx: CanvasRenderingContext2D, el: HTMLCanvasElement, run: S
   }
   ctx.stroke();
   ctx.fillStyle = muted;
-  ctx.font = "500 11px Outfit, 'Avenir Next', system-ui, sans-serif";
+  ctx.font = "500 12px Outfit, 'Avenir Next', system-ui, sans-serif"; // at least 12 px, as in the DOM (review minor 6)
   ctx.textAlign = "left";
   ctx.fillText(`exact ${pct(pJoint)}`, 2, WOBBLE_H - 2);
 }

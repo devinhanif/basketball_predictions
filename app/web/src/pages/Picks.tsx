@@ -106,7 +106,7 @@ export function Picks() {
       {results.status === "error" ? (
         <div class="panel error" role="alert">
           <p style={{ margin: 0 }}>
-            We could not fetch the results, so nothing is graded yet. <span class="mono">{results.message}</span>
+            We could not fetch the results, so nothing is graded yet. <span class="idtext">{results.message}</span>
           </p>
         </div>
       ) : null}

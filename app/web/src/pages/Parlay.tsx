@@ -48,7 +48,7 @@ export function Body({ p, compact }: { p: ParlayState; compact: boolean }) {
   const exact = (
     <ul class="plain small">
       <li>
-        The engine's own label: <span class="mono">{p.headline_verdict}</span>. Its note: {p.reason}
+        The engine's own label: <span class="idtext">{p.headline_verdict}</span>. Its note: {p.reason}
       </li>
       {p.model_weight !== null ? (
         <li>
@@ -72,7 +72,7 @@ export function Body({ p, compact }: { p: ParlayState; compact: boolean }) {
         </li>
       ) : null}
       <li>
-        Engine: {p.engine}. As of {stamp(p.as_of)}. Source: <span class="mono">{p.source}</span>.
+        Engine: {p.engine}. As of {stamp(p.as_of)}. Source: <span class="idtext">{p.source}</span>.
       </li>
       <li>{p.disclaimer}</li>
     </ul>

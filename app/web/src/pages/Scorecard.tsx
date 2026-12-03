@@ -90,7 +90,7 @@ const ROW: Column<ScoreRow> = {
   lead: true,
   cell: (r) => (
     <span class="wrap-any">
-      <span class="mono">{r.label}</span> <span class="small muted">({r.role.replace(/_/g, " ")})</span>
+      <span class="idtext">{r.label}</span> <span class="small muted">({r.role.replace(/_/g, " ")})</span>
     </span>
   ),
   sort: (r) => r.label,
@@ -264,7 +264,7 @@ function Body({ s, market, analyst }: { s: Scorecard; market: boolean; analyst: 
       </section>
       <Method analyst={analyst}>
         <p>
-          Rule: <span class="mono">{rule.rule}</span>. {rule.t60_filter ?? ""}
+          Rule: <span class="idtext">{rule.rule}</span>. {rule.t60_filter ?? ""}
         </p>
         {rule.limitation ? <p class="small">{rule.limitation}</p> : null}
         {s.lock_text ? <p class="small">{s.lock_text}</p> : null}

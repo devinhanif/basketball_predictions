@@ -141,7 +141,7 @@ export function ModelPanel({ data, side, line, row }: { data: LegBreakdown; side
         <ul class="plain small">
           <li>{m.source_label}</li>
           <li>
-            Forecast stamp: <span class="mono">{m.stamp ?? "none"}</span>
+            Forecast stamp: <span>{m.stamp ?? "none"}</span>
           </li>
         </ul>
       </Explain>

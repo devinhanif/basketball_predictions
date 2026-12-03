@@ -293,7 +293,7 @@
   gap: var(--sp-2) var(--sp-3);
   min-width: 0;
 }
-.prov-summary-model .mono {
+.prov-summary-model .idtext {
   font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   overflow-wrap: anywhere;
@@ -327,12 +327,12 @@
   color: var(--accent-ink);
   font-weight: var(--fw-medium);
 }
-.prov-snaptable .mono {
+.prov-snaptable .idtext {
   white-space: nowrap;
 }
 /* Below 640 px the snapshot table stacks (Table stack): one labelled block per snapshot; long ids may wrap there. */
 @media (max-width: 640px) {
-  .prov-snaptable .mono {
+  .prov-snaptable .idtext {
     white-space: normal;
     overflow-wrap: anywhere;
   }

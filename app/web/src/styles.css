@@ -785,7 +785,7 @@ details.explain[open] > summary::before {
   font-size: var(--fs-md);
 }
 code,
-.mono {
+.idtext {
   font-family: var(--mono);
   font-size: max(12px, 0.85em);
 }
