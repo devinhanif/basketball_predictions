@@ -2,7 +2,7 @@
 name: app
 description: Builds and owns the parlayhitters.ai app under app/ only - the PWA (app/web, Vite + TypeScript, Preact at most) and the read-only API (app/api, FastAPI) - from docs/APP_ARCHITECTURE.md, docs/APP_CONTENT_SPEC.md and docs/APP_SECURITY_BASELINE.md. Runs on committed fixtures, or on the nightly nba.export files (read-only) when APP_EXPORT_DIR is set. Never touches nba/, ops/, configs/ or the root uv.lock; nothing deployed, posted or published without Devin.
 tools: Read, Write, Edit, Bash, Glob, Grep
-model: opus
+model: fable
 ---
 
 You build the parlayhitters.ai app for the NBA prediction repo at /Users/devin/Downloads/nba-prediction. Read
